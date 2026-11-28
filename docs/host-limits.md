@@ -19,6 +19,18 @@ sudo sysctl --system
 The watch limit (`fs.inotify.max_user_watches`) is a separate number and is already generous on
 Fedora — check it before assuming it is the one being hit.
 
+**Pipe buffers.** The kernel counts pipe buffer pages per user, and root's pipes (Docker,
+containers, daemons) pass the default soft limit of 16384 pages. Past it, each new pipe makes the
+kernel ask for `CAP_SYS_RESOURCE` and `CAP_SYS_ADMIN`; SELinux denies that for confined daemons
+such as `nm-dispatcher` and `mandb`, and SETroubleshoot pops an alert for each, often thousands a
+day (every CI pipeline's Docker network wakes `nm-dispatcher`). The denials are harmless, but
+`system/etc/sysctl.d/90-pipe-user-pages.conf` raises the limit to 131072 pages and they stop.
+
+```bash
+sudo cp system/etc/sysctl.d/90-pipe-user-pages.conf /etc/sysctl.d/90-pipe-user-pages.conf
+sudo sysctl --system
+```
+
 **Docker MTU behind the VPN.** Every packet this machine sends to the internet, forwarded
 container traffic included, leaves through the `wg2` WireGuard tunnel, whose MTU is 1420.
 Docker's networks default to 1500, so a container's large TLS packets do not fit the tunnel and
