@@ -131,17 +131,27 @@ async function shipCheck(dir: string, log: string, script: string): Promise<Resu
   return await run(`bash`, [SCRIPT, `check`, log, `bash`, `-c`, script], dir)
 }
 
-Deno.test(`check prints exit 0 and the summary lines, with NO_COLOR set, on success`, async () => {
+Deno.test(`check prints exit 0 and the summary lines, with no added NO_COLOR, on success`, async () => {
   const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
   try {
     const log = join(dir, `nested`, `check.log`)
-    const r = await shipCheck(
+    const r = await run(
+      `env`,
+      [
+        `-u`,
+        `NO_COLOR`,
+        `bash`,
+        SCRIPT,
+        `check`,
+        log,
+        `bash`,
+        `-c`,
+        `echo noise; echo one; echo two; echo "summary NO_COLOR=\${NO_COLOR-unset}"`,
+      ],
       dir,
-      log,
-      `echo noise; echo one; echo two; echo "summary NO_COLOR=$NO_COLOR"`,
     )
     assertEquals(r.code, 0)
-    assertEquals(r.stdout, `exit 0\none\ntwo\nsummary NO_COLOR=1\nlog: ${log}\n`)
+    assertEquals(r.stdout, `exit 0\none\ntwo\nsummary NO_COLOR=unset\nlog: ${log}\n`)
     assertStringIncludes(await Deno.readTextFile(log), `noise`)
   } finally {
     await Deno.remove(dir, { recursive: true })
