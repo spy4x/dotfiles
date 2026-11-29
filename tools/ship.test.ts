@@ -278,14 +278,41 @@ Deno.test(`pr stops with the failing lines and no gh call when the pre-push hook
   })
 })
 
-Deno.test(`pr pushes with CI=true and a throwaway DENO_DIR removed afterwards`, async () => {
+Deno.test(`pr prints a long coloured hook failure without colour codes`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    // 5000 lines, so grep's stop at 40 matches can SIGPIPE the sed that strips colour.
+    await hook(
+      work,
+      `for i in $(seq 5000); do printf '\\033[31mFAIL\\033[0m: noisy\\n'; done\nexit 1\n`,
+    )
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    // 5000 hook lines plus git's own "error: failed to push some refs".
+    assertStringIncludes(r.stdout, `failing lines: 5001\n`)
+    assertEquals(r.stdout.split(`\n`).filter((l) => l.endsWith(`:FAIL: noisy`)).length, 40)
+    assert(!r.stdout.includes(`\x1b`), r.stdout)
+    assert(r.stdout.endsWith(`\n`) && r.stdout.includes(`\nlog: `), r.stdout)
+    // The log itself keeps the colour codes.
+    const log = r.stdout.match(/log: (.*)/)![1]
+    assertStringIncludes(await Deno.readTextFile(log), `\x1b[31mFAIL`)
+    assertEquals(await calls(), [])
+  })
+})
+
+Deno.test(`pr pushes with CI=true, no added NO_COLOR, and a throwaway DENO_DIR`, async () => {
   await withRepo(async ({ root, work, ship, write }) => {
     const seen = join(root, `seen`)
-    await hook(work, `[ -d "$DENO_DIR" ] && echo "$CI $DENO_DIR" >"${seen}"\n`)
+    await hook(
+      work,
+      `[ -d "$DENO_DIR" ] && echo "$CI $DENO_DIR \${NO_COLOR-unset}" >"${seen}"\n`,
+    )
     await write(`a.txt`, `changed\n`)
     assertEquals((await ship(`pr`, `feat: x`)).code, 0)
-    const [ci, denoDir] = (await Deno.readTextFile(seen)).trim().split(` `)
+    const [ci, denoDir, noColor] = (await Deno.readTextFile(seen)).trim().split(` `)
     assertEquals(ci, `true`)
+    // The hook sees the caller's NO_COLOR, if any; ship.sh adds none (Seed's tests need colour).
+    assertEquals(noColor, Deno.env.get(`NO_COLOR`) ?? `unset`)
     await assertRejects(() => Deno.stat(denoDir), Deno.errors.NotFound)
   })
 })
