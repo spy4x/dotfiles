@@ -177,6 +177,11 @@ async function shimmed($: EngineInterface, command: string, post: boolean): Prom
   } catch (error) {
     if (post) throw error
   }
+  // A run that starts with the shim first on PATH (the engine's read runs, judged against
+  // `--allowedTools` prefix rules in `dontAsk` mode) keeps its command as written: no prefix rule
+  // matches the rewrite, and the shim is reached all the same.
+  const path = await $.env.get(`PATH`).catch(() => undefined)
+  if (path?.split(`:`)[0] === dir) return command
   return withGhShim(command, dir)
 }
 
