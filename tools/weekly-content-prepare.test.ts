@@ -21,11 +21,15 @@ interface Case {
   marked?: boolean
   /** Whether the project folder `<code>/seed` exists. */
   project?: boolean
+  /** Whether `AGENT_RUN` is set; unset runs the script's default command through a fake `deno`. */
+  agentRun?: boolean
 }
 
 /**
  * Runs the script in a fresh folder with a fake `agent-run` first on PATH that logs each call's
- * arguments, one line per call, to `calls`.
+ * arguments, one line per call, to `calls`. With `AGENT_RUN` unset, a fake `deno` logs its own
+ * arguments to `deno-calls` and hands everything after the first three to the fake `agent-run`;
+ * with it set, no `deno` is on PATH, so a script that ignored `AGENT_RUN` would fail.
  */
 async function prepare(c: Case) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
@@ -53,10 +57,19 @@ async function prepare(c: Case) {
       `[ "$1" = start ] && exit ${c.startExit ?? 0}\nexit 0\n`,
     { mode: 0o755 },
   )
+  if (c.agentRun === false) {
+    await Deno.writeTextFile(
+      join(bin, `deno`),
+      `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
+      { mode: 0o755 },
+    )
+  }
   const out = await new Deno.Command(SCRIPT, {
+    clearEnv: true,
     env: {
       PATH: `${bin}:/usr/bin:/bin`,
-      AGENT_RUN: `agent-run`,
+      HOME: dir,
+      ...(c.agentRun ?? true ? { AGENT_RUN: `agent-run` } : {}),
       WEEKLY_CONTENT_STATE: state,
       WEEKLY_CONTENT_SKILL: join(dir, `skill.md`),
       WEEKLY_CONTENT_CODE: join(dir, `code`),
@@ -66,12 +79,17 @@ async function prepare(c: Case) {
     stdout: `piped`,
     stderr: `piped`,
   }).output()
-  const calls = await Deno.readTextFile(join(dir, `calls`)).catch(() => ``)
+  const read = (name: string) =>
+    Deno.readTextFile(join(dir, name)).then(
+      (t) => t.split(`\n`).filter(Boolean),
+      (): string[] => [],
+    )
   return {
     dir,
     code: out.code,
     output: new TextDecoder().decode(out.stdout) + new TextDecoder().decode(out.stderr),
-    calls: calls.split(`\n`).filter(Boolean),
+    calls: await read(`calls`),
+    denoCalls: await read(`deno-calls`),
     marked: await Deno.stat(join(state, WEEK)).then(() => true, () => false),
   }
 }
@@ -130,6 +148,19 @@ Deno.test(`starts the week's lead and marks the week once it started`, async () 
   const r = await prepare({})
   assertEquals([r.code, r.marked], [0, true])
   assertEquals(starts(r.calls), [
+    `start --cwd ${r.dir}/code/seed --model opus --effort medium --mode lead ` +
+    `--name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief ${BRIEF}`,
+  ])
+})
+
+Deno.test(`runs ringmaster-prototype's agent-run with deno when AGENT_RUN is unset`, async () => {
+  const r = await prepare({ agentRun: false })
+  const command = `run -A ${r.dir}/sync/code/ringmaster-prototype/src/agent-run.ts`
+  assertEquals([r.code, r.marked], [0, true])
+  assertEquals(r.denoCalls, r.calls.map((call) => `${command} ${call}`))
+  assertEquals(r.calls, [
+    `limit`,
+    `limit --project seed --leads 1`,
     `start --cwd ${r.dir}/code/seed --model opus --effort medium --mode lead ` +
     `--name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief ${BRIEF}`,
   ])
