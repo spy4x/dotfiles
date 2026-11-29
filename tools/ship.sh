@@ -13,19 +13,22 @@ usage() {
 }
 
 # Prints `exit <n>`, then the summary on success or the failing lines on failure, then the log path.
+# Colour codes are stripped from what it prints; the log keeps them.
 report() {
   local code=$1 log=$2 n
+  plain() { sed $'s/\e\[[0-9;]*[A-Za-z]//g' "$log"; }
   echo "exit $code"
   if [ "$code" -eq 0 ]; then
-    tail -n 3 "$log"
+    plain | tail -n 3
   else
-    n=$(grep -c -E "$FAIL" "$log" || true)
+    n=$(plain | grep -c -E "$FAIL" || true)
     if [ "$n" -gt 0 ]; then
       echo "failing lines: $n"
-      grep -n -m 40 -E "$FAIL" "$log"
+      # grep stops at 40 matches, so sed may die of SIGPIPE on a long log.
+      plain | grep -n -m 40 -E "$FAIL" || true
     else
       echo "no failing line matched; last 40 lines:"
-      tail -n 40 "$log"
+      plain | tail -n 40
     fi
   fi
   echo "log: $log"
@@ -66,7 +69,8 @@ pr() {
   mkdir "$WORK/deno"
   logs=$(mktemp -d)
   branch=$(git rev-parse --abbrev-ref HEAD)
-  NO_COLOR=1 CI=true DENO_DIR="$WORK/deno" git push -u origin HEAD >"$logs/push.log" 2>&1 || code=$?
+  # No NO_COLOR here: a repository's pre-push check may need colour (Seed's tests assert it).
+  CI=true DENO_DIR="$WORK/deno" git push -u origin HEAD >"$logs/push.log" 2>&1 || code=$?
   if [ "$code" -ne 0 ]; then
     report "$code" "$logs/push.log"
     exit "$code"
