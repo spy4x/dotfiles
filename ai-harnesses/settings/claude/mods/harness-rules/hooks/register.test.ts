@@ -81,15 +81,25 @@ test(`runs a post and any other command through the gh shim on PATH`, async ($, 
   expect(seen).toEqual([SHIM + post, `${SHIM}ls`, `${SHIM}echo SECRETX | xargs gh pr edit 1 -t`])
 })
 
-test(`leaves commands as written when a read-only run turns the shim off`, async ($, on) => {
-  mock.env(on, { HOME: `/home/test`, HARNESS_RULES_GH_SHIM: `off` })
+test(`leaves commands as written when the gh shim is already first on PATH`, async ($, on) => {
+  const shim = `/home/test/.claude/mods/harness-rules/bin`
+  mock.env(on, { HOME: `/home/test`, PATH: `${shim}:/usr/bin` })
   processes(on)
   const seen = bashSeen(on)
-  const post = `gh issue comment 1 --body "<!-- agent --> hi"`
+  const post = `echo '<!-- agent --> hi' | gh issue create --title t --body-file -`
   for (const command of [post, `systemctl --user list-timers`]) {
     expect((await $.tool.call({ tool: `Bash`, command })).deny).toBeUndefined()
   }
   expect(seen).toEqual([post, `systemctl --user list-timers`])
+})
+
+test(`still rewrites a command when the gh shim is on PATH but not first`, async ($, on) => {
+  const shim = `/home/test/.claude/mods/harness-rules/bin`
+  mock.env(on, { HOME: `/home/test`, PATH: `/usr/bin:${shim}` })
+  processes(on)
+  const seen = bashSeen(on)
+  await $.tool.call({ tool: `Bash`, command: `systemctl --user list-timers` })
+  expect(seen).toEqual([`export PATH='${shim}':"$PATH"\nsystemctl --user list-timers`])
 })
 
 test(`makes the gh shim executable once across calls`, async ($, on) => {

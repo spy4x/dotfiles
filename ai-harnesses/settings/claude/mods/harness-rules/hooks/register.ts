@@ -159,9 +159,6 @@ async function makeExecutable($: EngineInterface, shim: string): Promise<void> {
  * with the rewrite, where the shell skips a shim it cannot execute.
  */
 async function shimmed($: EngineInterface, command: string, post: boolean): Promise<string> {
-  // `HARNESS_RULES_GH_SHIM=off` comes from a run whose Bash calls meet allow rules (`dontAsk`):
-  // the rewrite turns each into a command no prefix rule matches. The post checks still run.
-  if (await $.env.get(`HARNESS_RULES_GH_SHIM`).catch(() => undefined) === `off`) return command
   let home: string | undefined
   try {
     home = await $.env.get(`HOME`)
@@ -182,6 +179,11 @@ async function shimmed($: EngineInterface, command: string, post: boolean): Prom
   } catch (error) {
     if (post) throw error
   }
+  // A run that starts with the shim first on PATH (the engine's read runs, judged against
+  // `--allowedTools` prefix rules in `dontAsk` mode) keeps its command as written: no prefix rule
+  // matches the rewrite, and the shim is reached all the same.
+  const path = await $.env.get(`PATH`).catch(() => undefined)
+  if (path?.split(`:`)[0] === dir) return command
   return withGhShim(command, dir)
 }
 
