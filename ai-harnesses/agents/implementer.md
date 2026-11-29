@@ -149,7 +149,7 @@ Back every claim with what you saw, because the lead copies your report into the
 without evidence is a common reason a review fails:
 
 - A check you call green carries its command and its summary line with the pass and fail counts,
-  as the log printed it; run the check with `NO_COLOR=1` so no colour codes reach the PR. Find
+  copied from what `ship.sh check` prints, which has no colour codes, so none reach the PR. Find
   that line with `grep -n` for the runner's summary and every `FAIL` or `failed` in the whole log,
   never by reading its tail alone: a tail can miss an earlier failure.
 - A claim about existing code or text ("the key already says X", "no caller passes Y") cites the
