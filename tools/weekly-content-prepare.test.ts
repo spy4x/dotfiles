@@ -27,8 +27,9 @@ interface Case {
 
 /**
  * Runs the script in a fresh folder with a fake `agent-run` first on PATH that logs each call's
- * arguments, one line per call, to `calls`. A fake `deno` logs its own arguments to `deno-calls`
- * and hands everything after the first three to the fake `agent-run`.
+ * arguments, one line per call, to `calls`. With `AGENT_RUN` unset, a fake `deno` logs its own
+ * arguments to `deno-calls` and hands everything after the first three to the fake `agent-run`;
+ * with it set, no `deno` is on PATH, so a script that ignored `AGENT_RUN` would fail.
  */
 async function prepare(c: Case) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
@@ -56,11 +57,13 @@ async function prepare(c: Case) {
       `[ "$1" = start ] && exit ${c.startExit ?? 0}\nexit 0\n`,
     { mode: 0o755 },
   )
-  await Deno.writeTextFile(
-    join(bin, `deno`),
-    `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
-    { mode: 0o755 },
-  )
+  if (c.agentRun === false) {
+    await Deno.writeTextFile(
+      join(bin, `deno`),
+      `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
+      { mode: 0o755 },
+    )
+  }
   const out = await new Deno.Command(SCRIPT, {
     clearEnv: true,
     env: {
@@ -155,5 +158,10 @@ Deno.test(`runs ringmaster-prototype's agent-run with deno when AGENT_RUN is uns
   const command = `run -A ${r.dir}/sync/code/ringmaster-prototype/src/agent-run.ts`
   assertEquals([r.code, r.marked], [0, true])
   assertEquals(r.denoCalls, r.calls.map((call) => `${command} ${call}`))
-  assertEquals(r.calls.map((call) => call.split(` `)[0]), [`limit`, `limit`, `start`])
+  assertEquals(r.calls, [
+    `limit`,
+    `limit --project seed --leads 1`,
+    `start --cwd ${r.dir}/code/seed --model opus --effort medium --mode lead ` +
+    `--name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief ${BRIEF}`,
+  ])
 })
