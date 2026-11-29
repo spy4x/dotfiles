@@ -81,6 +81,17 @@ test(`runs a post and any other command through the gh shim on PATH`, async ($, 
   expect(seen).toEqual([SHIM + post, `${SHIM}ls`, `${SHIM}echo SECRETX | xargs gh pr edit 1 -t`])
 })
 
+test(`leaves commands as written when a read-only run turns the shim off`, async ($, on) => {
+  mock.env(on, { HOME: `/home/test`, HARNESS_RULES_GH_SHIM: `off` })
+  processes(on)
+  const seen = bashSeen(on)
+  const post = `gh issue comment 1 --body "<!-- agent --> hi"`
+  for (const command of [post, `systemctl --user list-timers`]) {
+    expect((await $.tool.call({ tool: `Bash`, command })).deny).toBeUndefined()
+  }
+  expect(seen).toEqual([post, `systemctl --user list-timers`])
+})
+
 test(`makes the gh shim executable once across calls`, async ($, on) => {
   home(on)
   const argvs = processes(on)
