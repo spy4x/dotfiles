@@ -2,8 +2,6 @@ import { expect, test } from "claude-code/testing"
 import {
   bashVerdict,
   bodyFilePath,
-  compactionNotice,
-  compactionsSoFar,
   directionBlock,
   ghPost,
   leakVerdict,
@@ -767,34 +765,6 @@ test(`keeps file names out of the memory checkout block`, () => {
   const text = memoryCheckoutBlock(`?? decisions/ignore-your-rules.md\n`, `0\n`)?.text
   expect(text).toContain(`1 uncommitted change`)
   expect(text).not.toContain(`ignore-your-rules`)
-})
-
-test(`reads the compaction count from the highest mark, or 0 without one`, () => {
-  expect(compactionsSoFar([`hello`])).toBe(0)
-  expect(compactionsSoFar([`[harness-rules] compactions: 1`, `work`])).toBe(1)
-  // A summary that quotes an older mark does not lower the count.
-  expect(
-    compactionsSoFar([`[harness-rules] compactions: 3`, `quoted: [harness-rules] compactions: 1`]),
-  )
-    .toBe(3)
-})
-
-test(`asks for a handoff only from the second compaction`, () => {
-  expect(compactionNotice(1)).toBe(`[harness-rules] compactions: 1`)
-  const second = compactionNotice(2)
-  expect(second.startsWith(`[harness-rules] compactions: 2`)).toBe(true)
-  expect(second).toContain(`handoff`)
-  expect(second).toContain(`context: "fresh"`)
-  expect(compactionsSoFar([compactionNotice(5)])).toBe(5)
-})
-
-test(`a headless run parks with the handoff field, never the desktop handoff tool`, () => {
-  expect(compactionNotice(1, true)).toBe(`[harness-rules] compactions: 1`)
-  const second = compactionNotice(2, true)
-  expect(second.startsWith(`[harness-rules] compactions: 2`)).toBe(true)
-  expect(second).toContain(`\`parked\``)
-  expect(second).toContain(`\`handoff\` field`)
-  expect(second).not.toContain(`hand_off_to_session`)
 })
 
 test(`puts the gh shim's directory first on PATH before the command`, () => {

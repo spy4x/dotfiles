@@ -4,8 +4,6 @@ import {
   bashVerdict,
   bodyFilePath,
   builtVerdict,
-  compactionNotice,
-  compactionsSoFar,
   DIRECTION_CHECKOUT,
   DIRECTION_FILE,
   DIRECTION_PATH,
@@ -200,27 +198,6 @@ export const register: Register = (on) => {
   on(`prompt.context`, async ($, e, next) => {
     const context = await next(e)
     return { ...context, blocks: [...context.blocks, ...await memoryBlocks($)] }
-  })
-
-  // After each compaction of the main conversation, a message counts it, and from the second on
-  // tells the session to hand off. The count lives in that message, so the next compaction reads
-  // it back from `e.messages`. Fail-open: it never vetoes, and any error keeps the compaction as
-  // the engine made it. A subagent's compaction and a precompute (which installs nothing) pass.
-  // A headless run (`AGENT_RUN_ID` set) is told to park with its handoff instead.
-  on(`session.compact`, async ($, e, next) => {
-    const compacted = await next(e)
-    if (e.agentId !== undefined || e.trigger === `precompute` || compacted.skip !== undefined) {
-      return compacted
-    }
-    try {
-      const count = compactionsSoFar(e.messages.map((message) => message.text)) + 1
-      const headless = Boolean(await $.env.get(`AGENT_RUN_ID`).catch(() => undefined))
-      const text = compactionNotice(count, headless)
-      const notice = { role: `user` as const, text, toolUses: [] }
-      return { ...compacted, messages: [...compacted.messages, notice] }
-    } catch {
-      return compacted
-    }
   })
 
   on(`tool.call`, { tool: `Write` }, async ($, e, next) => {

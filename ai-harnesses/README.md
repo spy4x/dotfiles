@@ -163,11 +163,6 @@ states, so the prose stays the source:
   then start with `<!-- context-arm: slim -->`. The keep lists live in `hooks/context-arm.ts`; a
   top-level heading they do not know is kept for every role. Any other value, an interactive
   session, another agent type or an error leaves the context as it is;
-- after each compaction of the main conversation, a message `[harness-rules] compactions: N` is
-  appended to what the compaction kept, and the next compaction reads N back from it, so no state
-  is stored. From the second compaction on, the message tells the session to finish the step in
-  hand, write the `wave` skill's handoff and hand the rest to a new session. It never vetoes a
-  compaction and leaves a subagent's and a precompute untouched;
 - an Agent call without `model` is refused, and so is a reviewer on anything but Opus;
 - at 90% of the 5-hour limit, no new agent starts;
 - `rm` and `rmdir` of a variable or a command substitution (`$`, `$(…)`, backticks), recursive or

@@ -43,10 +43,6 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   an old coordinator to run the next wave, write its prompt or answer a small question: resuming it
   rewrites its whole cache. The session ends with its handoff: a new request after it goes to a new
   session, because every turn of a long-running lead re-reads its whole context.
-- A lead whose session has compacted twice hands off to a new session now, even mid-wave: it lets
-  the running agents finish, posts the handoff (below) with the unfinished issues as the next wave,
-  and ends. Each compaction leaves a context that every later turn still re-reads. In Claude Code
-  the `harness-rules` mod says so in the conversation after the second compaction.
 
 ## Before spawning
 
@@ -178,8 +174,8 @@ or this skill, such as model tiers, review limits or cleanup: a copied rule over
 and goes stale. A pasted prompt that names a model or an effort is stale: ignore those lines.
 
 A session the lead started that stops before its task is done is still the lead's work. One that
-stopped to hand off, because it compacted twice or reached the usage stop ("Usage" above), gets a
-new session started from its handoff note, by
+stopped to hand off at the usage stop ("Usage" above) gets a new session started from its
+handoff note, by
 `~/sync/code/ringmaster-prototype/src/agent-run.ts start --mode lead` when the app refuses; any
 other is told to carry on, by `agent-run resume` when it is a headless run. Relaying its report to
 the owner is not enough. The app refuses to start or hand off a session during a turn that another
