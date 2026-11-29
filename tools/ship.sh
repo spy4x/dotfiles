@@ -48,6 +48,12 @@ pr() {
   local subject=$1 top untracked branch logs code=0 url
   shift
   top=$(git rev-parse --show-toplevel)
+  # Staging would mark conflicted files resolved and commit their conflict markers.
+  if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+    echo "unresolved merge conflicts, nothing committed:" >&2
+    git diff --name-only --diff-filter=U >&2
+    exit 1
+  fi
   # Paths are staged before the cd, so they stay relative to where the agent stands.
   if [ $# -gt 0 ]; then git add -- "$@"; else git add -u; fi
   cd "$top"
