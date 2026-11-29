@@ -38,7 +38,8 @@ check() {
   local log=$1 code=0
   shift
   mkdir -p "$(dirname "$log")"
-  NO_COLOR=1 "$@" >"$log" 2>&1 || code=$?
+  # No NO_COLOR here: Seed's tests assert colour; report() strips colour codes from what it prints.
+  "$@" >"$log" 2>&1 || code=$?
   report "$code" "$log"
   exit "$code"
 }
