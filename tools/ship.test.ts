@@ -203,6 +203,24 @@ Deno.test(`pr commits modified tracked files only and names untracked ones`, asy
   })
 })
 
+Deno.test(`pr refuses to commit during a merge with unresolved conflicts`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    await write(`a.txt`, `branch\n`)
+    await git(work, `commit`, `-qam`, `branch`)
+    await git(work, `checkout`, `-q`, `main`)
+    await write(`a.txt`, `main\n`)
+    await git(work, `commit`, `-qam`, `main`)
+    await git(work, `checkout`, `-q`, `feat/x`)
+    await run(`git`, [`merge`, `-q`, `main`], work)
+    const head = await git(work, `rev-parse`, `HEAD`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `unresolved merge conflicts, nothing committed:\na.txt\n`)
+    assertEquals(await git(work, `rev-parse`, `HEAD`), head)
+    assertEquals(await calls(), [])
+  })
+})
+
 Deno.test(`pr with explicit paths commits only those paths`, async () => {
   await withRepo(async ({ work, ship, write }) => {
     await write(`a.txt`, `changed\n`)
