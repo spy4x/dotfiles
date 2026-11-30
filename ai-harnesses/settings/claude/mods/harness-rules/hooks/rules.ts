@@ -82,6 +82,11 @@ interface Simple {
   readonly heredocs: Heredoc[]
   /** The `;`, `&`, `|` and newline characters between the command before it and this one. */
   readonly before: string
+  /**
+   * Words starting with `~` whose `~`, or a character after it up to the first `/`, was quoted or
+   * escaped (`'~/b.md'`, `\~/b.md`, `~'/b.md'`): no shell reads it as home (zsh does the last).
+   */
+  readonly quotedTilde: Set<string>
 }
 
 /**
@@ -108,18 +113,31 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
   let word: string | undefined
   let quote: string | undefined
   let before = ``
+  let quotedTilde = new Set<string>()
+  // Where in the current word its first quoted or escaped character sits.
+  let quotedAt: number | undefined
   const endWord = () => {
-    if (word !== undefined) words.push(word)
+    if (word !== undefined) {
+      words.push(word)
+      const slash = word.indexOf(`/`)
+      // The `/` ending the prefix counts: zsh expands `~'/b.md'`, bash does not.
+      const end = slash === -1 ? word.length : slash
+      if (word.startsWith(`~`) && quotedAt !== undefined && quotedAt <= end) {
+        quotedTilde.add(word)
+      }
+    }
     word = undefined
+    quotedAt = undefined
   }
   const endCommand = () => {
     endWord()
     if (words.length > 0 || heredocs.length > 0) {
-      commands.push({ words, heredocs, before })
+      commands.push({ words, heredocs, before, quotedTilde })
       before = ``
     }
     words = []
     heredocs = []
+    quotedTilde = new Set()
   }
   // Reads the pending heredocs' bodies from `from`, and returns where the command goes on.
   const readBodies = (from: number): number => {
@@ -162,7 +180,8 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
       // Inside double quotes it escapes only `$`, a backtick, `"`, `\` and a newline.
       i++
       if (next === `\n`) continue
-      else if (next === `$` || next === `\``) word = `${word ?? ``}\\${next}`
+      quotedAt ??= (word ?? ``).length
+      if (next === `$` || next === `\``) word = `${word ?? ``}\\${next}`
       else if (quote && !`"\\`.includes(next)) word = `${word ?? ``}\\${next}`
       else word = (word ?? ``) + next
     } else if (quote) {
@@ -171,6 +190,7 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
     } else if (char === `"` || char === `'`) {
       quote = char
       word = word ?? ``
+      quotedAt ??= word.length
     } else if (shell && char === `#` && word === undefined) {
       // A comment runs to the end of its line, and its text is no command or heredoc.
       const newline = command.indexOf(`\n`, i)
@@ -451,52 +471,6 @@ export function memoryCheckoutBlock(
 }
 
 /**
- * Starts the message the mod appends to the conversation after each compaction. The count after
- * it is the state: the next compaction reads it back from the transcript, so nothing is stored.
- */
-export const COMPACTIONS_MARK = `[harness-rules] compactions: `
-
-/** From this compaction on, the appended message tells the session to hand off. */
-export const HANDOFF_AFTER = 2
-
-/**
- * How many times this conversation has compacted so far: the highest count a mark in these
- * texts holds, or 0. The highest, so a summary that quotes an older mark cannot lower it.
- */
-export function compactionsSoFar(texts: readonly string[]): number {
-  let most = 0
-  for (const text of texts) {
-    for (const match of text.matchAll(/\[harness-rules\] compactions: (\d+)/g)) {
-      most = Math.max(most, Number(match[1]))
-    }
-  }
-  return most
-}
-
-/**
- * The text appended after compaction number `count`: the mark alone, and from the second one on
- * the order to hand off (the `wave` skill's rule for a lead that compacted twice). A headless
- * run (`AGENT_RUN_ID` set, `ringmaster/src/agent-run.ts`) has nobody to paste a prompt, so it parks with
- * the handoff in its final answer, which the next tick continues from.
- */
-export function compactionNotice(count: number, headless = false): string {
-  const mark = `${COMPACTIONS_MARK}${count}`
-  if (count < HANDOFF_AFTER) return mark
-  const intro = `${mark}\n\nThis session has now compacted ${count} times, and every later turn ` +
-    `re-reads what is left.`
-  if (headless) {
-    return `${intro} Finish the step in hand, then end the run with status \`parked\` and the ` +
-      `handoff the \`wave\` skill describes ("The handoff") in the \`handoff\` field of your ` +
-      `final answer: the next tick continues from it. Start nothing new in this run.`
-  }
-  return `${intro} Finish the step in hand, then write the handoff the \`wave\` ` +
-    `skill describes ("The handoff") and hand the rest of the work to a new session: in the ` +
-    `Claude desktop app with \`mcp__ccd_session__start_session\` and \`context: "fresh"\`, never a ` +
-    `fork or \`hand_off_to_session\`, which copy this conversation; in a terminal, end your ` +
-    `reply with the next session's prompt, ready to paste. Start nothing new in this session.`
-}
-
-/**
  * What a `gh` command posts: nothing, an inline body, a body read from a file, a body read from
  * standard input (`--body-file -`, usually a heredoc in the same command), or only a title (a
  * merge's commit subject, a create's or edit's `--title`), which is scanned but needs no marker.
@@ -650,6 +624,15 @@ export function ghPost(command: string): GhPost {
       continue
     }
     const [path] = flagValues(proper, flags.file)
+    // No shell expands a `~` glued to its flag (`--body-file=~/b.md`, `-F~/b.md`) or a quoted or
+    // escaped one (`'~/b.md'`, `\~/b.md`), so gh would open `./~/b.md`, not the file under home
+    // the hook reads. Only an unquoted separate word is.
+    if (
+      proper.some((word) => flagValues([word], flags.file)[0]?.startsWith(`~`)) ||
+      (path !== undefined && simple.quotedTilde.has(path))
+    ) {
+      return { kind: `unplaced` }
+    }
     const [body] = flagValues(proper, flags.inline)
     // Several inline posts (`gh issue close 1 -c …; gh issue close 2 -c …`) hold all their text in
     // the command, which is scanned whole: they read as one whose body is the first without the
@@ -967,7 +950,9 @@ export function unplacedVerdict(command: string): Verdict {
     deny: `This command posts with \`gh issue\` or \`gh pr\` in a form the guard cannot read: ` +
       `after a wrapper it does not know or inside a shell function, inside quotes or \`$(…)\`, ` +
       `as a second post, in a heredoc's text, or with a body file named through a variable or ` +
-      `glob it cannot resolve. A relative body file needs every other command to keep the ` +
+      `glob it cannot resolve, or with a \`~\` glued to its flag (\`--body-file=~/b.md\`) or ` +
+      `quoted or escaped (\`'~/b.md'\`, \`\\~/b.md\`), which no shell expands to home. ` +
+      `A relative body file needs every other command to keep the ` +
       `folder: only a literal \`cd <dir> &&\` chained to the post may move it, never \`eval\`, ` +
       `\`pushd\`, a function or a \`cd\` that may not run; else pass its absolute path. ` +
       `Make it the only post, written ` +
@@ -1032,4 +1017,17 @@ export function leakVerdict(exitCode: number): Verdict {
       ? `gitleaks found a secret in this body. Replace it with <REDACTED:KIND> before posting.`
       : `The gitleaks scan of this body failed (exit ${exitCode}), so it was not posted.`,
   }
+}
+
+/** Where the mod's `gh` shim lives under home once installed (`~/.claude/mods/harness-rules/`). */
+export const GH_SHIM_DIR = `.claude/mods/harness-rules/bin`
+
+/**
+ * The command with `binDir` first on PATH, so every `gh` it runs, from a script or `xargs` too,
+ * goes through the mod's shim, which scans what a post would send. Throws on a single quote in
+ * `binDir`, which would end the quoted path.
+ */
+export function withGhShim(command: string, binDir: string): string {
+  if (binDir.includes(`'`)) throw new Error(`The gh shim's directory holds a quote: ${binDir}`)
+  return `export PATH='${binDir}':"$PATH"\n${command}`
 }

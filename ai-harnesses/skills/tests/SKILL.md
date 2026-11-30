@@ -25,7 +25,7 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   DATABASE_URL=postgres://postgres:test@127.0.0.1:$P/postgres <test command>
 ```
 
-- Repos name the connection variables differently: ringmaster-next reads `DB_HOST`, `DB_PORT`,
+- Repos name the connection variables differently: ringmaster reads `DB_HOST`, `DB_PORT`,
   `DB_USER`, `DB_PASS` and `DB_NAME`; others read `DATABASE_URL`. The recipe passes both. A repo
   that reads other names (grep its test helpers for `Deno.env.get`) gets those instead.
 
@@ -45,6 +45,10 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
 A fake binary prepended to `PATH` never calls the real tool by name: resolve its absolute path
 before changing `PATH` and pass it in an env var. Add a recursion guard too: the fake sets a depth
 variable and exits non-zero when it sees one already set.
+
+In happy-dom tests, assert the fields you need, or a plain object built from them, never
+`toEqual` on an object that holds DOM nodes or a large graph: when it fails, printing its diff can
+take minutes, so the test looks hung.
 
 **Test tooling serves the product, never the reverse.** Browser tests use Playwright, which waits
 for elements by itself; never a hand-written DevTools client with its own waits and scroll helpers.

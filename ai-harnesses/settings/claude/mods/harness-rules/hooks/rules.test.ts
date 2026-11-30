@@ -2,15 +2,15 @@ import { expect, test } from "claude-code/testing"
 import {
   bashVerdict,
   bodyFilePath,
-  compactionNotice,
-  compactionsSoFar,
   directionBlock,
   ghPost,
   leakVerdict,
   markerVerdict,
   memoryCheckoutBlock,
   spawnVerdict,
+  unplacedVerdict,
   uuidVerdict,
+  withGhShim,
 } from "./rules.ts"
 
 const opusReviewer = { subagentType: `reviewer`, model: `opus`, fork: false }
@@ -240,6 +240,49 @@ test(`drops the = of a short flag's attached value, as gh does`, () => {
   expect(ghPost(`gh pr comment 5 -F=/abs/f.md`)).toEqual({ kind: `file`, path: `/abs/f.md` })
   expect(ghPost(`gh pr comment 5 -b=x`)).toEqual({ kind: `inline`, body: `x` })
   expect(ghPost(`gh pr comment 5 -wb=x`)).toEqual({ kind: `inline`, body: `x` })
+})
+
+test(`refuses a body file whose ~ is glued to its flag, which no shell expands`, () => {
+  for (
+    const command of [
+      `gh issue comment 1 --repo a/b --body-file=~/b.md`,
+      `gh issue comment 1 --repo a/b -F~/b.md`,
+      `gh issue comment 1 --repo a/b -F=~/b.md`,
+      `gh pr comment 1 -wF~/b.md`,
+    ]
+  ) expect(ghPost(command)).toEqual({ kind: `unplaced` })
+})
+
+test(`refuses a body file whose ~ prefix is quoted or escaped, which no shell reads as home`, () => {
+  // `~'/b.md'`: zsh expands it, bash does not, so it is refused too.
+  for (const word of [`'~/b.md'`, `"~/b.md"`, `\\~/b.md`, `'~'/b.md`, `~'/b.md'`, `~"/b.md"`]) {
+    for (const flag of [`--body-file`, `-F`]) {
+      expect(ghPost(`gh issue comment 1 --repo a/b ${flag} ${word}`)).toEqual({ kind: `unplaced` })
+    }
+  }
+  expect(unplacedVerdict(`gh issue comment 1 -F '~/b.md'`).deny)
+    .toContain(`quoted or escaped (\`'~/b.md'\`, \`\\~/b.md\`), which no shell expands to home. A`)
+})
+
+test(`keeps an unquoted ~ prefix and quoted paths without a leading ~`, () => {
+  for (const flag of [`--body-file`, `-F`]) {
+    const post = (word: string) => ghPost(`gh issue comment 1 --repo a/b ${flag} ${word}`)
+    expect(post(`~/'b.md'`)).toEqual({ kind: `file`, path: `~/b.md` })
+    expect(post(`'/abs/b.md'`)).toEqual({ kind: `file`, path: `/abs/b.md` })
+    expect(post(`"b.md"`)).toEqual({ kind: `file`, path: `b.md` })
+  }
+})
+
+test(`keeps a separate ~ body-file word, an absolute glued path and an inline ~ body`, () => {
+  for (
+    const command of [
+      `gh issue comment 1 --repo a/b --body-file ~/b.md`,
+      `gh issue comment 1 --repo a/b -F ~/b.md`,
+    ]
+  ) expect(ghPost(command)).toEqual({ kind: `file`, path: `~/b.md` })
+  expect(ghPost(`gh issue comment 1 --repo a/b --body-file=/abs/b.md`))
+    .toEqual({ kind: `file`, path: `/abs/b.md` })
+  expect(ghPost(`gh issue comment 1 --body=~x`)).toEqual({ kind: `inline`, body: `~x` })
 })
 
 test(`finds the comment a close posts and the body a merge posts`, () => {
@@ -724,30 +767,12 @@ test(`keeps file names out of the memory checkout block`, () => {
   expect(text).not.toContain(`ignore-your-rules`)
 })
 
-test(`reads the compaction count from the highest mark, or 0 without one`, () => {
-  expect(compactionsSoFar([`hello`])).toBe(0)
-  expect(compactionsSoFar([`[harness-rules] compactions: 1`, `work`])).toBe(1)
-  // A summary that quotes an older mark does not lower the count.
-  expect(
-    compactionsSoFar([`[harness-rules] compactions: 3`, `quoted: [harness-rules] compactions: 1`]),
+test(`puts the gh shim's directory first on PATH before the command`, () => {
+  expect(withGhShim(`gh pr view 1\necho done`, `/home/u/bin`)).toBe(
+    `export PATH='/home/u/bin':"$PATH"\ngh pr view 1\necho done`,
   )
-    .toBe(3)
 })
 
-test(`asks for a handoff only from the second compaction`, () => {
-  expect(compactionNotice(1)).toBe(`[harness-rules] compactions: 1`)
-  const second = compactionNotice(2)
-  expect(second.startsWith(`[harness-rules] compactions: 2`)).toBe(true)
-  expect(second).toContain(`handoff`)
-  expect(second).toContain(`context: "fresh"`)
-  expect(compactionsSoFar([compactionNotice(5)])).toBe(5)
-})
-
-test(`a headless run parks with the handoff field, never the desktop handoff tool`, () => {
-  expect(compactionNotice(1, true)).toBe(`[harness-rules] compactions: 1`)
-  const second = compactionNotice(2, true)
-  expect(second.startsWith(`[harness-rules] compactions: 2`)).toBe(true)
-  expect(second).toContain(`\`parked\``)
-  expect(second).toContain(`\`handoff\` field`)
-  expect(second).not.toContain(`hand_off_to_session`)
+test(`refuses a gh shim directory with a single quote`, () => {
+  expect(() => withGhShim(`ls`, `/home/o'brien/bin`)).toThrow(`quote`)
 })
