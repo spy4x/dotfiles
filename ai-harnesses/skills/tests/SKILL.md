@@ -37,6 +37,11 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
 - `--rm` removes the container and its anonymous volumes when it stops, so the trap only stops it.
   Never put `docker rm` in a trap: Claude Code refuses a command whose `rm` it cannot check, even
   in bypass mode.
+- A container that reads a host directory (a worktree, `~/.cache/deno`, a `/tmp` folder) gets
+  `--security-opt label=disable`, never `:Z` or `:z` on that mount. This machine runs SELinux:
+  `:Z` relabels the files for that one container, and `node_modules/.deno` hardlinks carry the
+  label into the shared deno cache, so every other container is then denied and each denial pops
+  up on the desktop (`ai-memory/incidents/agent-rule-stories.md`).
 - Bind to `127.0.0.1` with a random host port (`::5432`) and read it back with `docker port`;
   a fixed port clashes with another run.
 - The readiness wait has its own deadline, as every wait does (`AGENTS.md`, "Leave nothing
