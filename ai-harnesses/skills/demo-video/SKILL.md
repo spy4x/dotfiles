@@ -170,9 +170,10 @@ await encodeDemo({
 
 It needs ffmpeg with libvpx-vp9, libx264, libopus, libwebp and drawtext, and prints the length,
 sizes and loudness. It retries at lower quality until each file is under about 3 MB per 45 s, and
-says so when it cannot; the 1280 px poster steps down from WebP quality 82 to at most 50 until it
-is under 45 KB, since it is a tool page's largest paint on a phone. Joining several takes (a terminal part and a browser part) happens before
-it, in one ffmpeg call that produces one take (`reference.md`, "Joining parts").
+says so when it cannot. The 1280 px poster steps down from WebP quality 82, to 50 at the lowest,
+until it is under 45 KB, since it is a tool page's largest paint on a phone; at 50 it stays as it
+is. Joining several takes (a terminal part and a browser part) happens before it, in one ffmpeg
+call that produces one take (`reference.md`, "Joining parts").
 
 **A GIF only when a target needs one** (a page that cannot play video): `reference.md`, "GIF".
 
