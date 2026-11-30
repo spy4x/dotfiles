@@ -41,7 +41,8 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   folder) gets `--security-opt label=disable`, never `:Z` or `:z` on that mount. This machine
   runs SELinux: `:Z` relabels the files for that one container (`:z` still rewrites their
   labels), and `node_modules/.deno` hardlinks carry the label into the shared deno cache, so
-  every other container is then denied and each denial pops up on the desktop (`ai-memory/incidents/agent-rule-stories.md`).
+  every other container is then denied and each denial pops up on the desktop
+  (`ai-memory/incidents/agent-rule-stories.md`).
 - Bind to `127.0.0.1` with a random host port (`::5432`) and read it back with `docker port`;
   a fixed port clashes with another run.
 - The readiness wait has its own deadline, as every wait does (`AGENTS.md`, "Leave nothing
