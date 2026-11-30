@@ -43,10 +43,6 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   an old coordinator to run the next wave, write its prompt or answer a small question: resuming it
   rewrites its whole cache. The session ends with its handoff: a new request after it goes to a new
   session, because every turn of a long-running lead re-reads its whole context.
-- A lead whose session has compacted twice hands off to a new session now, even mid-wave: it lets
-  the running agents finish, posts the handoff (below) with the unfinished issues as the next wave,
-  and ends. Each compaction leaves a context that every later turn still re-reads. In Claude Code
-  the `harness-rules` mod says so in the conversation after the second compaction.
 
 ## Before spawning
 
@@ -111,8 +107,8 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   cap then applies as usual. A harness without `implementer-xhigh` uses `implementer`.
 - A fix round goes to a fresh `implementer`, not back to the author, when the author's context is
   past about 200K tokens: read the "PEAK CTX" column of its row in
-  `deno run -A ~/sync/code/ringmaster/src/session-cost.ts <your session id>`. Its brief is the
-  same as the escalation brief above. When the escalation applies too, `implementer-xhigh` takes
+  `deno run -A ~/sync/code/ringmaster-prototype/src/session-cost.ts <your session id>`. Its brief is
+  the same as the escalation brief above. When the escalation applies too, `implementer-xhigh` takes
   the round. Reviewers are resumed as usual: their context stays small. Trial until 2026-11-28
   (`~/sync/code/ai-memory/experiments/fresh-lanes.md`).
 - Reviewers stay at `medium`: `xhigh` and `max` rounds cost 5–9 times as much and did not cut
@@ -158,19 +154,19 @@ hold a whole group. A security or data-loss hole does not wait: file it when you
 
 The result part also gives the project's position in one line: how much of the plan is done and
 what remains before the next milestone, and the wave's total cost
-(`deno run -A ~/sync/code/ringmaster/src/session-cost.ts <session id>`).
+(`deno run -A ~/sync/code/ringmaster-prototype/src/session-cost.ts <session id>`).
 
 After the report, the lead hands the next wave, or the rest of the work, to a new session itself
 instead of stopping. In the Claude desktop app it calls `mcp__ccd_session__start_session` with
 `context: "fresh"` and the next wave's prompt as a complete brief, never a fork or
 `hand_off_to_session` (global "Subagents"). It always makes that call first. When the app refuses
-it, the lead starts the next wave with `~/sync/code/ringmaster/src/agent-run.ts start --mode lead`
-and names the run id in the report; only when that refuses too does a proposal card for that session
-become the handoff. A harness without these tools, such as a plain terminal, ends the report with
-the prompt instead, ready to paste. Write no prompt file. A headless run (`AGENT_RUN_ID` set, nobody
-watching) makes none of these calls: it ends with status `parked` and the handoff in its result's
-`handoff` field, and the next tick continues from it (ringmaster `docs/headless-runs.md`). With no
-next wave, it starts nothing.
+it, the lead starts the next wave with `~/sync/code/ringmaster-prototype/src/agent-run.ts start
+--mode lead` and names the run id in the report; only when that refuses too does a proposal card for
+that session become the handoff. A harness without these tools, such as a plain terminal, ends the
+report with the prompt instead, ready to paste. Write no prompt file. A headless run (`AGENT_RUN_ID`
+set, nobody watching) makes none of these calls: it ends with status `parked` and the handoff in its
+result's `handoff` field, and the next tick continues from it (ringmaster-prototype
+`docs/headless-runs.md`). With no next wave, it starts nothing.
 
 The prompt holds only what belongs to that wave: the position, the issues, the lanes and the files
 each owns, the acceptance checks, and what not to touch. It never restates a rule from `AGENTS.md`
@@ -178,9 +174,9 @@ or this skill, such as model tiers, review limits or cleanup: a copied rule over
 and goes stale. A pasted prompt that names a model or an effort is stale: ignore those lines.
 
 A session the lead started that stops before its task is done is still the lead's work. One that
-stopped to hand off, because it compacted twice or reached the usage stop ("Usage" above), gets a
-new session started from its handoff note, by
-`~/sync/code/ringmaster/src/agent-run.ts start --mode lead` when the app refuses; any other is told
-to carry on, by `agent-run resume` when it is a headless run. Relaying its report to the owner is
-not enough. The app refuses to start or hand off a session during a turn that another session's
-message started, so a stopped session that needs a successor gets it from the lead.
+stopped to hand off at the usage stop ("Usage" above) gets a new session started from its
+handoff note, by
+`~/sync/code/ringmaster-prototype/src/agent-run.ts start --mode lead` when the app refuses; any
+other is told to carry on, by `agent-run resume` when it is a headless run. Relaying its report to
+the owner is not enough. The app refuses to start or hand off a session during a turn that another
+session's message started, so a stopped session that needs a successor gets it from the lead.

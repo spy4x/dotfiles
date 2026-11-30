@@ -90,7 +90,7 @@ Everything you read stays in your context, and every later call pays for it agai
 ## Run only the tests in scope
 
 A whole suite, a slow file or a rerun holds a lead slot for an hour and slows every session on the
-machine (spy4x/ringmaster#282).
+machine (spy4x/ringmaster-prototype#282).
 
 - Run each test file your brief names once, inside `timeout 600`; one that hits the timeout is
   filtered (next item), never rerun whole. A test your diff needs that the brief misses → run it
@@ -149,7 +149,7 @@ Back every claim with what you saw, because the lead copies your report into the
 without evidence is a common reason a review fails:
 
 - A check you call green carries its command and its summary line with the pass and fail counts,
-  as the log printed it; run the check with `NO_COLOR=1` so no colour codes reach the PR. Find
+  copied from what `ship.sh check` prints, which has no colour codes, so none reach the PR. Find
   that line with `grep -n` for the runner's summary and every `FAIL` or `failed` in the whole log,
   never by reading its tail alone: a tail can miss an earlier failure.
 - A claim about existing code or text ("the key already says X", "no caller passes Y") cites the

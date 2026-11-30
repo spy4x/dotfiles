@@ -157,17 +157,12 @@ states, so the prose stays the source:
   `~/sync/code/ai-memory` has uncommitted changes or is behind `origin/main`. It gives counts only,
   never file names, and a failed git command only leaves out what it would have told;
 - with `RINGMASTER_CONTEXT_ARM=slim` in the environment (the slim arm of the trial in
-  spy4x/ringmaster-next#289), each role reads only its part of the global rules file, the
+  spy4x/ringmaster#289), each role reads only its part of the global rules file, the
   direction and the skills listing: a headless lead (main loop with `AGENT_RUN_ID` set), an
   `implementer` or `implementer-xhigh`, a `reviewer` and a `design-reviewer`. Its `instructions`
   then start with `<!-- context-arm: slim -->`. The keep lists live in `hooks/context-arm.ts`; a
   top-level heading they do not know is kept for every role. Any other value, an interactive
   session, another agent type or an error leaves the context as it is;
-- after each compaction of the main conversation, a message `[harness-rules] compactions: N` is
-  appended to what the compaction kept, and the next compaction reads N back from it, so no state
-  is stored. From the second compaction on, the message tells the session to finish the step in
-  hand, write the `wave` skill's handoff and hand the rest to a new session. It never vetoes a
-  compaction and leaves a subagent's and a precompute untouched;
 - an Agent call without `model` is refused, and so is a reviewer on anything but Opus;
 - at 90% of the 5-hour limit, no new agent starts;
 - `rm` and `rmdir` of a variable or a command substitution (`$`, `$(…)`, backticks), recursive or
@@ -201,9 +196,18 @@ states, so the prose stays the source:
   command text. The command may write the body file only with a heredoc into `cat > <file>` (an
   unquoted one without `$` or backtick), or `printf` or `echo` of literal text; any other step that
   names the file (`cat .env >> b.md`, `cp`, `ln`, `sed -i`, a script whose heredoc names it)
-  refuses the post. A body filled without naming its file, through `-`, or by `$(…)` in an inline
-  body goes out unscanned: the guard catches accidents, not deliberate leaks. A check that breaks
-  refuses the post. It reads heredoc lines as the heredoc's body, a backslash as an escape and a
+  refuses the post. What the command text cannot show is scanned at run time: the hook puts the
+  mod's `bin/gh` shim first on `PATH` for every Bash command, so a `gh issue` or `gh pr` call from
+  the command, a script or `xargs` runs it first. The shim scans the finished arguments (after
+  `$(…)` and `xargs`), every `-F` or `--body-file` file and a body read from `-` (standard input,
+  held in memory and passed on) with `gitleaks`, and sends nothing on a finding, an unreadable
+  body file or a failed scan. Read-only verbs (`view`, `list`, `status`, `diff`, `checks`,
+  `checkout`) and other nouns pass untouched. The hook makes the shim executable once per load,
+  since the install drops the file's mode; when that fails, a post is refused and other commands
+  still run. A `gh` called by absolute path (`/usr/bin/gh`), a command that resets `PATH`, or a
+  shim that is not executable bypasses the scan: the guard catches accidents, not deliberate
+  leaks. A check that breaks refuses the post.
+  It reads heredoc lines as the heredoc's body, a backslash as an escape and a
   `#` that starts a word as a comment; global flags before the noun (`gh -R a/b pr comment`); and
   a short flag's attached value (`-bx`, `-F/abs/b.md`, `-F=/abs/b.md`). Several inline posts in one
   command (`gh issue close 1 -c …; gh issue close 2 -c …`) must each carry the marker. It refuses a

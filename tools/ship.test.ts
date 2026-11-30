@@ -131,17 +131,27 @@ async function shipCheck(dir: string, log: string, script: string): Promise<Resu
   return await run(`bash`, [SCRIPT, `check`, log, `bash`, `-c`, script], dir)
 }
 
-Deno.test(`check prints exit 0 and the summary lines, with NO_COLOR set, on success`, async () => {
+Deno.test(`check prints exit 0 and the summary lines, with no added NO_COLOR, on success`, async () => {
   const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
   try {
     const log = join(dir, `nested`, `check.log`)
-    const r = await shipCheck(
+    const r = await run(
+      `env`,
+      [
+        `-u`,
+        `NO_COLOR`,
+        `bash`,
+        SCRIPT,
+        `check`,
+        log,
+        `bash`,
+        `-c`,
+        `echo noise; echo one; echo two; echo "summary NO_COLOR=\${NO_COLOR-unset}"`,
+      ],
       dir,
-      log,
-      `echo noise; echo one; echo two; echo "summary NO_COLOR=$NO_COLOR"`,
     )
     assertEquals(r.code, 0)
-    assertEquals(r.stdout, `exit 0\none\ntwo\nsummary NO_COLOR=1\nlog: ${log}\n`)
+    assertEquals(r.stdout, `exit 0\none\ntwo\nsummary NO_COLOR=unset\nlog: ${log}\n`)
     assertStringIncludes(await Deno.readTextFile(log), `noise`)
   } finally {
     await Deno.remove(dir, { recursive: true })
@@ -190,6 +200,24 @@ Deno.test(`pr commits modified tracked files only and names untracked ones`, asy
     assertStringIncludes(r.stdout, `untracked, not committed: 1\nnew.txt\n`)
     assertEquals(await branchChanges(work), { files: [`a.txt`], commits: 1 })
     assertEquals(await git(work, `status`, `--porcelain`), `?? new.txt`)
+  })
+})
+
+Deno.test(`pr refuses to commit during a merge with unresolved conflicts`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    await write(`a.txt`, `branch\n`)
+    await git(work, `commit`, `-qam`, `branch`)
+    await git(work, `checkout`, `-q`, `main`)
+    await write(`a.txt`, `main\n`)
+    await git(work, `commit`, `-qam`, `main`)
+    await git(work, `checkout`, `-q`, `feat/x`)
+    await run(`git`, [`merge`, `-q`, `main`], work)
+    const head = await git(work, `rev-parse`, `HEAD`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `unresolved merge conflicts, nothing committed:\na.txt\n`)
+    assertEquals(await git(work, `rev-parse`, `HEAD`), head)
+    assertEquals(await calls(), [])
   })
 })
 
@@ -278,14 +306,41 @@ Deno.test(`pr stops with the failing lines and no gh call when the pre-push hook
   })
 })
 
-Deno.test(`pr pushes with CI=true and a throwaway DENO_DIR removed afterwards`, async () => {
+Deno.test(`pr prints a long coloured hook failure without colour codes`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    // 5000 lines, so grep's stop at 40 matches can SIGPIPE the sed that strips colour.
+    await hook(
+      work,
+      `for i in $(seq 5000); do printf '\\033[31mFAIL\\033[0m: noisy\\n'; done\nexit 1\n`,
+    )
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    // 5000 hook lines plus git's own "error: failed to push some refs".
+    assertStringIncludes(r.stdout, `failing lines: 5001\n`)
+    assertEquals(r.stdout.split(`\n`).filter((l) => l.endsWith(`:FAIL: noisy`)).length, 40)
+    assert(!r.stdout.includes(`\x1b`), r.stdout)
+    assert(r.stdout.endsWith(`\n`) && r.stdout.includes(`\nlog: `), r.stdout)
+    // The log itself keeps the colour codes.
+    const log = r.stdout.match(/log: (.*)/)![1]
+    assertStringIncludes(await Deno.readTextFile(log), `\x1b[31mFAIL`)
+    assertEquals(await calls(), [])
+  })
+})
+
+Deno.test(`pr pushes with CI=true, no added NO_COLOR, and a throwaway DENO_DIR`, async () => {
   await withRepo(async ({ root, work, ship, write }) => {
     const seen = join(root, `seen`)
-    await hook(work, `[ -d "$DENO_DIR" ] && echo "$CI $DENO_DIR" >"${seen}"\n`)
+    await hook(
+      work,
+      `[ -d "$DENO_DIR" ] && echo "$CI $DENO_DIR \${NO_COLOR-unset}" >"${seen}"\n`,
+    )
     await write(`a.txt`, `changed\n`)
     assertEquals((await ship(`pr`, `feat: x`)).code, 0)
-    const [ci, denoDir] = (await Deno.readTextFile(seen)).trim().split(` `)
+    const [ci, denoDir, noColor] = (await Deno.readTextFile(seen)).trim().split(` `)
     assertEquals(ci, `true`)
+    // The hook sees the caller's NO_COLOR, if any; ship.sh adds none (Seed's tests need colour).
+    assertEquals(noColor, Deno.env.get(`NO_COLOR`) ?? `unset`)
     await assertRejects(() => Deno.stat(denoDir), Deno.errors.NotFound)
   })
 })
