@@ -5,25 +5,36 @@ const SCRIPT = fromFileUrl(new URL(`./ship.sh`, import.meta.url))
 const URL_1 = `https://github.com/example/repo/pull/1`
 
 /**
- * A fake `gh` first on PATH: logs each call to `calls`, copies a `--body-file` into `body`, and
- * answers `pr view` from `pr-url` and `pr-state`, which `pr create` fills with a new open PR. Like
- * the real `gh`, a `-q` query that selects `.state == "OPEN"` prints nothing for a PR in another
- * state. The real `gh` is never reached.
+ * A fake `gh` first on PATH that answers only the REST calls ship.sh makes through `gh api`; any
+ * other call, `gh pr` included, fails. It logs each call to `calls`. Like the GitHub API, the pull
+ * list returns the PR in `pr-url` only when the query's `head={owner}:<branch>` names the branch
+ * in `pr-head` and its `state` (default `open`) matches `pr-state`. The repository's default
+ * branch is `trunk`, so a hard-coded `main` shows. Creating a PR copies the `body=@file` into
+ * `body` and fills those files with a new open PR. The real `gh` is never reached.
  */
 const FAKE_GH = `#!/bin/sh
 d=$FAKE_GH_DIR
 echo "$*" >>"$d/calls"
-case "$1 $2" in
-  "pr view")
-    [ -s "$d/pr-url" ] || exit 1
-    case "$*" in
-      *'.state == "OPEN"'*) [ "$(cat "$d/pr-state")" = OPEN ] || exit 0 ;;
+[ "$1" = api ] || exit 1
+case "$2" in
+  'repos/{owner}/{repo}') echo trunk ;;
+  'repos/{owner}/{repo}/pulls?'*)
+    q="&\${2#*\\?}&"
+    [ -s "$d/pr-url" ] || exit 0
+    case "$q" in *"&head={owner}:$(cat "$d/pr-head")&"*) ;; *) exit 0 ;; esac
+    case "$q" in
+      *'&state=all&'*) ;;
+      *'&state=closed&'*) [ "$(cat "$d/pr-state")" != OPEN ] || exit 0 ;;
+      *) [ "$(cat "$d/pr-state")" = OPEN ] || exit 0 ;;
     esac
     cat "$d/pr-url"
     ;;
-  "pr create")
+  'repos/{owner}/{repo}/pulls')
     while [ $# -gt 0 ]; do
-      [ "$1" = --body-file ] && cat "$2" >"$d/body"
+      case "$1" in
+        head=*) echo "\${1#head=}" >"$d/pr-head" ;;
+        body=@*) cat "\${1#body=@}" >"$d/body" ;;
+      esac
       shift
     done
     echo "${URL_1}" >"$d/pr-url"
@@ -33,6 +44,9 @@ case "$1 $2" in
   *) exit 1 ;;
 esac
 `
+
+/** Whether a logged fake `gh` call is the REST call that creates a PR. */
+const isCreate = (call: string) => call.startsWith(`api repos/{owner}/{repo}/pulls `)
 
 /** Git without the machine's global config, so hooks paths or signing never leak into a test. */
 const GIT_ENV = { GIT_CONFIG_GLOBAL: `/dev/null`, GIT_CONFIG_NOSYSTEM: `1` }
@@ -82,6 +96,7 @@ async function withRepo(
     await Deno.mkdir(join(root, `tmp`))
     await Deno.writeTextFile(join(root, `gh`, `pr-url`), prUrl)
     await Deno.writeTextFile(join(root, `gh`, `pr-state`), prState)
+    await Deno.writeTextFile(join(root, `gh`, `pr-head`), `feat/x`)
     await git(root, `init`, `-q`, `--bare`, `-b`, `main`, `remote.git`)
     await git(root, `init`, `-q`, `-b`, `main`, `work`)
     await git(work, `config`, `user.name`, `Test`)
@@ -254,9 +269,14 @@ Deno.test(`pr creates a WIP PR whose body starts with the agent marker`, async (
       await git(join(root, `remote.git`), `rev-parse`, `feat/x`),
       await git(work, `rev-parse`, `HEAD`),
     )
-    const create = (await calls()).filter((c) => c.startsWith(`pr create`))
+    const create = (await calls()).filter(isCreate)
     assertEquals(create.length, 1)
-    assert(create[0].startsWith(`pr create --title [WIP] feat: x --body-file `), create[0])
+    assert(
+      create[0].startsWith(
+        `api repos/{owner}/{repo}/pulls -f head=feat/x -f base=trunk -f title=[WIP] feat: x -F body=@`,
+      ),
+      create[0],
+    )
     const body = await Deno.readTextFile(join(root, `gh`, `body`))
     assertEquals(body.split(`\n`)[0], `<!-- agent -->`)
   })
@@ -269,7 +289,7 @@ Deno.test(`pr with an existing PR prints its URL and creates none`, async () => 
     const r = await ship(`pr`, `feat: x`)
     assertEquals(r.code, 0, r.stdout + r.stderr)
     assertStringIncludes(r.stdout, `PR: ${existing}\n`)
-    assert(!(await calls()).some((c) => c.startsWith(`pr create`)))
+    assert(!(await calls()).some(isCreate))
   }, existing)
 })
 
@@ -283,7 +303,7 @@ for (const state of [`MERGED`, `CLOSED`]) {
         assertEquals(r.code, 0, r.stdout + r.stderr)
         assertStringIncludes(r.stdout, `PR: ${URL_1}\n`)
         assert(!r.stdout.includes(old), r.stdout)
-        assertEquals((await calls()).filter((c) => c.startsWith(`pr create`)).length, 1)
+        assertEquals((await calls()).filter(isCreate).length, 1)
       },
       old,
       state,

@@ -45,7 +45,7 @@ check() {
 }
 
 pr() {
-  local subject=$1 top untracked branch logs code=0 url
+  local subject=$1 top untracked branch logs code=0 url base
   shift
   top=$(git rev-parse --show-toplevel)
   # Staging would mark conflicted files resolved and commit their conflict markers.
@@ -85,15 +85,19 @@ pr() {
   find "$logs" -delete
   echo "pushed $branch"
 
+  # REST, not `gh pr`: GraphQL's hourly limit is shared by every agent on the account and runs
+  # out first. `gh api` fills {owner} and {repo} from the remote, query string included.
   # Only an open PR counts: a merged or closed one for this branch gets a new PR.
-  if url=$(gh pr view --json url,state -q 'select(.state == "OPEN") | .url' 2>/dev/null) &&
-    [ -n "$url" ]; then
+  if url=$(gh api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
+    --jq '.[0].html_url // empty' 2>/dev/null) && [ -n "$url" ]; then
     echo "PR: $url"
     return
   fi
   printf '%s\n\n%s\n' '<!-- agent -->' 'Work in progress. The body is completed before review.' \
     >"$WORK/body.md"
-  url=$(gh pr create --title "[WIP] $subject" --body-file "$WORK/body.md")
+  base=$(gh api "repos/{owner}/{repo}" --jq .default_branch)
+  url=$(gh api "repos/{owner}/{repo}/pulls" -f head="$branch" -f base="$base" \
+    -f title="[WIP] $subject" -F body=@"$WORK/body.md" --jq .html_url)
   echo "PR: $url"
 }
 
