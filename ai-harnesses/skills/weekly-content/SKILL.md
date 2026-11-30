@@ -86,14 +86,16 @@ anything. It is one page, `~/recordings/<slug>/kit.md`, always in this shape:
   to have open;
 - the closing sentence, with the one next step (the post);
 - the Short: which talking point it is cut from, or the one sentence to say again to the camera;
-- the OBS scene to use (`CodingScene` for developers: screen with a small face overlay;
-  `CameraOnly` for founders) and where the file lands (`~/recordings/`);
+- the command that starts the take, `record <slug>`, and the OBS scene it opens (`CodingScene`
+  for developers: screen with a small face overlay; `CameraOnly` for founders); it checks the
+  microphone and the camera first and moves the file to `~/recordings/<slug>/raw.mkv`;
 - the rules of the take, below;
 - the numbers of the last published unit, when there is one.
 
 The rules of the take:
 
-- The first step is to open the scene and say the opening sentence. Anything after it is a bonus.
+- The first step is to run `record <slug>` and say the opening sentence. Anything after it is a
+  bonus.
 - One take. A fumbled sentence is said again on the spot; the cut keeps the last try. No restart.
 - Pauses, filler and retakes are cut, so ten to fifteen raw minutes are plenty.
 

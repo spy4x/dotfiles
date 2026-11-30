@@ -17,8 +17,9 @@ flags and file formats.
 
 One folder per video, `~/recordings/<slug>/`, where the kit already is (`kit.md`):
 
-- `raw.mkv`: the recording. OBS writes to `~/recordings/`; move the newest file made after the kit
-  into the folder under this name. **Never delete, overwrite or re-encode it in place**: it is the
+- `raw.mkv`: the recording. The owner records with `record <slug>` (dotfiles `tools/record.sh`),
+  which moves it here when OBS closes, as `raw-2.mkv`, `raw-3.mkv` and so on when the name is
+  taken. **Never delete, overwrite or re-encode it in place**: it is the
   owner's only copy.
 - `cut/`: everything this skill makes. Pass `--out ~/recordings/<slug>/cut` to the cut tool.
 - `publish.md`: the page of step 8.
@@ -30,8 +31,15 @@ word. The cut tool needs those word times: a transcript without them is no subst
 `deno task install-apps` installs `whisper-cli`, the model
 `~/.local/share/whisper.cpp/models/ggml-small.en.bin` and `deep-filter`.
 
-Then correct, in the JSON, the spelling of names, products and commands the transcript got wrong:
-the Shorts' captions are burned in from it. Never change what he said.
+Then correct the spelling of names, products and commands the transcript got wrong, because the
+captions are burned in from it. Never change what he said. In the JSON:
+
+- Correct each `transcription[].tokens[].text`: the cut tool builds words, captions and silences
+  from the tokens. A token that starts with a space begins a word, so keep that space. When the
+  wrong word spans several tokens, write the whole word into its first token and set the rest of
+  that word's tokens to `""`.
+- Correct the segment's `text` to match: it feeds the numbered lines of the edit brief.
+- Never touch `offsets`: they are the word times.
 
 ## 3. The edit list
 
