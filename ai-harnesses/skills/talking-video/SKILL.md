@@ -27,7 +27,8 @@ One folder per video, `~/recordings/<slug>/`, where the kit already is (`kit.md`
 ## 2. Transcript
 
 `deno task video:cut ~/recordings/<slug>/raw.mkv <slug> --no-claude` transcribes with whisper.cpp
-into `cut/transcript.json`, with a time for every word, writes `cut/brief.md` and stops. dotfiles'
+into `cut/transcript.json`, with a time for every word, writes `cut/brief.md` and stops. A later
+take, `raw-2.mkv`, gets its own folder: add `--out ~/recordings/<slug>/cut-2`. dotfiles'
 `deno task install-apps` installs `whisper-cli` and the model
 `~/.local/share/whisper.cpp/models/ggml-small.en.bin`.
 
@@ -45,8 +46,9 @@ Run the same command again, so `brief.md` shows the corrected words.
 
 ## 3. The edit list
 
-Answer `brief.md` yourself, in the session, and save the JSON as `cut/edit-list.json`: these rules
-are not in the brief, so `claude -p` would not follow them. On top of the brief:
+Answer `brief.md` yourself, in the session, and save the JSON as `cut/edit-list.json`. The brief
+cuts the weaker of two takes where this skill keeps the last complete try, and it lacks the other
+rules below, so `claude -p` would not follow them. On top of the brief:
 
 - **Retakes.** When a sentence is said two or more times, keep the last complete try and cut the
   earlier ones (`retake`). The owner records in one take and repeats what he fumbles.
@@ -60,10 +62,10 @@ are not in the brief, so `claude -p` would not follow them. On top of the brief:
 
 ## 4. Render
 
-`deno task video:cut ~/recordings/<slug>/raw.mkv <slug>` again, now without `--no-claude`, uses
-`edit-list.json` and writes `long.mp4`, `long.srt`, the Short with burned captions, a Kdenlive
-project and the packaging drafts. A list the tool rejects is fixed in `edit-list.json`, never
-worked around.
+The same command again, still with `--no-claude`, uses `edit-list.json` and writes `long.mp4`,
+`long.srt`, the Short with burned captions, a Kdenlive project and the packaging drafts. With the
+flag, a missing list stops the run instead of asking `claude -p`. A list the tool rejects is fixed
+in `edit-list.json`, never worked around.
 
 ## 5. Audio
 
