@@ -9,6 +9,9 @@ import {
   loudnessProblems,
   musicGain,
   parseVtt,
+  pickPosterQuality,
+  POSTER_BUDGET_BYTES,
+  POSTER_QUALITIES,
   rangeProblems,
 } from "./encode.ts"
 
@@ -88,6 +91,27 @@ Deno.test(`atFps reads every still of a concat list at 30 fps, once per file`, (
   )
 })
 
+Deno.test(`pickPosterQuality keeps quality 82 when the poster already fits the aim`, async () => {
+  const tried: number[] = []
+  const quality = await pickPosterQuality((q) => (tried.push(q), Promise.resolve(43_000)))
+  assertEquals([quality, tried], [82, [82]])
+})
+
+Deno.test(`pickPosterQuality lowers the quality of a heavy poster until it fits`, async () => {
+  // A dense terminal frame: 72 KB at 82, about 6 KB less per step.
+  const weight: Record<number, number> = { 82: 72_000, 74: 61_000, 66: 52_000, 58: 44_900 }
+  const tried: number[] = []
+  const quality = await pickPosterQuality((q) => (tried.push(q), Promise.resolve(weight[q])))
+  assertEquals([quality, tried], [58, [82, 74, 66, 58]])
+  assertEquals(weight[58] <= POSTER_BUDGET_BYTES, true)
+})
+
+Deno.test(`pickPosterQuality stops at quality 50 when nothing fits`, async () => {
+  const quality = await pickPosterQuality(() => Promise.resolve(90_000))
+  assertEquals(quality, POSTER_QUALITIES[POSTER_QUALITIES.length - 1])
+  assertEquals(quality, 50)
+})
+
 Deno.test(`encodeCommand passes -threads to ffmpeg only when asked`, () => {
   const encode = { inputs: [`-i`, `take.mp4`], graph: `[0:v]null[v]`, seconds: 5 }
   const two = encodeCommand({ ...encode, threads: 2 }, [`-c:v`, `libx264`], `demo.mp4`)
@@ -165,6 +189,12 @@ Deno.test({
           .concat([`stream=pix_fmt,color_range`, `-of`, `csv=p=0`, mp4]))
         assertEquals(stream.trim(), `yuv420p,tv`)
         assertEquals(video[164].y <= 236, true, `white is 235 in TV range, not 255`)
+      })
+      await t.step(`both posters are written from the take, 320 and 640 px wide`, async () => {
+        const width = (file: string) =>
+          sh([`ffprobe`, `-v`, `error`, `-show_entries`, `stream=width`, `-of`, `csv=p=0`, file])
+        assertEquals((await width(`${dir}/out/poster.webp`)).trim(), `320`)
+        assertEquals((await width(`${dir}/out/poster-640.webp`)).trim(), `640`)
       })
       await t.step(`stills shown for 1/30 s each keep their order`, () => {
         const fast = video.slice(90, 102).map((frame) => frame.u > 160 ? `blue` : `lime`)
