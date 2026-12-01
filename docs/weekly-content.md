@@ -58,7 +58,11 @@ fire:
    next fire retries.
 3. Waits until the recording is complete: its size must stay the same for 60 seconds. A file that
    grows is skipped until a later fire, and the next folder is tried.
-4. Starts one `read` run in `~/sync/code/seed` (`opus`, effort `medium`, deadline 3h, cap $15) with
+4. Fast-forwards `~/sync/code/seed` to `origin/main` (`git fetch`, then `git merge --ff-only`), so
+   the run has the current `video:cut`. A checkout on another branch, diverged, with local changes
+   the update would touch, or offline starts nothing and writes no marker: the unit fails with the
+   reason, and the next fire retries.
+5. Starts one `read` run in `~/sync/code/seed` (`opus`, effort `medium`, deadline 3h, cap $15) with
    the brief [`tools/weekly-content-cut.md`](../tools/weekly-content-cut.md) and the recording's
    path, then writes the folder's marker. A `read` run holds no folder and takes no lead slot, so a
    Seed lead at work does not block it. A refused start writes no marker, so the next fire retries.

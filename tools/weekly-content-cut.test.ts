@@ -15,13 +15,18 @@ interface Fire {
   growing?: string[]
   /** Whether `AGENT_RUN` is set; unset runs the script's default command through a fake `deno`. */
   agentRun?: boolean
+  /** The branch Seed's checkout is on, as the fake `git symbolic-ref` prints it. */
+  branch?: string
+  /** The fake `git merge` exit code: non-zero is a checkout that cannot fast-forward. */
+  mergeExit?: number
 }
 
 /**
- * A fresh HOME with `recordings/<name>/raw.mkv` for each name, fake `agent-run`, `sleep` and `deno`
- * first on PATH, and `fire`, which runs the script once and returns what the fakes logged since
- * the last fire. The fake `agent-run` logs each call's arguments to `calls` and a start's stdin to
- * `briefs`; the fake `sleep` logs its argument and appends a byte to each growing recording.
+ * A fresh HOME with `recordings/<name>/raw.mkv` for each name, fake `agent-run`, `sleep`, `git`
+ * and `deno` first on PATH, and `fire`, which runs the script once and returns what the fakes
+ * logged since the last fire. The fake `agent-run` logs each call's arguments to `calls` and a
+ * start's stdin to `briefs`; the fake `sleep` logs its argument and appends a byte to each growing
+ * recording; the fake `git` logs its arguments to `calls` too, so their order shows.
  */
 async function home(recordings: string[]) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
@@ -48,6 +53,13 @@ async function home(recordings: string[]) {
     { mode: 0o755 },
   )
   await Deno.writeTextFile(
+    join(bin, `git`),
+    `#!/bin/sh\necho "git $*" >>"${dir}/calls"\n` +
+      `case "$3" in symbolic-ref) cat "${dir}/branch" ;; merge) exit "$(cat "${dir}/merge-exit")" ;;` +
+      ` esac\nexit 0\n`,
+    { mode: 0o755 },
+  )
+  await Deno.writeTextFile(
     join(bin, `deno`),
     `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
     { mode: 0o755 },
@@ -61,6 +73,8 @@ async function home(recordings: string[]) {
 
   async function fire(f: Fire = {}) {
     await Deno.writeTextFile(join(dir, `start-exit`), String(f.startExit ?? 0))
+    await Deno.writeTextFile(join(dir, `merge-exit`), String(f.mergeExit ?? 0))
+    await Deno.writeTextFile(join(dir, `branch`), `${f.branch ?? `main`}\n`)
     await Deno.writeTextFile(join(dir, `growing`), (f.growing ?? []).map((s) => `${s}\n`).join(``))
     if (f.pressure === null) await Deno.remove(join(dir, `pressure`)).catch(() => {})
     else {
@@ -74,6 +88,7 @@ async function home(recordings: string[]) {
       env: {
         PATH: `${bin}:/usr/bin:/bin`,
         HOME: dir,
+        LANG: `en_US.UTF-8`,
         ...(f.agentRun ?? true ? { AGENT_RUN: `agent-run` } : {}),
         WEEKLY_CONTENT_STATE: join(dir, `state`),
         WEEKLY_CONTENT_RECORDINGS: rec,
@@ -83,10 +98,14 @@ async function home(recordings: string[]) {
       stdout: `piped`,
       stderr: `piped`,
     }).output()
+    const all = await lines(`calls`)
     return {
       code: out.code,
       output: new TextDecoder().decode(out.stdout) + new TextDecoder().decode(out.stderr),
-      calls: await lines(`calls`),
+      /** `agent-run` and `git` calls in order. */
+      all,
+      /** `agent-run` calls only. */
+      calls: all.filter((c) => !c.startsWith(`git `)),
       sleeps: await lines(`sleeps`),
       denoCalls: await lines(`deno-calls`),
       briefs: await take(`briefs`),
@@ -141,6 +160,35 @@ Deno.test(`starts no run while raw.mkv is still being written`, async () => {
   assertEquals(done.calls, [start(h.dir, `week-48-talk`)])
 })
 
+Deno.test(`fast-forwards Seed's checkout to origin/main before the start`, async () => {
+  const h = await home([`week-48-talk`])
+  const r = await h.fire()
+  const seed = `${h.dir}/code/seed`
+  assertEquals(r.all, [
+    `git -C ${seed} symbolic-ref --short HEAD`,
+    `git -C ${seed} fetch --quiet origin main`,
+    `git -C ${seed} merge --ff-only --quiet origin/main`,
+    start(h.dir, `week-48-talk`),
+  ])
+})
+
+Deno.test(`starts nothing and writes no marker when Seed cannot fast-forward`, async () => {
+  const h = await home([`week-48-talk`])
+  const r = await h.fire({ mergeExit: 128 })
+  assertEquals([r.code, r.calls, await h.marked(`week-48-talk`)], [1, [], false])
+  assertStringIncludes(r.output, `cannot fast-forward to origin/main`)
+  const next = await h.fire()
+  assertEquals([next.code, next.calls], [0, [start(h.dir, `week-48-talk`)]])
+})
+
+Deno.test(`starts nothing when Seed's checkout is not on main`, async () => {
+  const h = await home([`week-48-talk`])
+  const r = await h.fire({ branch: `feat/other` })
+  assertEquals([r.code, r.calls, await h.marked(`week-48-talk`)], [1, [], false])
+  assertEquals(r.all.filter((c) => / (fetch|merge) /.test(c)), [])
+  assertStringIncludes(r.output, `on the branch feat/other, not main`)
+})
+
 Deno.test(`holds without a marker while the user CPU pressure is above 40`, async () => {
   const h = await home([`week-48-talk`])
   const r = await h.fire({ pressure: `some avg10=90.00 avg60=41.20 avg300=30.00 total=1\n` })
@@ -175,7 +223,7 @@ Deno.test(`moves on to the next recording when the first is still being written`
 })
 
 Deno.test(`never starts a run for a folder name that is not a slug`, async () => {
-  const names = [`has space`, `$(touch pwned)`, `quo'te`, `Upper`, `-dash`, `semi;colon`]
+  const names = [`has space`, `$(touch pwned)`, `quo'te`, `Upper`, `-dash`, `semi;colon`, `café`]
   const h = await home(names)
   const r = await h.fire()
   assertEquals([r.code, r.calls, r.sleeps], [0, [], []])
