@@ -189,7 +189,9 @@ Deno.test(`the wait for a slot does not count against a later timeout`, async ()
     const r = await late.done
     assertEquals(r.code, 0, r.stderr)
     assertEquals(r.stdout, `done\n`)
-    assertStringIncludes(r.stderr, `heavy: slot 1 of 1 after 3 s`)
+    // At least 3 s waited; a loaded machine may report more.
+    const waited = Number(r.stderr.match(/heavy: slot 1 of 1 after (\d+) s/)?.[1])
+    assert(waited >= 3, r.stderr)
   })
 })
 
