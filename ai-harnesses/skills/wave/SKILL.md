@@ -61,12 +61,19 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 - **Machine health.** Check CPU and RAM, and keep checking while lanes run. Parallel sessions have
   left zombie processes and a RAM leak before. Report anything off (what, which process, how much);
   a separate session fixes the cause.
+- **Agents alive at once.** Keep at most N of your sessions and subagents alive at once, where N
+  is what `~/sync/code/dotfiles/tools/heavy.sh --slots` prints (a third of the cores, lowered to
+  one per 4 GiB of free memory): beyond the slots, extra agents only wait for a full check while
+  they fill memory and swap. Before you start each one, read `uptime` and `free -g`. When the
+  1-minute load is above `nproc` or `free -g` shows under 8 GiB available, start it only after
+  one of yours finishes.
 
 ## Splitting the work
 
 - Lanes must be file-disjoint; that, not size, is the constraint. Start with 3 and scale by
-  disjoint directories. One worktree per agent, branch `<type>/<slug>` from the latest `main`: two
-  agents in one worktree corrupt each other. Parallelise reads, serialise writes.
+  disjoint directories, up to the limit in "Agents alive at once". One worktree per agent, branch
+  `<type>/<slug>` from the latest `main`: two agents in one worktree corrupt each other.
+  Parallelise reads, serialise writes.
 - Serial spine first. If every unit needs one scaffold, schema or config, build and merge it alone,
   then fan out. Prove there is no contention by experiment (Deno skips absent workspace members, so
   pre-listed members mean zero shared files).
