@@ -72,7 +72,9 @@ async function withSlots(body: (s: Slots) => Promise<void>): Promise<void> {
     await body({
       root,
       heavy: async (args, extra = {}, cwd = root) => {
-        const out = await new Deno.Command(SCRIPT, { args, cwd, env: env(extra) }).output()
+        // A deadline, so a heavy.sh that waits forever fails the test instead of hanging it.
+        const signal = AbortSignal.timeout(20_000)
+        const out = await new Deno.Command(SCRIPT, { args, cwd, env: env(extra), signal }).output()
         return { code: out.code, stdout: dec.decode(out.stdout), stderr: dec.decode(out.stderr) }
       },
       hold: async (name, extra = {}, cwd = root) => {
