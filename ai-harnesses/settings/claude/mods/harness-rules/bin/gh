@@ -39,6 +39,127 @@ for arg; do
     esac
   fi
 done
+
+# The merge lock (spy4x/dotfiles#435): `gh pr merge` runs only for a PR whose current head
+# tools/pr-is-mine.sh recorded, and only at that head. Every other way to merge is refused.
+locks=${PR_IS_MINE_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/pr-is-mine}
+refuse() {
+  echo "harness-rules: $* Nothing was merged." >&2
+  exit 1
+}
+HOW="Run tools/pr-is-mine.sh <owner/repo> <n> <worktree>, then \`gh pr merge <n> --repo <owner/repo>\`."
+
+# An alias can hide a merge, so a noun that is not one of gh's own is looked up among them.
+case $noun in
+  '' | -* | agent-task | alias | api | attestation | auth | browse | cache | codespace | completion | \
+    config | copilot | extension | gist | gpg-key | help | issue | label | org | pr | preview | \
+    project | release | repo | ruleset | run | search | secret | ssh-key | status | variable | \
+    workflow) ;;
+  *)
+    aliases=$("$real" alias list 2>/dev/null)
+    while IFS= read -r line; do
+      case $line in "$noun: "*merge*) refuse "The gh alias $noun can merge. $HOW" ;; esac
+    done <<EOF
+$aliases
+EOF
+    ;;
+esac
+
+# The REST merge endpoint and the GraphQL merge mutations skip the head check gh pr merge gets.
+if [ "$noun" = api ]; then
+  text=
+  prev=
+  stdin=
+  for arg; do
+    file=
+    case $prev in --input) file=$arg ;; esac
+    case $arg in
+      *pulls/*/merge | *pulls/*/merge/ | *pulls/*/merge\?*)
+        refuse "Never merge through \`gh api\`; read a PR with \`gh pr view\`. $HOW"
+        ;;
+      --input=*) file=${arg#--input=} ;;
+      *=@*) file=${arg#*=@} ;;
+    esac
+    prev=$arg
+    text="$text$arg
+"
+    if [ "$file" = - ]; then
+      body=$(cat; printf .)
+      body=${body%.}
+      stdin=1
+      text="$text$body"
+    elif [ -n "$file" ]; then
+      text="$text$(cat -- "$file" 2>/dev/null)"
+    fi
+  done
+  case $text in
+    *mergePullRequest* | *enablePullRequestAutoMerge* | *enqueuePullRequest*)
+      refuse "Never merge through a GraphQL mutation. $HOW"
+      ;;
+  esac
+  if [ -n "$stdin" ]; then
+    printf '%s' "$body" | "$real" "$@"
+    exit
+  fi
+  exec "$real" "$@"
+fi
+
+if [ "$noun" = pr ] && [ "$verb" = merge ]; then
+  repo=${GH_REPO:-}
+  target=
+  words=0
+  skip=
+  for arg; do
+    if [ -n "$skip" ]; then
+      [ "$skip" = repo ] && repo=$arg
+      skip=
+      continue
+    fi
+    case $arg in
+      -R | --repo) skip=repo ;;
+      -R?*) repo=${arg#-R} ;;
+      --repo=*) repo=${arg#--repo=} ;;
+      -b | --body | -F | --body-file | -t | --subject | -A | --author-email | --match-head-commit)
+        skip=1
+        ;;
+      -*) ;;
+      *)
+        # The words are `pr`, `merge`, then the PR; any further word is not a form gh knows.
+        words=$((words + 1))
+        [ "$words" -eq 3 ] && target=$arg
+        [ "$words" -gt 3 ] && refuse "\`gh pr merge\` takes one PR, not \"$arg\" too. $HOW"
+        ;;
+    esac
+  done
+  case $target in
+    https://github.com/*/*/pull/*)
+      rest=${target#https://github.com/}
+      repo=${rest%%/pull/*}
+      number=${rest#*/pull/}
+      number=${number%%[/?#]*}
+      ;;
+    *) number=${target#\#} ;;
+  esac
+  case $number in
+    '' | *[!0-9]*) refuse "Name the PR by its number or URL, not \"$target\". $HOW" ;;
+  esac
+  case $repo in
+    */*/* | */ | /* | *..* | '') refuse "Name the repository as owner/repo, not \"$repo\". $HOW" ;;
+    */*) ;;
+    *) refuse "Name the repository as owner/repo, not \"$repo\". $HOW" ;;
+  esac
+  sha=$("$real" api "repos/$repo/pulls/$number" --jq .head.sha) ||
+    refuse "Cannot read the head of PR #$number of $repo."
+  case $sha in
+    '' | *[!0-9a-f]*) refuse "PR #$number of $repo has no readable head commit." ;;
+  esac
+  [ -e "$locks/$repo/$number/$sha" ] ||
+    refuse "PR #$number of $repo at $sha has not passed tools/pr-is-mine.sh at this head: it is" \
+      "not proven to be this lane's own, or it moved after the check. $HOW"
+  # GitHub merges only while the head is still that commit, so a push after this line fails too.
+  set -- "$@" --match-head-commit "$sha"
+fi
+
 # Only issue and pr calls post a body; a read-only verb sends nothing worth scanning.
 case $noun in issue | pr) ;; *) exec "$real" "$@" ;; esac
 case $verb in view | list | status | diff | checks | checkout) exec "$real" "$@" ;; esac

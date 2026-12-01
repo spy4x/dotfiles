@@ -17,8 +17,21 @@ case $input in *SECRETX*) exit 1 ;; esac
 exit 0
 `
 
-/** Records its arguments, one per line, and its standard input; refuses to run nested. */
+/**
+ * Records its arguments, one per line, and its standard input; refuses to run nested. A head
+ * lookup (`api repos/…/pulls/<n> --jq .head.sha`) prints FAKE_HEAD_SHA and `alias list` prints
+ * FAKE_ALIASES, both logged to `gh.reads` instead.
+ */
 const FAKE_GH = `#!/bin/sh
+case "$1 $2 $3 $4" in
+  "api repos/"*"/pulls/"*" --jq .head.sha" | "alias list"*)
+    echo "$*" >> "$LOG_DIR/gh.reads"
+    [ "$1" = alias ] && { printf '%s\\n' "$FAKE_ALIASES"; exit 0; }
+    [ -n "$FAKE_HEAD_SHA" ] || exit 1
+    echo "$FAKE_HEAD_SHA"
+    exit 0
+    ;;
+esac
 [ -n "$FAKE_GH_DEPTH" ] && exit 99
 export FAKE_GH_DEPTH=1
 printf '%s\\n' "$@" > "$LOG_DIR/gh.args"
@@ -43,6 +56,10 @@ interface Options {
   stdin?: string
   /** PATH entries before the rest, instead of the shim directory once. */
   front?: string[]
+  /** The head commit the fake gh reports for any PR. */
+  headSha?: string
+  /** What the fake `gh alias list` prints. */
+  aliases?: string
 }
 
 /** Each test's own folder: `fakes/` for the two fakes, `tools/` for cat and xargs, its files. */
@@ -78,6 +95,9 @@ async function run(dir: string, script: string, options: Options = {}): Promise<
       PATH: path,
       LOG_DIR: dir,
       T: dir,
+      PR_IS_MINE_STATE: `${dir}/locks`,
+      ...(options.headSha === undefined ? {} : { FAKE_HEAD_SHA: options.headSha }),
+      ...(options.aliases === undefined ? {} : { FAKE_ALIASES: options.aliases }),
       ...(options.gitleaksExit === undefined ? {} : { GITLEAKS_EXIT: `${options.gitleaksExit}` }),
     },
     stdin: `piped`,
@@ -217,5 +237,94 @@ Deno.test(`exits 127 when no real gh is on PATH`, async () => {
     const result = await run(dir, `gh pr view 1`, { noGh: true })
     assertEquals(result.code, 127)
     assertStringIncludes(result.stderr, `no gh found`)
+  })
+})
+
+const SHA = `a`.repeat(40)
+const MOVED = `b`.repeat(40)
+const UNCHECKED = `has not passed tools/pr-is-mine.sh at this head`
+
+/** Records a passed tools/pr-is-mine.sh check, in the layout that script writes. */
+async function checked(dir: string, repo: string, n: number, sha: string): Promise<void> {
+  await Deno.mkdir(`${dir}/locks/${repo}/${n}`, { recursive: true })
+  await Deno.writeTextFile(`${dir}/locks/${repo}/${n}/${sha}`, ``)
+}
+
+Deno.test(`refuses a merge of a PR that has not passed pr-is-mine`, async () => {
+  await withDir(async (dir) => {
+    refused(await run(dir, `gh pr merge 5 --repo a/b --squash`, { headSha: SHA }), UNCHECKED)
+  })
+})
+
+Deno.test(`refuses a merge after the PR's head moved past the checked commit`, async () => {
+  await withDir(async (dir) => {
+    await checked(dir, `a/b`, 5, SHA)
+    refused(await run(dir, `gh pr merge 5 --repo a/b --squash`, { headSha: MOVED }), UNCHECKED)
+  })
+})
+
+Deno.test(`merges a checked PR at its checked head only, in every way to name it`, async () => {
+  await withDir(async (dir) => {
+    await checked(dir, `a/b`, 5, SHA)
+    for (
+      const command of [
+        `gh pr merge 5 --repo a/b --squash --delete-branch`,
+        `gh -R a/b pr merge 5 --squash`,
+        `gh pr merge --repo=a/b -t subject 5`,
+        `gh pr merge https://github.com/a/b/pull/5 --squash`,
+      ]
+    ) {
+      const result = await run(dir, command, { headSha: SHA })
+      assertEquals(result.code, 0, `${command}: ${result.stderr}`)
+      assertStringIncludes(result.ghArgs ?? ``, `\n--match-head-commit\n${SHA}\n`)
+    }
+  })
+})
+
+Deno.test(`refuses a merge whose PR or repository it cannot pin down`, async () => {
+  await withDir(async (dir) => {
+    await checked(dir, `a/b`, 5, SHA)
+    for (
+      const [command, says] of [
+        [`gh pr merge 5 --squash`, `owner/repo`],
+        [`gh pr merge --repo a/b --squash`, `number or URL`],
+        [`gh pr merge feat/x --repo a/b`, `number or URL`],
+        [`gh pr merge 5 6 --repo a/b`, `takes one PR`],
+        [`gh pr merge 5 --repo a/../b`, `owner/repo`],
+        [`gh pr merge https://github.com/c/d/pull/5 --repo a/b`, UNCHECKED],
+      ]
+    ) {
+      refused(await run(dir, command, { headSha: SHA }), says)
+    }
+    refused(await run(dir, `gh pr merge 5 --repo a/b`), `Cannot read the head`)
+  })
+})
+
+Deno.test(`refuses a merge through gh api, REST or GraphQL, even for a checked PR`, async () => {
+  await withDir(async (dir) => {
+    await checked(dir, `a/b`, 5, SHA)
+    await Deno.writeTextFile(`${dir}/q.graphql`, `mutation { mergePullRequest(input: {}) { x } }`)
+    for (
+      const [command, stdin] of [
+        [`gh api -X PUT repos/a/b/pulls/5/merge`],
+        [`gh api --method=PUT /repos/a/b/pulls/5/merge -f sha=${SHA}`],
+        [`gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'`],
+        [`gh api graphql -F query=@q.graphql`],
+        [`gh api graphql --input -`, `{"query":"mutation { mergePullRequest }"}`],
+      ]
+    ) {
+      refused(await run(dir, command, { headSha: SHA, stdin }), `Nothing was merged`)
+    }
+    const read = await run(dir, `gh api graphql -f query='{ viewer { login } }'`)
+    assertEquals(read.code, 0, read.stderr)
+  })
+})
+
+Deno.test(`refuses a gh alias that merges and runs one that does not`, async () => {
+  await withDir(async (dir) => {
+    const aliases = `m: pr merge --squash\nco: pr checkout`
+    refused(await run(dir, `gh m 5 --repo a/b`, { aliases }), `alias m can merge`)
+    const result = await run(dir, `gh co 5`, { aliases })
+    assertEquals(result.code, 0, result.stderr)
   })
 })
