@@ -22,7 +22,8 @@ repository; the recording is named on the last line of this brief, in its folder
      --title "Cut ready: <slug>" <body>
    ```
 
-   The body lists the full paths of the long cut, the Short and the three thumbnails, one per line. Send nothing
-   else: no other push, mail or message. When the cut cannot be finished, that one push says why.
+   The body lists the full paths of the long cut, the Short and the three thumbnails, one per
+   line. Send nothing else: no other push, mail or message. When the cut cannot be finished, that
+   one push says why.
 
 No reminders. Never mention other recordings, weeks without one or streaks.

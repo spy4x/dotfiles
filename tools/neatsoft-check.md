@@ -35,5 +35,6 @@ The owner wants to stay on good terms with him, so nothing may slip.
      --title "NeatSoft: <the most urgent action>" <body>
    ```
 
-   The body names each action, its deadline, and who does it: the owner, or Michael (what to file and where).
-   Nothing to do → no push. Send nothing else: no mail, no message to Michael or the accountants.
+   The body names each action, its deadline, and who does it: the owner, or Michael (what to file
+   and where). Nothing to do → no push. Send nothing else: no mail, no message to Michael or the
+   accountants.
