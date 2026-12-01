@@ -40,11 +40,12 @@ never `docker rm` in a trap.
    detached worktree and wait again. Exit 0 is green, 1 red, 2 still pending, 3 a bad argument or
    a failed `gh` call (read its message). Any other wait is a background command or `Monitor`
    under a deadline, never a foreground `sleep N && …`: the harness refuses that form
-   (`AGENTS.md`, "Every wait has a deadline"). Green → report the pipeline URL as the evidence. Red → it is a failing required check: read the failing step's log and report
-   its decisive line. Run the checks yourself only when CI cannot answer: the repo has no CI, the
-   head is not pushed, or the run is still pending after that wait (a pipeline waiting for
-   approval). Then use the repo's own task (read the manifest), then the CI emulation
-   with a throwaway cache that is removed afterwards:
+   (`AGENTS.md`, "Every wait has a deadline"). Green → report the pipeline URL as the evidence.
+   Red → it is a failing required check: read the failing step's log and report its decisive line.
+   Run the checks yourself only when CI cannot answer: the repo has no CI, the head is not pushed,
+   or the run is still pending after that wait (a pipeline waiting for approval). Then use the
+   repo's own task (read the manifest), then the CI emulation with a throwaway cache that is
+   removed afterwards:
    `D=$(mktemp -d) && trap 'find "$D" -delete' EXIT && CI=true DENO_DIR=$D deno task check`. Report
    exit codes and the decisive line. `deno fmt --check` and `deno lint` must be clean: when CI does
    not run them, run them yourself; on changed files only, use the `xargs -0` recipe in the
