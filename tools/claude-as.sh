@@ -24,6 +24,7 @@ if [[ "${1:-}" == "--setup" ]]; then
   echo
   [[ -n "$token" ]] || { echo "Empty token, nothing saved." >&2; exit 1; }
   (umask 077 && printf '%s' "$token" > "$token_file")
+  chmod 600 "$token_file" # umask applies only to a new file: narrow an existing one too
   echo "Saved. Check: claude-as $profile auth status"
   exit 0
 fi

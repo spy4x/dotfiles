@@ -20,16 +20,26 @@ async function withHome(body: (home: string, fake: string) => Promise<void>): Pr
   }
 }
 
-async function run(script: string, args: string[], env: Record<string, string>) {
-  const out = await new Deno.Command(script, {
+async function run(script: string, args: string[], env: Record<string, string>, input = ``) {
+  const child = new Deno.Command(script, {
     args,
     env: { PATH: Deno.env.get(`PATH`) ?? ``, ...env },
     clearEnv: true,
+    stdin: `piped`,
     stdout: `piped`,
     stderr: `piped`,
-  }).output()
+  }).spawn()
+  const writer = child.stdin.getWriter()
+  await writer.write(new TextEncoder().encode(input))
+  await writer.close()
+  const out = await child.output()
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   return { code: out.code, stdout: decode(out.stdout), stderr: decode(out.stderr) }
+}
+
+/** The permission bits of a path, e.g. 0o600. */
+async function mode(path: string): Promise<number> {
+  return (await Deno.stat(path)).mode! & 0o777
 }
 
 Deno.test(`starts the desktop app on the profile's own data folder`, async () => {
@@ -51,6 +61,54 @@ Deno.test(`refuses a profile name that could leave the config folder`, async () 
       assert(out.code !== 0)
       assertEquals(out.stdout, ``)
     }
+  })
+})
+
+Deno.test(`refuses a CLI profile name that reaches a token outside its folder`, async () => {
+  await withHome(async (home, fake) => {
+    // `x/../work` resolves to ~/.config/work/token: without the name check the CLI would run.
+    await Deno.mkdir(join(home, `.config/claude-x`), { recursive: true })
+    await Deno.mkdir(join(home, `.config/work`), { recursive: true })
+    await Deno.writeTextFile(join(home, `.config/work/token`), `stray-token`)
+    const out = await run(CLI, [`x/../work`, `auth`, `status`], { HOME: home, CLAUDE_BIN: fake })
+    assert(out.code !== 0)
+    assertEquals(out.stdout, ``)
+    assertStringIncludes(out.stderr, `claude-as <profile> --setup`)
+  })
+})
+
+Deno.test(`--setup stores the token in a folder and file only you can read`, async () => {
+  await withHome(async (home, fake) => {
+    const out = await run(CLI, [`work`, `--setup`], { HOME: home, CLAUDE_BIN: fake }, `tok\n`)
+    assertEquals(out.code, 0, out.stderr)
+    assertStringIncludes(out.stdout, `args: setup-token\n`)
+    const dir = join(home, `.config/claude-work`)
+    assertEquals(await mode(dir), 0o700)
+    assertEquals(await mode(join(dir, `token`)), 0o600)
+    assertEquals(await Deno.readTextFile(join(dir, `token`)), `tok`)
+  })
+})
+
+Deno.test(`--setup narrows an existing wider token file to 600`, async () => {
+  await withHome(async (home, fake) => {
+    const token = join(home, `.config/claude-work/token`)
+    await Deno.mkdir(join(home, `.config/claude-work`), { recursive: true })
+    await Deno.writeTextFile(token, `old`)
+    await Deno.chmod(token, 0o644)
+    const out = await run(CLI, [`work`, `--setup`], { HOME: home, CLAUDE_BIN: fake }, `new\n`)
+    assertEquals(out.code, 0, out.stderr)
+    assertEquals(await mode(token), 0o600)
+    assertEquals(await Deno.readTextFile(token), `new`)
+  })
+})
+
+Deno.test(`--setup refuses an empty token and saves nothing`, async () => {
+  await withHome(async (home, fake) => {
+    const out = await run(CLI, [`work`, `--setup`], { HOME: home, CLAUDE_BIN: fake }, `\n`)
+    assert(out.code !== 0)
+    assertStringIncludes(out.stderr, `Empty token, nothing saved.`)
+    const saved = await Deno.stat(join(home, `.config/claude-work/token`)).catch(() => null)
+    assertEquals(saved, null)
   })
 })
 
