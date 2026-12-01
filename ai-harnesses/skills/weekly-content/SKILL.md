@@ -29,7 +29,7 @@ about the project whose turn it is:
 1. Seed, now.
 2. The owner's blog (lessons, techniques, scars, advice for founders, his other projects), once
    antonshubin.com runs on Seed.
-3. Financy, once its first version is in daily use for his own finances.
+3. Pursekin, once its first version is in daily use for his own finances.
 4. Ringmaster, then the others.
 
 A project that is not on turn still gets posts when something worth sharing lands (`blog-post`,

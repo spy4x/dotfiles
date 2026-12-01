@@ -25,8 +25,9 @@ Work and production:
 
 - `seed`: Seed, the SaaS starting point. It owns how a product is hosted and deployed; a new product
   starts from it.
-- `financy`: self-hosted finance tracker for a person or a family, being rebuilt on `seed`
-  (Seed). Its `AGENTS.md` says what goes to Seed or the libraries first.
+- `pursekin`: self-hosted finance tracker for a person or a family (called Financy until
+  2026-12-01), being rebuilt on `seed` (Seed). Its `AGENTS.md` says what goes to Seed or the
+  libraries first.
 - `ringmaster`: the background lead, rebuilt on `seed`: headless Claude Code runs on GitHub issues
   and a realtime panel over them, a product I sell (AGPL-3.0, private repository for now). Its
   engine runs this machine's lead, deployed from the main checkout to `~/apps/ringmaster-next`.
@@ -38,7 +39,7 @@ Work and production:
 - `upwork-guide`: private. Everything about winning Upwork jobs: positioning, profile copy,
   proposal drafting, mindset. Its `AGENTS.md` is the source for drafting a proposal.
 
-Homelab, for whatever I choose to run there: my self-hosted services, my products (Seed and Financy
+Homelab, for whatever I choose to run there: my self-hosted services, my products (Seed and Pursekin
 today) and anything else. Moving a product to its own or a shared Hetzner server is my call, made
 per product: never propose or plan it unless I ask.
 
