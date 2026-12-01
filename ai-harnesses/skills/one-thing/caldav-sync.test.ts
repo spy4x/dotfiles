@@ -1,11 +1,19 @@
-import { assert, assertEquals, assertRejects, assertStringIncludes } from "jsr:@std/assert@1.0.19"
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+  assertThrows,
+} from "jsr:@std/assert@1.0.19"
 import type { CalDavObject } from "jsr:@spy4x/caldav@1.125.0"
 import { parseIcal, serializeIcal } from "jsr:@spy4x/time@1.125.0/ical"
-import { patchTodo, readTodo, TodoStatus } from "jsr:@spy4x/time@1.125.0/ical-tasks"
+import { newTodo, patchTodo, readTodo, TodoStatus } from "jsr:@spy4x/time@1.125.0/ical-tasks"
 import {
   assignIds,
+  CALENDAR,
   commitTasksFile,
   mondayOf,
+  parseArgs,
   parseEnv,
   parseTasks,
   parseWhen,
@@ -435,4 +443,55 @@ Deno.test(`refuses to cancel everything when no checkbox parses but tasks are op
   // a dry run only reports
   const dry = await run(``, store, { apply: false })
   assertEquals(dry.actions.length, 9)
+})
+
+Deno.test(`never touches a task whose UID the file did not make`, async () => {
+  const store = fakeStore()
+  for (const uid of [`groceries-1@example.org`, `tasksmd-id0001@example.org`]) {
+    const made = newTodo({ summary: `Not ours` }, { uid, prodid: `-//other//EN`, now: NOW })
+    assert(made.success)
+    await store.create(serializeIcal(made.output))
+  }
+  const foreign = new Map(store.objects)
+  const first = await run(FILE, store)
+  // a run that cancels the task of a removed line still leaves them alone
+  const second = await run(
+    first.text.split(`\n`).filter((l) => !l.includes(`Renew`)).join(`\n`),
+    store,
+  )
+  assertEquals(second.actions.filter((a) => a.kind === `cancel`).map((a) => a.id), [`id0006`])
+  for (const [url, o] of foreign) assertEquals(store.objects.get(url), o)
+})
+
+Deno.test(`a task completed on the phone stays completed when its line is edited or removed`, async () => {
+  const store = fakeStore()
+  const first = await run(FILE, store)
+  for (const id of [`id0001`, `id0006`]) {
+    onPhone(store, id, (root) => {
+      assert(patchTodo(root, { status: TodoStatus.Completed }, { now: NOW }).success)
+    })
+  }
+  const edited = first.text.replace(`Draft the garden plan.`, `Draft the yard plan.`)
+    .split(`\n`).filter((l) => !l.includes(`Renew the permit`)).join(`\n`)
+  const second = await run(edited, store)
+  // later lines move up and get a new order; nothing is cancelled or reopened
+  assertEquals(second.actions.filter((a) => a.kind !== `update`), [])
+  assert(second.actions.some((a) => a.id === `id0001`))
+  assertEquals(todoOf(store, `id0001`).summary, `Draft the yard plan.`)
+  assertEquals(todoOf(store, `id0001`).status, TodoStatus.Completed)
+  assertEquals(todoOf(store, `id0006`).status, TodoStatus.Completed)
+})
+
+Deno.test(`a value flag with no value, or followed by another flag, fails naming the flag`, () => {
+  assertThrows(() => parseArgs([`--tasks`, `--env`, `x`], `/h`), Error, `--tasks needs a value`)
+  assertThrows(() => parseArgs([`--pull`, `--env`], `/h`), Error, `--env needs a value`)
+  assertThrows(() => parseArgs([`--calendar`, ``], `/h`), Error, `--calendar needs a value`)
+  assertEquals(parseArgs([`--pull`, `--tasks`, `t.md`], `/h`), {
+    tasksPath: `t.md`,
+    envPath: `/h/sync/code/mcps/caldav/.env`,
+    calendarName: CALENDAR,
+    apply: false,
+    pull: true,
+    push: false,
+  })
 })
