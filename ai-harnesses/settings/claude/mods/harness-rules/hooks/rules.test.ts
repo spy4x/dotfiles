@@ -675,6 +675,12 @@ test(`refuses gh pr merge without --repo and allows one with it`, () => {
   expect(bashVerdict(`gh pr view 5`).deny).toBeUndefined()
 })
 
+test(`refuses a merge through gh named by a path, which skips the gh shim's merge lock`, () => {
+  expect(bashVerdict(`/usr/bin/gh pr merge 5 --repo a/b`).deny).toContain(`Call gh by name`)
+  expect(bashVerdict(`/usr/bin/gh api -X PUT repos/a/b/pulls/5/merge`).deny).toContain(`by name`)
+  expect(bashVerdict(`/usr/bin/gh pr view 5 --repo a/b`).deny).toBeUndefined()
+})
+
 /** The calls the id rule refuses, built from parts so this file holds none of them. */
 const V4 = {
   crypto: `crypto.random` + `UUID()`,

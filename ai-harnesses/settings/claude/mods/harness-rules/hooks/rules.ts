@@ -349,6 +349,13 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
           `\`deno task check\` is red. Fix the check, then push (git-flow skill, "Pre-push hook").`,
       }
     }
+    // The gh shim holds the merge lock (spy4x/dotfiles#435), and a path skips the shim.
+    if (name === `gh` && words[0] !== `gh` && words.some((word) => /merge/i.test(word))) {
+      return {
+        deny: `Call gh by name, not as \`${words[0]}\`, in a command that can merge: the ` +
+          `harness-rules gh shim on PATH checks that tools/pr-is-mine.sh passed for the PR.`,
+      }
+    }
     if (words[0] === `gh` && words[1] === `pr` && words[2] === `merge`) {
       const verdict = mergeVerdict(words)
       if (verdict.deny) return verdict
