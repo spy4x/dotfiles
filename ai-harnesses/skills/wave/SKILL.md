@@ -126,8 +126,9 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   pass. Any wait it left behind dies with it, and it never takes a second issue. A lane that
   reports "waiting" while `pgrep` shows none of its processes is stuck: tell it to read its
   results.
-- A lane's PR number is the one its implementer's report gives. A merge loop runs `pr-is-mine.sh`
-  (the `git-flow` skill, "Merge") for each PR before it starts.
+- A lane's PR number is the one its implementer's report gives. Merge the passed PRs with
+  `~/sync/code/dotfiles/tools/merge-on-green.sh <owner/repo>:<n>:<worktree> ...`, never a loop of
+  your own: it runs `pr-is-mine.sh` (the `git-flow` skill, "Merge") and waits for CI on each PR.
 - In zsh, the harness's shell, `set -- $x` and `for a in $x` do not split `$x` on spaces: write
   `${=x}`, or run the loop under `bash -c`.
 - Wait with a background command or `Monitor`, each under a deadline, never a foreground
