@@ -2,6 +2,7 @@
 # Proves a pull request is this lane's own before anyone merges it: not from a fork, on the
 # branch the lane's worktree has checked out, and at the commit that worktree holds. An outsider
 # can copy an issue and a diff, never the branch and commit the lane pushed (spy4x/dotfiles#435).
+# It also refuses while the head's Woodpecker checks come from different pipelines.
 # On a pass it records the PR's head under the state dir; the harness-rules gh shim merges only
 # a PR whose current head has that record, so a head pushed after the check is refused.
 #
@@ -40,6 +41,23 @@ IFS=$'\t' read -r from base ref sha <<<"$fields"
 [ "$sha" = "$head" ] ||
   fail "PR #$number of $repo is at $sha, but the worktree's HEAD is $head. Push it, or check out" \
     "the lane's own worktree."
+
+# Woodpecker cancels only pipelines of the same event, so a push and a body edit can both report
+# to the same check names on one head, and the last report wins: all green while one pipeline
+# failed (spy4x/pursekin#388). So every Woodpecker check on the head must name one pipeline.
+# The combined status holds each check's newest report. `[WIP]` runs report only `pr/wip`, and a
+# cancelled run reports `error`; neither is a result to merge on, so both are left out.
+checks=$(gh api "repos/$repo/commits/$sha/status?per_page=100" --jq '.statuses[]
+  | select((.context | startswith("ci/woodpecker/")) and .context != "ci/woodpecker/pr/wip"
+    and (.state | IN("success", "failure", "pending")))
+  | "\(.context) from pipeline \((.target_url // "")
+    | capture("/pipeline/(?<n>[0-9]+)").n? // "unknown")"') ||
+  fail "cannot read the checks on $sha of $repo."
+if [ "$(sed 's/.* //' <<<"$checks" | sort -u | wc -l)" -gt 1 ]; then
+  fail "the Woodpecker checks on $sha of $repo come from different pipelines (${checks//$'\n'/, })," \
+    "so one may hide the other's failure. Wait for the newest pipeline to finish and run this" \
+    "again, or restart it with tools/woodpecker-api.sh (POST repos/<id>/pipelines/<n>)."
+fi
 
 mkdir -p "$STATE/$repo/$number"
 touch "$STATE/$repo/$number/$sha"
