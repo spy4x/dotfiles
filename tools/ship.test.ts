@@ -3,6 +3,10 @@ import { fromFileUrl, join } from "jsr:@std/path@^1.0.0"
 
 const SCRIPT = fromFileUrl(new URL(`./ship.sh`, import.meta.url))
 const URL_1 = `https://github.com/example/repo/pull/1`
+const HEAVY = fromFileUrl(new URL(`./heavy.sh`, import.meta.url))
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const exists = (path: string) => Deno.stat(path).then(() => true, () => false)
 
 /**
  * A fake `gh` first on PATH that answers only the REST calls ship.sh makes through `gh api`; any
@@ -142,6 +146,10 @@ async function withRepo(
       FAKE_GH_DIR: join(root, `gh`),
       TMPDIR: join(root, `tmp`),
       SHIP_SLEEP: join(root, `bin`, `fake-sleep`),
+      // heavy.sh's slots live in the test's root, never in the machine's ~/.cache, and a test
+      // runner started inside a slot does not make every push here skip the slot.
+      HEAVY_LOCK_DIR: join(root, `slots`),
+      HEAVY_SLOT: ``,
     }
     await body({
       root,
@@ -521,6 +529,42 @@ Deno.test(`pr pushes with CI=true, no added NO_COLOR, and a throwaway DENO_DIR`,
     // The hook sees the caller's NO_COLOR, if any; ship.sh adds none (Seed's tests need colour).
     assertEquals(noColor, Deno.env.get(`NO_COLOR`) ?? `unset`)
     await assertRejects(() => Deno.stat(denoDir), Deno.errors.NotFound)
+  })
+})
+
+Deno.test(`pr runs a push with a pre-push hook in a heavy slot`, async () => {
+  await withRepo(async ({ root, work, ship, write }) => {
+    const seen = join(root, `seen`)
+    await hook(work, `echo "$HEAVY_SLOT" >"${seen}"\n`)
+    await write(`a.txt`, `changed\n`)
+    assertEquals((await ship(`pr`, `feat: x`)).code, 0)
+    assertEquals((await Deno.readTextFile(seen)).trim(), `1`)
+  })
+})
+
+Deno.test(`pr without a pre-push hook pushes at once while every heavy slot is held`, async () => {
+  await withRepo(async ({ root, work, shipIn, write }) => {
+    const fifo = join(root, `release`)
+    const started = join(root, `started`)
+    await run(`mkfifo`, [fifo], root)
+    const slots = { HEAVY_LOCK_DIR: join(root, `slots`), HEAVY_SLOT: ``, HEAVY_SLOTS: `1` }
+    const holder = new Deno.Command(HEAVY, {
+      args: [`sh`, `-c`, `touch "$1"; exec cat "$2" >/dev/null`, `sh`, started, fifo],
+      env: slots,
+      stdout: `null`,
+      stderr: `null`,
+    }).spawn()
+    try {
+      for (let i = 0; i < 200 && !(await exists(started)); i++) await delay(50)
+      assert(await exists(started), `holder never took the slot`)
+      await write(`a.txt`, `changed\n`)
+      const r = await shipIn(work, { HEAVY_SLOTS: `1`, HEAVY_MAX_WAIT: `1` }, `pr`, `feat: x`)
+      assertEquals(r.code, 0, r.stdout + r.stderr)
+      assertStringIncludes(r.stdout, `pushed feat/x`)
+    } finally {
+      holder.kill(`SIGKILL`)
+      await holder.status
+    }
   })
 })
 

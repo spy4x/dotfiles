@@ -4,7 +4,11 @@
 #   ship.sh pr <commit subject> [path...]         stages, commits, pushes, opens or finds the PR
 # SHIP_RATE_LIMIT_MAX_WAIT (seconds, default 900) caps how long `pr` waits out GitHub rate limits;
 # SHIP_SLEEP (default `sleep`) is the command it waits with.
+# A push that runs a pre-push hook takes a machine-wide slot first (heavy.sh); one without, none.
 set -euo pipefail
+
+# This script's directory, resolved before `pr` changes directory, to find heavy.sh beside it.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 FAIL='FAIL|[Ee]rror|failed|✗|panicked'
 
@@ -109,7 +113,7 @@ gh_api() {
 }
 
 pr() {
-  local subject=$1 top untracked branch logs code=0 url base
+  local subject=$1 top untracked branch logs code=0 url base push
   shift
   top=$(git rev-parse --show-toplevel)
   # Staging would mark conflicted files resolved and commit their conflict markers.
@@ -142,8 +146,11 @@ pr() {
 
   logs=$(mktemp -d)
   branch=$(git rev-parse --abbrev-ref HEAD)
+  push=(git push -u origin HEAD)
+  # `--git-path` honours core.hooksPath. The hook runs a check, so the push waits for a slot.
+  [ ! -x "$(git rev-parse --git-path hooks/pre-push)" ] || push=("$HERE/heavy.sh" "${push[@]}")
   # No NO_COLOR here: a repository's pre-push check may need colour (Seed's tests assert it).
-  CI=true DENO_DIR="$WORK/deno" to_log "$logs/push.log" git push -u origin HEAD || code=$?
+  CI=true DENO_DIR="$WORK/deno" to_log "$logs/push.log" "${push[@]}" || code=$?
   if [ "$code" -ne 0 ]; then
     report "$code" "$logs/push.log"
     exit "$code"
