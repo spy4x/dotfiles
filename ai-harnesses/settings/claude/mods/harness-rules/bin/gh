@@ -81,7 +81,7 @@ if [ "$noun" = api ]; then
   input=
   prev=
   for arg; do
-    path=${arg%%\?*}
+    path=${arg%%[?#]*}
     case $prev in
       -f | -F | --field | --raw-field)
         case $arg in sha=*) sha=${arg#sha=} shas=$((shas + 1)) ;; esac

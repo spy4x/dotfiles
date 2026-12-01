@@ -336,6 +336,7 @@ Deno.test(`refuses a REST merge without one recorded sha, and any GraphQL merge`
       const [command, says, stdin] of [
         [`gh api -X PUT repos/a/b/pulls/5/merge`, `exactly one`],
         [`gh api -X PUT 'repos/a/b/pulls/5/merge?k=v' -f merge_method=squash`, `exactly one`],
+        [`gh api -X PUT 'repos/a/b/pulls/5/merge#x' -f merge_method=squash`, `exactly one`],
         [`gh api -X PUT repos/a/b/pulls/5/merge -f sha=${SHA} -f sha=${MOVED}`, `exactly one`],
         [`gh api --method=PUT /repos/a/b/pulls/5/merge -f sha=${MOVED}`, UNCHECKED],
         [`gh api -X PUT repos/a/b/pulls/6/merge -f sha=${SHA}`, UNCHECKED],
@@ -346,6 +347,7 @@ Deno.test(`refuses a REST merge without one recorded sha, and any GraphQL merge`
         [`gh api https://api.github.com/graphql ${mutation}`, `GraphQL`],
         [`gh api graphql/ ${mutation}`, `GraphQL`],
         [`gh api 'graphql?x=1' ${mutation}`, `GraphQL`],
+        [`gh api 'graphql#x' ${mutation}`, `GraphQL`],
         [`gh api graphql -F query=@q.graphql`, `GraphQL`],
         [`gh api graphql --input -`, `GraphQL`, `{"query":"mutation { mergePullRequest }"}`],
       ]
