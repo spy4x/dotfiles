@@ -87,8 +87,28 @@ export const CAPTION_TIMING = { minSeconds: 2.5, charsPerSecond: 15 }
 /** Longer captions do not fit one line at 1280 px; split them into two steps. */
 export const CAPTION_MAX_CHARS = 64
 
+/**
+ * The 1280 px poster's byte aim. A phone at 1.75x picks the 1280 px file for a full-width hero, so
+ * it is the page's largest paint: a dense terminal frame at quality 82 weighs about 72 KB and costs
+ * a tool page its Lighthouse budget, where an app screen at 43 KB passes.
+ */
+export const POSTER_BUDGET_BYTES = 45_000
+/** WebP qualities the poster tries in order; the first that fits the aim wins, 50 is the floor. */
+export const POSTER_QUALITIES = [82, 74, 66, 58, 50]
+
 const INK = `0x111318`
 const BUDGET_BYTES_PER_45_SECONDS = 3_000_000
+
+/**
+ * The first of `POSTER_QUALITIES` whose poster fits `POSTER_BUDGET_BYTES`, or the floor when none
+ * does. `encodeAt` writes the poster at that quality and returns its size in bytes.
+ */
+export async function pickPosterQuality(encodeAt: (quality: number) => Promise<number>) {
+  for (const quality of POSTER_QUALITIES) {
+    if (await encodeAt(quality) <= POSTER_BUDGET_BYTES) return quality
+  }
+  return POSTER_QUALITIES[POSTER_QUALITIES.length - 1]
+}
 
 /** Reads a WebVTT file's cues. A cue's lines are joined with a space. */
 export function parseVtt(text: string): Cue[] {
@@ -311,23 +331,32 @@ export async function encodeDemo(options: EncodeOptions): Promise<EncodeSummary>
     const still = typeof options.poster === `string`
       ? [`-i`, options.poster]
       : [...input(source), `-ss`, `${trim + (options.poster ?? 0)}`]
+    // One lossless still feeds both posters, so the 640 px one is not a copy of a lossy copy.
+    const frame = `${work}/poster.png`
     await run([
       `ffmpeg`,
       ...[`-y`, `-hide_banner`, `-loglevel`, `error`, ...still, `-frames:v`, `1`, `-vf`, fit],
-      ...[`-map_metadata`, `-1`, ...threads, `-c:v`, `libwebp`, `-quality`, `82`],
-      `${out}/poster.webp`,
+      frame,
     ])
-    await run([
-      `ffmpeg`,
-      ...[`-y`, `-hide_banner`, `-loglevel`, `error`, `-i`, `${out}/poster.webp`],
-      ...[`-vf`, `scale=640:-2:flags=lanczos`, ...threads, `-c:v`, `libwebp`, `-quality`, `82`],
-      `${out}/poster-640.webp`,
-    ])
+    texts.push(frame) // removed with the other scratch files, before `work` itself
+    const webp = (quality: number, file: string, scale: string[] = []) =>
+      run([
+        `ffmpeg`,
+        ...[`-y`, `-hide_banner`, `-loglevel`, `error`, `-i`, frame, ...scale, `-map_metadata`],
+        ...[`-1`, ...threads, `-c:v`, `libwebp`, `-quality`, `${quality}`],
+        ...[`-compression_level`, `6`, file],
+      ])
+    const quality = await pickPosterQuality(async (q) => {
+      await webp(q, `${out}/poster.webp`)
+      return size(`${out}/poster.webp`)
+    })
+    await webp(quality, `${out}/poster-640.webp`, [`-vf`, `scale=640:-2:flags=lanczos`])
 
     const over = bytes.webm > budget || bytes.mp4 > budget ? ` (above the ${budget} B aim)` : ``
     console.log(
       `${out}: ${total.toFixed(1)} s, webm ${bytes.webm} B, mp4 ${bytes.mp4} B${over}, ` +
-        `${sound.mp4.integrated} LUFS, true peak ${sound.mp4.peak} dBTP, music gain ${gain} dB`,
+        `${sound.mp4.integrated} LUFS, true peak ${sound.mp4.peak} dBTP, music gain ${gain} dB, ` +
+        `posters at WebP quality ${quality}`,
     )
     return { seconds: total, bytes, loudness: sound }
   } finally {
