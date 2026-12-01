@@ -398,8 +398,9 @@ A checkout you find whose only uncommitted change is a lockfile (`deno.lock`, `p
 and the like) that your task did not make → discard it with `git checkout -- <file>` and carry
 on; never report or file it. The committed lockfile is the source.
 
-Integration tests that share services, fake binaries on `PATH`, browser and accessibility checks,
-and when test tooling may change: the `tests` skill.
+Failing or flaky checks, a reported bug's test, integration tests that share services, fake
+binaries on `PATH`, browser and accessibility checks, and when test tooling may change: the `tests`
+skill.
 
 # Subagents
 

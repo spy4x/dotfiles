@@ -30,6 +30,10 @@ rule and a fact are, and who may change them, is in that section.
   duplicates.
 - **Machines check what they can.** A rule a machine can check gets a hook (the `harness-rules`
   mod), a lint rule or a CI check, not prose alone. The prose stays the source the check enforces.
+  A check on a count we want to shrink (type casts, `any`, oversized files or functions, duplicated
+  code) is a ratchet: it stores today's count and fails when the count rises, and a change that
+  lowers the count updates the stored number. Use this shape when such a check is added; it is no
+  reason to add one to every repo.
 - **Wording.** "Language style" in `AGENTS.md` applies: one rule per sentence or short paragraph,
   the action first, then the reason, and plain words.
 - **Review.** Every rule change goes through the reviewer gate. The reviewer compares old and new
