@@ -28,6 +28,13 @@ The owner wants to stay on good terms with him, so nothing may slip.
    Fix a fact in `neatsoft.txt` (a new event, a deadline met) by pull request, as the global rules
    say.
 5. Something needs doing within two months, is overdue, or a mail needs an answer → send exactly
-   one push: `agent-run push --title "NeatSoft: <the most urgent action>" <body>`. The body names
-   each action, its deadline, and who does it: the owner, or Michael (what to file and where).
-   Nothing to do → no push. Send nothing else: no mail, no message to Michael or the accountants.
+   one push (`agent-run` is not on PATH, so run the script itself):
+
+   ```bash
+   deno run -A ~/sync/code/ringmaster-prototype/src/agent-run.ts push \
+     --title "NeatSoft: <the most urgent action>" <body>
+   ```
+
+   The body names each action, its deadline, and who does it: the owner, or Michael (what to file
+   and where). Nothing to do → no push. Send nothing else: no mail, no message to Michael or the
+   accountants.
