@@ -20,6 +20,15 @@ Part of the global rules (`AGENTS.md`, "TS style"); they bind as if written ther
   See it fail, then fix the code and see it pass, so the bug cannot come back unnoticed. A report
   the product contradicts gets that evidence in reply instead of a test.
 
+## Writing a check
+
+- **A failure says what to do.** A test that guards a repository rule (a name, a size budget, a
+  forbidden import) fails with one sentence naming the rule, the file and the fix, never a bare
+  diff or `expected true`, so a person or an agent who hits it can fix it without reading the test.
+- **Count the work, not the clock.** Prove that code skips work (reads no body, makes one query) by
+  counting calls, rows or bytes, never by a time limit: a busy machine fails a time limit with no
+  defect in the code.
+
 ## Shared services
 
 Integration tests may share their services (Postgres, Redis, a mail server) with other runs. Give
