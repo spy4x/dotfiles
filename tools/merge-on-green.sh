@@ -104,7 +104,9 @@ for arg; do
     case $code in
     0) sha=$(sed -n 's/^head //p' <<<"$out") ;;
     1)
-      urls=$(awk '$(NF - 1) ~ /^(failure|error)$/ && $NF ~ /^https?:/ { print $NF }' <<<"$out")
+      # A red status, or a check run that ended red, as ci-wait.sh prints them.
+      urls=$(awk '$(NF - 1) ~ /^(failure|error|cancelled|timed_out|action_required)$/ &&
+        $NF ~ /^https?:/ { print $NF }' <<<"$out")
       echo "red $pr ${urls//$'\n'/ }"
       continue
       ;;

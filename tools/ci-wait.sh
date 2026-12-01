@@ -2,15 +2,20 @@
 # Waits for CI on a pull request's head over REST and prints the result with each pipeline URL.
 # gh's own PR checks watch is GraphQL and polls every 10 seconds: one wait costs about 90 queries of
 # the account's shared hourly budget, and a wave of them locks every `gh pr` and `gh issue` command
-# on the account (spy4x/dotfiles#447). This reads the PR head and the head's combined commit status
-# with `gh api` only, every CI_WAIT_INTERVAL seconds (default 60), until CI_WAIT_DEADLINE seconds
-# (default 540, so a foreground call fits the harness's 10-minute limit) have passed.
-# Woodpecker reports through commit statuses, not check runs.
+# on the account (spy4x/dotfiles#447). This reads the PR head, then the head's two CI sources, its
+# combined commit status and its check runs, with `gh api` only, every CI_WAIT_INTERVAL seconds
+# (default 60), until CI_WAIT_DEADLINE seconds (default 540, so a foreground call fits the harness's
+# 10-minute limit) have passed. Woodpecker reports through commit statuses, GitHub Actions through
+# check runs. Green: at least one source reports and every source that reports is green (a check run
+# completed with success, skipped or neutral). Red: a status fails or errs, or a check run ends with
+# failure, cancelled, timed_out or action_required. Anything else is pending.
 # It prints the head first, so a reviewer can compare it with `git rev-parse HEAD`.
 #
 # Usage: ci-wait.sh <owner/repo> <number>
-# Exit: 0 green, 1 red (failure or error), 2 still pending at the deadline (no statuses included),
-# 3 bad arguments or a gh call that failed twice in a row.
+# Exit: 0 green, 1 red, 2 still pending at the deadline (no status or check run included), 3 bad
+# arguments or a gh call that failed twice in a row.
+# Output after the head: the overall state (success, failure or pending), then one line per status
+# and per check run: its name, its state or conclusion, and its URL.
 set -Eeuo pipefail
 
 interval=${CI_WAIT_INTERVAL:-60}
@@ -37,18 +42,41 @@ api() {
 sha=$(api "repos/$repo/pulls/$number" --jq .head.sha) || fail "cannot read PR #$number of $repo."
 echo "head $sha"
 
+# Each filter prints its source's state first: none (nothing reported), success, failure or pending,
+# then one line per entry. Each is one line, so a logged gh call stays on one line.
+status_jq='(if .statuses == [] then "none" elif .state == "error" then "failure" else .state end),'
+status_jq+=' (.statuses[] | "\(.context) \(.state) \(.target_url // "")")'
+checks_jq='(if .check_runs == [] then "none"'
+checks_jq+=' elif any(.check_runs[]; .conclusion |'
+checks_jq+=' IN("failure", "cancelled", "timed_out", "action_required")) then "failure"'
+checks_jq+=' elif all(.check_runs[]; .status == "completed" and'
+checks_jq+=' (.conclusion | IN("success", "skipped", "neutral"))) then "success"'
+checks_jq+=' else "pending" end),'
+checks_jq+=' (.check_runs[] | "\(.name) \(.conclusion // .status) \(.html_url // "")")'
+
 start=$SECONDS
 while :; do
-  report=$(api "repos/$repo/commits/$sha/status?per_page=100" \
-    --jq '.state, (.statuses[] | "\(.context) \(.state) \(.target_url // "")")') ||
+  statuses=$(api "repos/$repo/commits/$sha/status?per_page=100" --jq "$status_jq") ||
     fail "cannot read the status of $sha in $repo."
-  state=${report%%$'\n'*}
+  checks=$(api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq "$checks_jq") ||
+    fail "cannot read the check runs of $sha in $repo."
+  s=${statuses%%$'\n'*} c=${checks%%$'\n'*}
+  if [ "$s" = failure ] || [ "$c" = failure ]; then
+    state=failure
+  elif [[ $s$c != nonenone && $s =~ ^(success|none)$ && $c =~ ^(success|none)$ ]]; then
+    state=success
+  else
+    state=pending
+  fi
+  report=$state
+  [[ $statuses == *$'\n'* ]] && report+=$'\n'${statuses#*$'\n'}
+  [[ $checks == *$'\n'* ]] && report+=$'\n'${checks#*$'\n'}
   case $state in
   success)
     echo "$report"
     exit 0
     ;;
-  failure | error)
+  failure)
     echo "$report"
     exit 1
     ;;

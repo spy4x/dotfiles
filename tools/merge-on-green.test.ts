@@ -21,6 +21,21 @@ function one(state: Combined[`state`]): Combined {
   }
 }
 
+/** A GitHub Actions check run, as `repos/<repo>/commits/<sha>/check-runs` lists it. */
+interface CheckRun {
+  name: string
+  status: string
+  conclusion: string | null
+  html_url: string
+}
+
+const RUNNING: CheckRun = {
+  name: `check`,
+  status: `in_progress`,
+  conclusion: null,
+  html_url: `https://github.com/o/r/actions/runs/1/job/1`,
+}
+
 /** No statuses at all: the head of a repository without CI, or one whose CI has not reported. */
 const NONE: Combined = { state: `pending`, statuses: [] }
 
@@ -30,7 +45,10 @@ interface Pr {
   title?: string
   /** Status reads in order; the last one repeats. */
   polls: Combined[]
+  /** How many check runs the head has, all still in progress. */
   checkRuns?: number
+  /** The head's check runs, in place of checkRuns. */
+  checks?: CheckRun[]
   protected?: boolean
   /** Paths of CI config present at the head. */
   ci?: string[]
@@ -73,7 +91,11 @@ async function run(
       await put(`repos/o/r/commits/${head}/status.${i}`, poll)
     }
     await Deno.writeTextFile(join(api, `${head}.polls`), String(p.polls.length - 1))
-    await put(`repos/o/r/commits/${head}/check-runs`, { total_count: p.checkRuns ?? 0 })
+    const runs = p.checks ?? Array.from({ length: p.checkRuns ?? 0 }, () => RUNNING)
+    await put(`repos/o/r/commits/${head}/check-runs`, {
+      total_count: runs.length,
+      check_runs: runs,
+    })
     await put(`repos/o/r/branches/main`, { protected: p.protected ?? false })
     for (const path of p.ci ?? []) await put(`repos/o/r/contents/${path}`, {})
     if (p.contentsError) {
@@ -224,6 +246,26 @@ Deno.test(`waits instead of merging when the base branch is protected`, async ()
 Deno.test(`waits instead of merging when the head has check runs`, async () => {
   const r = await run([{ number: 5, polls: [NONE], checkRuns: 1 }])
   assertEquals(r.stdout, `pending o/r#5: CI still pending at the deadline\n`)
+  assertEquals(puts(r.gh), [])
+})
+
+Deno.test(`merges a PR whose only CI is a green check run`, async () => {
+  const r = await run([{
+    number: 5,
+    polls: [NONE],
+    checks: [{ ...RUNNING, status: `completed`, conclusion: `success` }],
+  }])
+  assertEquals(r.stdout, `merged o/r#5 ${sha(5)}\n`)
+  assertEquals(puts(r.gh).length, 1)
+})
+
+Deno.test(`reports a cancelled check run as red with its URL`, async () => {
+  const r = await run([{
+    number: 5,
+    polls: [NONE],
+    checks: [{ ...RUNNING, status: `completed`, conclusion: `cancelled` }],
+  }])
+  assertEquals(r.stdout, `red o/r#5 ${RUNNING.html_url}\n`)
   assertEquals(puts(r.gh), [])
 })
 
