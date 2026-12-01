@@ -61,21 +61,22 @@ install_hooks() {
   [ -z "$(find "$dir" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null)" ] || return 0
   log="$WORK/hooks.log"
   to_log "$log" deno task hooks:install || code=$?
-  if [ "$code" -ne 0 ]; then
-    # Kept for the agent to read, so it moves out of WORK.
-    log=$(mktemp -d)/hooks.log
-    mv "$WORK/hooks.log" "$log"
-    report "$code" "$log"
-    exit "$code"
+  if [ "$code" -eq 0 ]; then
+    echo "installed hooks (deno task hooks:install)"
+    return 0
   fi
-  echo "installed hooks (deno task hooks:install)"
+  # A warning, not a stop: some installers fail in a linked worktree, where `.git` is a file.
+  # The log is kept for the agent to read, so it moves out of WORK.
+  log=$(mktemp -d)/hooks.log
+  mv "$WORK/hooks.log" "$log"
+  echo "warning: deno task hooks:install failed (exit $code), pushing without its hook; log: $log"
 }
 
 # `gh api "$@"`, waiting out a rate limit until the reset GitHub reports, at most
 # SHIP_RATE_LIMIT_MAX_WAIT seconds across all calls of one run. Any other failure returns at once
 # with gh's message. The seconds left live in a file: callers run it in a subshell, `$(gh_api …)`.
 gh_api() {
-  local out code budget reset wait
+  local out code budget remaining reset wait
   [ -f "$WORK/wait-budget" ] || echo "${SHIP_RATE_LIMIT_MAX_WAIT:-900}" >"$WORK/wait-budget"
   budget=$(cat "$WORK/wait-budget")
   while :; do
@@ -89,11 +90,16 @@ gh_api() {
       cat "$WORK/gh.err" >&2
       return "$code"
     fi
-    # The rate_limit endpoint itself is not rate limited. A secondary limit reports no core reset.
-    reset=$(gh api rate_limit --jq .resources.core.reset 2>/dev/null || true)
-    [[ $reset =~ ^[0-9]+$ ]] || reset=0
-    wait=$((reset - $(date +%s) + 1))
-    [ "$wait" -ge 1 ] || wait=60
+    # The rate_limit endpoint itself is not rate limited. It always reports a core reset time, so
+    # the reset counts only when core has no requests left; otherwise the limit is a secondary
+    # one, which reports no reset, and the wait is 60 seconds.
+    read -r remaining reset < <(gh api rate_limit \
+      --jq '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null || true) || true
+    wait=60
+    if [ "${remaining:-}" = 0 ] && [[ ${reset:-} =~ ^[0-9]+$ ]]; then
+      wait=$((reset - $(date +%s) + 1))
+      [ "$wait" -ge 1 ] || wait=1
+    fi
     [ "$wait" -le "$budget" ] || wait=$budget
     budget=$((budget - wait))
     echo "$budget" >"$WORK/wait-budget"

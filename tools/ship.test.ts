@@ -11,15 +11,25 @@ const URL_1 = `https://github.com/example/repo/pull/1`
  * in `pr-head` and its `state` (default `open`) matches `pr-state`. The repository's default
  * branch is `trunk`, so a hard-coded `main` shows. Creating a PR copies the `body=@file` into
  * `body` and fills those files with a new open PR. While `rate-limited` holds a count above zero,
- * each call except `rate_limit` fails with GitHub's rate-limit message and lowers it by one. The
- * real `gh` is never reached.
+ * each call except `rate_limit` fails with GitHub's rate-limit message and lowers it by one.
+ * `rate_limit` answers as ship.sh's `--jq` asks: core's requests left (`core-remaining`, default 0)
+ * and a reset 30 seconds from now. While `not-found` holds a count above zero, each call fails
+ * with a 404 the same way. The real `gh` is never reached.
  */
 const FAKE_GH = `#!/bin/sh
 d=$FAKE_GH_DIR
 echo "$*" >>"$d/calls"
 [ "$1" = api ] || exit 1
-# The core rate limit resets 30 seconds from now; the endpoint itself is never limited.
-[ "$2" = rate_limit ] && { echo $(($(date +%s) + 30)); exit 0; }
+[ "$2" = rate_limit ] && {
+  echo "$(cat "$d/core-remaining" 2>/dev/null || echo 0) $(($(date +%s) + 30))"
+  exit 0
+}
+n=$(cat "$d/not-found" 2>/dev/null || echo 0)
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$d/not-found"
+  echo 'gh: Not Found (HTTP 404)' >&2
+  exit 1
+fi
 n=$(cat "$d/rate-limited" 2>/dev/null || echo 0)
 if [ "$n" -gt 0 ]; then
   echo $((n - 1)) >"$d/rate-limited"
@@ -415,6 +425,51 @@ Deno.test(`pr stops with a clear message once rate limits outlast the wait cap`,
     // The 45 seconds are spread over all calls of the run, never waited again per call.
     const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
     assertEquals(sleeps.reduce((sum, s) => sum + Number(s), 0), 45)
+  })
+})
+
+Deno.test(`pr waits 60 seconds on a secondary rate limit while core has requests left`, async () => {
+  await withRepo(async ({ root, ship, write }) => {
+    await Deno.writeTextFile(join(root, `gh`, `rate-limited`), `1`)
+    await Deno.writeTextFile(join(root, `gh`, `core-remaining`), `4999`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`PR: ${URL_1}\n`), r.stdout)
+    assertEquals(await Deno.readTextFile(join(root, `gh`, `sleeps`)), `60\n`)
+  })
+})
+
+Deno.test(`pr does not retry a GitHub error that is not a rate limit`, async () => {
+  await withRepo(async ({ root, ship, write }) => {
+    // The PR lookup answers 404 once; ship.sh goes on to create the PR without waiting.
+    await Deno.writeTextFile(join(root, `gh`, `not-found`), `1`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `Not Found (HTTP 404)`)
+    assert(!r.stderr.includes(`retrying`), r.stderr)
+    await assertRejects(() => Deno.stat(join(root, `gh`, `sleeps`)), Deno.errors.NotFound)
+  })
+})
+
+Deno.test(`pr warns and still commits and pushes when the hook install fails`, async () => {
+  await withRepo(async ({ root, work, ship, write, calls }) => {
+    await write(`deno.jsonc`, JSON.stringify({ tasks: { "hooks:install": `echo broke; exit 3` } }))
+    await git(work, `add`, `.`)
+    await git(work, `commit`, `-qm`, `hooks`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    const log = r.stdout.match(/^warning: deno task hooks:install failed \(exit 3\).*; log: (.*)$/m)
+    assert(log, r.stdout)
+    assertStringIncludes(await Deno.readTextFile(log[1]), `broke`)
+    assertStringIncludes(r.stdout, `pushed feat/x\nPR: ${URL_1}\n`)
+    assertEquals(
+      await git(join(root, `remote.git`), `rev-parse`, `feat/x`),
+      await git(work, `rev-parse`, `HEAD`),
+    )
+    assertEquals((await calls()).filter(isCreate).length, 1)
   })
 })
 
