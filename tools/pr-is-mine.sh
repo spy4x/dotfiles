@@ -54,6 +54,7 @@ checks=$(gh api "repos/$repo/commits/$sha/status?per_page=100" --jq '.statuses[]
   | "\(.context) from pipeline \((.target_url // "")
     | capture("/pipeline/(?<n>[0-9]+)").n? // "unknown")"') ||
   fail "cannot read the checks on $sha of $repo."
+# shellcheck disable=SC2001 # sed trims every line; ${var//} would treat them as one string.
 if [ "$(sed 's/.* //' <<<"$checks" | sort -u | wc -l)" -gt 1 ]; then
   fail "the Woodpecker checks on $sha of $repo come from different pipelines (${checks//$'\n'/, })," \
     "so one may hide the other's failure. Wait for the newest pipeline to finish and run this" \
