@@ -1,14 +1,25 @@
 # Woodpecker CI (self-hosted, same instance as the other spy4x repos).
 # `deno task ai --check` is left out on purpose: it compares this machine's harness
 # folders, and CI has none to compare.
+#
+# A `ci-image-<n>` tag on a commit on main runs only the `ci-image-*` steps at the end, which
+# publish ci/check.dockerfile as `antonshubin/dotfiles-ci:<n>`:
+#   git tag ci-image-2 origin/main && git push origin ci-image-2
+# Then pin it in `check` as `antonshubin/dotfiles-ci:<n>@sha256:<digest>`; the digest is
+#   curl -s https://hub.docker.com/v2/repositories/antonshubin/dotfiles-ci/tags/<n> | jq -r .digest
 when:
   - event: [push, pull_request]
     branch: main
+  - event: tag
+    ref: refs/tags/ci-image-*
 
 steps:
   check:
     image: denoland/deno:2.9.7
+    when:
+      event: [push, pull_request]
     commands:
+      # ci/check.dockerfile bakes these packages in; this line goes once `check` runs in that image.
       # The image has neither `git` nor `ps`; the env-key-copy and sweep-orphans tests run both.
       # The secrets-backup and work-backup tests run `restic`; the demo-video encoder test runs ffmpeg and fc-match.
       # The record test runs `jq` and ffmpeg.
@@ -24,7 +35,58 @@ steps:
   # Claude Code moves: the mods run on that engine.
   mod-tests:
     image: node:24.11-slim@sha256:48abc13a19400ca3985071e287bd405a1d99306770eb81d61202fb6b65cf0b57
+    when:
+      event: [push, pull_request]
     commands:
       - npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.331
       # Every mod, so a new one is tested without a pipeline change.
       - for d in ai-harnesses/settings/claude/mods/*/; do claude plugin test "$$d" || exit 1; done
+
+  # The `ci-image-*` steps, as in Seed's .woodpecker/ci-image.yml: the repository is untrusted, so
+  # no step mounts a volume or runs privileged. kaniko builds with no secret, because it runs the
+  # Dockerfile's RUN lines; crane, which runs no repository code, is the only step that receives
+  # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (the org's secrets, enabled for the tag event). The image
+  # is never tagged `latest`: `check` pins it by digest.
+  ci-image-guard:
+    # Stops a mistaken publish from a commit that is not on main. Not a security boundary: a tag
+    # runs the tagged commit's own copy of this file.
+    image: alpine/git:2.52.0@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc
+    when:
+      event: tag
+      ref: refs/tags/ci-image-*
+    commands:
+      - git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+      - git merge-base --is-ancestor "$${CI_COMMIT_SHA}" refs/remotes/origin/main ||
+        { echo "Refusing to publish $${CI_COMMIT_TAG}, $${CI_COMMIT_SHA} is not on main" >&2; exit 1; }
+
+  ci-image-build:
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    when:
+      event: tag
+      ref: refs/tags/ci-image-*
+    commands:
+      - executor --context "$$PWD/ci" --dockerfile "$$PWD/ci/check.dockerfile"
+        --destination "antonshubin/dotfiles-ci:$${CI_COMMIT_TAG#ci-image-}"
+        --no-push --tar-path "$$PWD/ci-image.tar"
+
+  ci-image-publish:
+    # crane's debug build, pinned by digest: the release builds have no shell, and this one's shell
+    # is /busybox/sh with no /bin/sh, so the entrypoint is named here. The name and tag come from
+    # this file and CI_COMMIT_TAG; the login stays in this container, outside the workspace.
+    image: gcr.io/go-containerregistry/crane/debug:v0.22.1@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+    entrypoint: ["/busybox/sh", "-c", "echo $$CI_SCRIPT | /busybox/base64 -d | /busybox/sh -e"]
+    when:
+      event: tag
+      ref: refs/tags/ci-image-*
+    environment:
+      DOCKERHUB_USERNAME:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKERHUB_TOKEN:
+        from_secret: DOCKERHUB_TOKEN
+    commands:
+      - |
+          set -eu
+          export DOCKER_CONFIG=/tmp/docker
+          printf '%s' "$$DOCKERHUB_TOKEN" |
+            crane auth login index.docker.io -u "$$DOCKERHUB_USERNAME" --password-stdin
+          crane push ci-image.tar "antonshubin/dotfiles-ci:$${CI_COMMIT_TAG#ci-image-}"
