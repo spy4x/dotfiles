@@ -82,13 +82,14 @@ What the `design-reviewer` checks, and how its verdicts count: the `design` skil
 ## Merge
 
 `[WIP]` stays in the title until the reviewer gate has passed on the head commit, and the lead
-removes it as the last act before the merge: the pull request's one full CI run follows, and every
-push while `[WIP]` is on runs only the light pipeline. Removing it starts that run only where the
-pipeline runs on the `pull_request_metadata` event (Seed); elsewhere the title edit starts nothing,
-so restart the pull request's last pipeline (`tools/woodpecker-api.sh`, `POST
-repos/<id>/pipelines/<n>`) once the title is clean. A fix pushed after `[WIP]` is gone
-→ put `[WIP]` back first when more than one push is likely (a `needs-fix` verdict), and remove it
-again once the reviewer confirms; a single wording fix is pushed as is.
+removes it as the last act before the merge. In a repository whose Woodpecker files check the
+title for `[WIP]` (as Seed's do), a push while `[WIP]` is on runs only the light pipeline, and
+removing it starts the pull request's one full CI run. In a repository without that check, every
+push runs the full pipeline and the title edit starts nothing. In either case, when the head's
+last run was cancelled or skipped, restart it once the title is clean (`tools/woodpecker-api.sh`,
+`POST repos/<id>/pipelines/<n>`). A fix pushed after `[WIP]` is gone → put `[WIP]` back first
+when more than one push is likely (a `needs-fix` verdict), and remove it again once the reviewer
+confirms; a single wording fix is pushed as is.
 
 One feature → `gh pr merge <n> --repo <owner>/<repo> --squash --delete-branch`; independent
 commits → the same with `--rebase`. Always pass `--repo`: without it, gh tries to delete the local
