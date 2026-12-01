@@ -39,7 +39,8 @@ agreed after its entry; copy anything missing into that entry's `## Amended` bef
 ## Evidence of what happened
 
 Collect every source below before judging: all four in a daily or weekly run, the first three in a
-monthly one, since step 4 is daily and weekly only. A source that fails is named in the review, never guessed.
+monthly one, since step 4 is daily and weekly only. A source that fails is named in the review,
+never guessed.
 
 1. **Tracked time.** `deno run --allow-run=ssh
    ~/sync/code/dotfiles/ai-harnesses/skills/one-thing/traggo.ts <from> <to>` prints hours per
