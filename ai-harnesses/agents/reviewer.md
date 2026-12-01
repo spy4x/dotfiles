@@ -37,10 +37,10 @@ never `docker rm` in a trap.
    REST, since GraphQL's shared budget runs out during a wave, with the Bash timeout at 600000:
    `~/sync/code/dotfiles/tools/ci-wait.sh <owner>/<repo> <n>` (9 minutes). Its first line is the
    PR's head: it must equal `git rev-parse HEAD`; a newer pushed head → fetch it, review it in a
-   detached worktree and wait again. Exit 0 is green, 1 red, 2 still pending. Any other wait is a background
-   command or `Monitor` under a deadline, never a foreground `sleep N && …`: the harness refuses
-   that form (`AGENTS.md`, "Every wait has a deadline"). Green → report the pipeline URL
-   as the evidence. Red → it is a failing required check: read the failing step's log and report
+   detached worktree and wait again. Exit 0 is green, 1 red, 2 still pending, 3 a bad argument or
+   a failed `gh` call (read its message). Any other wait is a background command or `Monitor`
+   under a deadline, never a foreground `sleep N && …`: the harness refuses that form
+   (`AGENTS.md`, "Every wait has a deadline"). Green → report the pipeline URL as the evidence. Red → it is a failing required check: read the failing step's log and report
    its decisive line. Run the checks yourself only when CI cannot answer: the repo has no CI, the
    head is not pushed, or the run is still pending after that wait (a pipeline waiting for
    approval). Then use the repo's own task (read the manifest), then the CI emulation
