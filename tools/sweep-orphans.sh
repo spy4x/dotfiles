@@ -272,7 +272,11 @@ if ((ALL)) && command -v docker >/dev/null 2>&1; then
   used=" $(tr '\n' ' ' <<<"$used") "
   while read -r name created; do
     [[ -n $name ]] || continue
-    created=$(date -d "$created" +%s 2>/dev/null) || continue
+    created=$(date -d "$created" +%s 2>/dev/null) || {
+      echo "sweep-orphans.sh: cannot read the creation date of Docker volume $name; this is not" \
+        "a clean result" >&2
+      exit 1
+    }
     ((NOW - created >= AGE)) || continue
     LEFTOVERS+=("docker-volume/$name $(etime $((NOW - created))) 0.0 docker volume")
   done <<<"$vols"

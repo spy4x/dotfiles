@@ -90,15 +90,18 @@ async function withDocker(
   }
 }
 
-/** Runs the sweep as session `ME` and returns its stdout lines and exit code. */
-async function sweepLines(...args: string[]): Promise<{ lines: string[]; code: number }> {
-  const { code, stdout } = await new Deno.Command(`bash`, {
+/** Runs the sweep as session `ME` and returns its stdout lines, stderr and exit code. */
+async function sweepLines(
+  ...args: string[]
+): Promise<{ lines: string[]; stderr: string; code: number }> {
+  const { code, stdout, stderr } = await new Deno.Command(`bash`, {
     args: [SCRIPT, ...args],
     env: { CLAUDE_CODE_SESSION_ID: ME },
     stdout: `piped`,
-    stderr: `null`,
+    stderr: `piped`,
   }).output()
-  return { lines: new TextDecoder().decode(stdout).split(`\n`).filter(Boolean), code }
+  const lines = new TextDecoder().decode(stdout).split(`\n`).filter(Boolean)
+  return { lines, stderr: new TextDecoder().decode(stderr), code }
 }
 
 /**
@@ -594,6 +597,14 @@ Deno.test(`fails loudly when Docker cannot list its volumes`, async () => {
   await withDocker({ volumes: [`old-vol ${OLD}`, `ghost`] }, async () => {
     const { code } = await sweepLines(`--all`)
     assertEquals(code, 1)
+  })
+})
+
+Deno.test(`fails loudly, naming the volume, when a volume's date cannot be read`, async () => {
+  await withDocker({ volumes: [`old-vol ${OLD}`, `odd-vol not-a-date`] }, async () => {
+    const { code, stderr } = await sweepLines(`--all`)
+    assertEquals(code, 1)
+    assert(stderr.includes(`odd-vol`), stderr)
   })
 })
 
