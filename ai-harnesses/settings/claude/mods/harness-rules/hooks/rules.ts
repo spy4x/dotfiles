@@ -373,8 +373,8 @@ function mergeVerdict(words: string[]): Verdict {
   if (words.includes(`--admin`)) {
     return {
       deny: `Never pass \`--admin\` to \`gh pr merge\`: the branch protection is the owner's. ` +
-        `Wait for the check with \`timeout 900 gh pr checks <n> --repo <owner>/<repo> ` +
-        `--watch\`, or leave the PR open and say so.`,
+        `Wait for the check with \`~/sync/code/dotfiles/tools/ci-wait.sh <owner>/<repo> <n>\`, ` +
+        `or leave the PR open and say so.`,
     }
   }
   if (!words.some((word) => word === `--repo` || word === `-R` || word.startsWith(`--repo=`))) {

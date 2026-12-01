@@ -667,6 +667,10 @@ test(`refuses gh pr merge with --admin`, () => {
   expect(bashVerdict(`gh pr merge 5 --repo a/b --squash --admin`).deny).toContain(`--admin`)
 })
 
+test(`points the --admin refusal at the REST wait`, () => {
+  expect(bashVerdict(`gh pr merge 5 --repo a/b --admin`).deny).toContain(`tools/ci-wait.sh`)
+})
+
 test(`refuses gh pr merge without --repo and allows one with it`, () => {
   expect(bashVerdict(`gh pr merge 5 --squash --delete-branch`).deny).toContain(`--repo`)
   expect(bashVerdict(`gh pr merge 5 --repo a/b --squash --delete-branch`).deny).toBeUndefined()

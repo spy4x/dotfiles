@@ -33,10 +33,11 @@ never `docker rm` in a trap.
    stated reason, a TODO without an owner — each is a finding.
 2. **Check CI for the commit you review.** A claimed green run is not evidence; a CI run on the
    same commit is, and running the suite again costs a cold cache for nothing. Do this step after
-   steps 3–5, so the pipeline runs while you read. Confirm the PR's head is the commit you review
-   (`gh pr view <n> --repo <owner>/<repo> --json headRefOid` equals `git rev-parse HEAD`; a newer
-   pushed head → fetch it and review it in a detached worktree), then wait for its checks:
-   `timeout 900 gh pr checks <n> --repo <owner>/<repo> --watch`. Any other wait is a background
+   steps 3–5, so the pipeline runs while you read. Wait for its checks in the foreground, up to 15
+   minutes, over REST, since GraphQL's shared budget runs out during a wave:
+   `~/sync/code/dotfiles/tools/ci-wait.sh <owner>/<repo> <n>`. Its first line is the PR's head:
+   it must equal `git rev-parse HEAD`; a newer pushed head → fetch it, review it in a detached
+   worktree and wait again. Exit 0 is green, 1 red, 2 still pending. Any other wait is a background
    command or `Monitor` under a deadline, never a foreground `sleep N && …`: the harness refuses
    that form (`AGENTS.md`, "Every wait has a deadline"). Green → report the pipeline URL
    as the evidence. Red → it is a failing required check: read the failing step's log and report

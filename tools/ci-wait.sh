@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Waits for CI on a pull request's head over REST and prints the result with each pipeline URL.
-# `gh pr checks --watch` is GraphQL and polls every 10 seconds: one wait costs about 90 queries of
+# gh's own PR checks watch is GraphQL and polls every 10 seconds: one wait costs about 90 queries of
 # the account's shared hourly budget, and a wave of them locks every `gh pr` and `gh issue` command
 # on the account (spy4x/dotfiles#447). This reads the PR head and the head's combined commit status
 # with `gh api` only, every CI_WAIT_INTERVAL seconds (default 60), until CI_WAIT_DEADLINE seconds
