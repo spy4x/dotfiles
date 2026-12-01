@@ -591,17 +591,48 @@ export async function commitTasksFile(path: string, before: string, after: strin
   }
 }
 
-async function main(args: string[]) {
+/** The command line as {@link main} reads it. */
+export interface Args {
+  tasksPath: string
+  envPath: string
+  calendarName: string
+  apply: boolean
+  pull: boolean
+  push: boolean
+}
+
+/**
+ * Reads the flags. A value flag (`--tasks`, `--env`, `--calendar`) with no value, or whose value
+ * starts with `--`, throws naming the flag: a typo must not read the wrong file.
+ */
+export function parseArgs(args: string[], home: string): Args {
   const flag = (name: string) => args.includes(`--${name}`)
   const value = (name: string, fallback: string) => {
     const at = args.indexOf(`--${name}`)
-    return at >= 0 && args[at + 1] ? args[at + 1] : fallback
+    if (at < 0) return fallback
+    const next = args[at + 1]
+    if (!next || next.startsWith(`--`)) throw new Error(`--${name} needs a value`)
+    return next
   }
-  const home = Deno.env.get(`HOME`) ?? ``
-  const tasksPath = value(`tasks`, `${home}/sync/code/ai-memory/TASKS.md`)
-  const envPath = value(`env`, `${home}/sync/code/mcps/caldav/.env`)
-  const calendarName = value(`calendar`, CALENDAR)
-  const apply = flag(`apply`)
+  return {
+    tasksPath: value(`tasks`, `${home}/sync/code/ai-memory/TASKS.md`),
+    envPath: value(`env`, `${home}/sync/code/mcps/caldav/.env`),
+    calendarName: value(`calendar`, CALENDAR),
+    apply: flag(`apply`),
+    pull: !flag(`push`),
+    push: !flag(`pull`),
+  }
+}
+
+async function main(argv: string[]) {
+  let args: Args
+  try {
+    args = parseArgs(argv, Deno.env.get(`HOME`) ?? ``)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    Deno.exit(2)
+  }
+  const { tasksPath, envPath, calendarName, apply } = args
   const env = parseEnv(await Deno.readTextFile(envPath))
   for (const key of [`CALDAV_SERVER_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD`]) {
     if (!env[key]) throw new Error(`${key} is missing in ${envPath}`)
@@ -641,8 +672,8 @@ async function main(args: string[]) {
     store,
     now: new Date(),
     apply,
-    pull: !flag(`push`),
-    push: !flag(`pull`),
+    pull: args.pull,
+    push: args.push,
     commitText: (after) => commitTasksFile(tasksPath, before, after),
   })
   console.log(formatReport(report, apply))
