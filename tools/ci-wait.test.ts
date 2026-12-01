@@ -61,6 +61,8 @@ async function wait(
     env: { PATH: `${bin}:/usr/bin:/bin`, CI_WAIT_INTERVAL: `0`, CI_WAIT_DEADLINE: `0`, ...env },
     stdout: `piped`,
     stderr: `piped`,
+    // A wait that ignores its deadline is killed here, so its test fails instead of hanging.
+    signal: AbortSignal.timeout(10_000),
   }).output()
   return {
     code: out.code,
