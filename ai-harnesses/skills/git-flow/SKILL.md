@@ -94,8 +94,8 @@ confirms; a single wording fix is pushed as is.
 Before every merge, run `~/sync/code/dotfiles/tools/pr-is-mine.sh <owner>/<repo> <n> <worktree>`.
 It passes only for a PR from this repository (not a fork), on the lane's branch, whose head is the
 worktree's HEAD, so an outsider's look-alike PR fails it (#435), and whose Woodpecker checks on
-that head all come from one pipeline, so a later pipeline's green cannot hide an earlier one's
-red (spy4x/pursekin#388). In Claude Code the
+that head all come from one pipeline, so it merges on one pipeline's whole run, never a mix of
+two (spy4x/pursekin#388). In Claude Code the
 `harness-rules` mod's `gh` refuses a merge without that record for the current head.
 Take `<n>` from your own PR-creation output (`ship.sh pr` or `gh api …/pulls`), which the claim
 comment names; never find a PR by searching for the issue, `Closes #<n>` or a matching diff. A head
