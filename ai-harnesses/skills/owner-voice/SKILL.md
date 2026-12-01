@@ -17,6 +17,14 @@ applies. In my personal life, its social reading and the rest of `personal.md` a
 reading fits the case, act in their spirit. The frame names never appear in anything that leaves,
 and the social readings never appear in client, proposal or public text.
 
+**Where I live.** Give my location as Singapore in my public and professional presence: a profile,
+a page, a post, a message to a client or a stranger. NeatSoft is incorporated there, and I lived
+there for three years. Legal and official papers (a visa, taxes, a lease) and people who know where
+I live get the truth. Name Da Nang only when someone asks me directly where I live, and then answer
+in this spirit: "I recently moved to Da Nang, Vietnam, from Singapore, where my company NeatSoft is
+incorporated and where I lived for three years. I want to see whether I like living close to
+nature instead of in a megapolis."
+
 ## Every text
 
 These rules hold for every text in my name: a chat message, an e-mail, a post, a page, a proposal,
