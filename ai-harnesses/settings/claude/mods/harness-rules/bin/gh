@@ -66,7 +66,20 @@ EOF
 esac
 
 # The REST merge endpoint and the GraphQL merge mutations skip the head check gh pr merge gets.
+# Only the endpoint argument (no `=`, no space) names the REST path, and only a GraphQL call can
+# hold a mutation, so a body that merely mentions either is sent.
 if [ "$noun" = api ]; then
+  graphql=
+  for arg; do
+    case $arg in
+      *=* | *' '*) ;;
+      *pulls/*/merge | *pulls/*/merge/ | *pulls/*/merge\?*)
+        refuse "Never merge through \`gh api\`; read a PR with \`gh pr view\`. $HOW"
+        ;;
+      graphql | /graphql) graphql=1 ;;
+    esac
+  done
+  [ -n "$graphql" ] || exec "$real" "$@"
   text=
   prev=
   stdin=
@@ -74,9 +87,6 @@ if [ "$noun" = api ]; then
     file=
     case $prev in --input) file=$arg ;; esac
     case $arg in
-      *pulls/*/merge | *pulls/*/merge/ | *pulls/*/merge\?*)
-        refuse "Never merge through \`gh api\`; read a PR with \`gh pr view\`. $HOW"
-        ;;
       --input=*) file=${arg#--input=} ;;
       *=@*) file=${arg#*=@} ;;
     esac

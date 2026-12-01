@@ -320,6 +320,21 @@ Deno.test(`refuses a merge through gh api, REST or GraphQL, even for a checked P
   })
 })
 
+Deno.test(`sends a REST post whose body only mentions a merge`, async () => {
+  await withDir(async (dir) => {
+    await Deno.writeTextFile(`${dir}/b.md`, `Refuses mergePullRequest and pulls/5/merge.`)
+    for (
+      const command of [
+        `gh api repos/a/b/pulls -F body=@b.md`,
+        `gh api repos/a/b/issues/5/comments -f body='see repos/a/b/pulls/5/merge'`,
+      ]
+    ) {
+      const result = await run(dir, command)
+      assertEquals(result.code, 0, `${command}: ${result.stderr}`)
+    }
+  })
+})
+
 Deno.test(`refuses a gh alias that merges and runs one that does not`, async () => {
   await withDir(async (dir) => {
     const aliases = `m: pr merge --squash\nco: pr checkout`
