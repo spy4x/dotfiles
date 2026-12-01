@@ -22,15 +22,35 @@ function one(state: Combined[`state`]): Combined {
   }
 }
 
+/** A GitHub Actions check run, as `repos/<repo>/commits/<sha>/check-runs` lists it. */
+interface CheckRun {
+  name: string
+  status: string
+  conclusion: string | null
+  html_url: string
+}
+
+const URL_RUN = `https://github.com/o/r/actions/runs/9/job/9`
+
+/** A check run named `check` in `status`, ended with `conclusion` once completed. */
+function run(status: string, conclusion: string | null = null): CheckRun {
+  return { name: `check`, status, conclusion, html_url: URL_RUN }
+}
+
+/** No statuses: the head of a repository whose only CI is GitHub Actions. */
+const NONE: Combined = { state: `pending`, statuses: [] }
+
 /**
  * Runs the script for PR 5 of o/r. The fake `gh` logs its arguments, prints SHA for the PR read,
- * and answers the n-th status read with `polls[n]` (the last one repeats) through the real `jq`
- * and the script's own `--jq`. `broken` makes every gh call fail.
+ * and answers the n-th status read with `polls[n]` and the n-th check-runs read with `checks[n]`
+ * (the last one of each repeats) through the real `jq` and the script's own `--jq`. `broken`
+ * makes every gh call fail.
  */
 async function wait(
   polls: Combined[],
-  { args = [`o/r`, `5`], env = {}, broken = false }: {
+  { args = [`o/r`, `5`], env = {}, broken = false, checks = [[]] }: {
     args?: string[]
+    checks?: CheckRun[][]
     env?: Record<string, string>
     broken?: boolean
   } = {},
@@ -40,6 +60,9 @@ async function wait(
   await Deno.mkdir(bin)
   for (const [i, poll] of polls.entries()) {
     await Deno.writeTextFile(join(dir, `poll.${i}.json`), JSON.stringify(poll))
+  }
+  for (const [i, runs] of checks.entries()) {
+    await Deno.writeTextFile(join(dir, `checks.${i}.json`), JSON.stringify({ check_runs: runs }))
   }
   // Without jq the status read exits non-zero, so every test that reaches it fails loudly.
   await Deno.writeTextFile(
@@ -52,6 +75,10 @@ async function wait(
       `repos/o/r/commits/${SHA}/status*)\n` +
       `  n=$(cat "${dir}/n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/n"\n` +
       `  f="${dir}/poll.$n.json"; [ -f "$f" ] || f="${dir}/poll.${polls.length - 1}.json"\n` +
+      `  exec jq -r "$4" "$f" ;;\n` +
+      `repos/o/r/commits/${SHA}/check-runs*)\n` +
+      `  n=$(cat "${dir}/c" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/c"\n` +
+      `  f="${dir}/checks.$n.json"; [ -f "$f" ] || f="${dir}/checks.${checks.length - 1}.json"\n` +
       `  exec jq -r "$4" "$f" ;;\n` +
       `*) exit 2 ;;\nesac\n`,
     { mode: 0o755 },
@@ -134,4 +161,56 @@ Deno.test(`uses only gh api`, async () => {
   assertEquals(calls.filter((call) => !call.startsWith(`api `)), [])
   assertStringIncludes(calls[0], `api repos/o/r/pulls/5 `)
   assertEquals(r.code, 0, r.stderr)
+})
+
+Deno.test(`returns 0 when the only CI is a green check run and prints its URL`, async () => {
+  for (const conclusion of [`success`, `skipped`, `neutral`]) {
+    const r = await wait([NONE], { checks: [[run(`completed`, conclusion)]] })
+    assertEquals(r.code, 0, `${conclusion}: ${r.stderr}`)
+    assertStringIncludes(r.stdout, `head ${SHA}\nsuccess\ncheck ${conclusion} ${URL_RUN}`)
+  }
+})
+
+Deno.test(`returns 1 when a check run ends red, even beside a green status`, async () => {
+  for (const conclusion of [`failure`, `cancelled`, `timed_out`, `action_required`]) {
+    const r = await wait([one(`success`)], {
+      checks: [[run(`completed`, `success`), run(`completed`, conclusion)]],
+    })
+    assertEquals(r.code, 1, `${conclusion}: ${r.stderr}`)
+    assertStringIncludes(r.stdout, `check ${conclusion} ${URL_RUN}`)
+  }
+})
+
+Deno.test(`returns 1 on a red status while a check run still runs`, async () => {
+  const r = await wait([one(`failure`)], { checks: [[run(`in_progress`)]] })
+  assertEquals(r.code, 1, r.stderr)
+})
+
+Deno.test(`waits while either source is pending`, async () => {
+  for (
+    const [status, checks] of [
+      [one(`pending`), [run(`completed`, `success`)]],
+      [one(`success`), [run(`in_progress`)]],
+      [NONE, [run(`completed`, `success`), run(`queued`)]],
+      [NONE, [run(`completed`, `stale`)]],
+    ] as const
+  ) {
+    const r = await wait([status], { checks: [[...checks]] })
+    assertEquals(r.code, 2, `${JSON.stringify(checks)}: ${r.stderr}`)
+  }
+})
+
+Deno.test(`waits through running check runs until green`, async () => {
+  const r = await wait([NONE], {
+    checks: [[run(`queued`)], [run(`in_progress`)], [run(`completed`, `success`)]],
+    env: { CI_WAIT_DEADLINE: `60` },
+  })
+  assertEquals(r.code, 0, r.stderr)
+  assertEquals(r.ghArgs.match(/\/check-runs/g)?.length, 3)
+})
+
+Deno.test(`returns 3 when the check runs cannot be read`, async () => {
+  const r = await wait([one(`success`)], { checks: [] })
+  assertEquals(r.code, 3, r.stderr)
+  assertStringIncludes(r.stderr, `cannot read the check runs of ${SHA} in o/r`)
 })
