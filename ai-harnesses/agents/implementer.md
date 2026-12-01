@@ -114,8 +114,10 @@ machine (spy4x/ringmaster-prototype#282).
 1. The full check passes with a throwaway cache, run once per round. With a pre-push hook that
    runs it, the push by `ship.sh pr` is that run. Without one: `D=$(mktemp -d) && trap 'find "$D"
    -delete' EXIT && CI=true DENO_DIR=$D ~/sync/code/dotfiles/tools/ship.sh check <folder>/check.log
-   deno task check` (or the repo's equivalent); on a loaded
-   host CI runs it instead (see above). A warm local run is not evidence.
+   ~/sync/code/dotfiles/tools/heavy.sh deno task check` (or the repo's equivalent). `heavy.sh`
+   waits for one of the machine-wide slots, so parallel sessions cannot overload the machine; exit
+   75 means no slot came free in 30 minutes. On a loaded host CI runs it instead (see above). A
+   warm local run is not evidence.
 2. Angular commits, small, one logical change each. No AI attribution.
 3. Branch pushed and the `[WIP]` PR opened, both by `ship.sh pr`; the lead removes `[WIP]`
    (`git-flow` skill, "Merge"). Issue references are full URLs. You never merge.
