@@ -28,14 +28,18 @@ skip=
 for arg; do
   if [ -n "$skip" ]; then
     skip=
-  elif [ -n "$noun" ]; then
-    verb=$arg
-    break
   else
+    # A flag may sit between the noun and the verb too (`gh pr -R o/r merge 5`).
     case $arg in
       -R | --repo) skip=1 ;;
-      -R?* | --repo=*) ;;
-      *) noun=$arg ;;
+      -*) ;;
+      *)
+        if [ -n "$noun" ]; then
+          verb=$arg
+          break
+        fi
+        noun=$arg
+        ;;
     esac
   fi
 done
@@ -65,20 +69,68 @@ EOF
     ;;
 esac
 
-# The REST merge endpoint and the GraphQL merge mutations skip the head check gh pr merge gets.
-# Only the endpoint argument (no `=`, no space) names the REST path, and only a GraphQL call can
-# hold a mutation, so a body that merely mentions either is sent.
+# The REST merge endpoint runs only with a `sha` field naming a head pr-is-mine recorded for that
+# PR; GitHub then merges only at that head. GraphQL merge mutations are refused. Only the
+# endpoint argument (its path before any `?` holds no `=` or space) names the endpoint, and only
+# a GraphQL call can hold a mutation, so a body that merely mentions either is sent.
 if [ "$noun" = api ]; then
   graphql=
+  endpoint=
+  sha=
+  shas=0
+  input=
+  prev=
   for arg; do
-    case $arg in
-      *=* | *' '*) ;;
-      *pulls/*/merge | *pulls/*/merge/ | *pulls/*/merge\?*)
-        refuse "Never merge through \`gh api\`; read a PR with \`gh pr view\`. $HOW"
+    path=${arg%%\?*}
+    case $prev in
+      -f | -F | --field | --raw-field)
+        case $arg in sha=*) sha=${arg#sha=} shas=$((shas + 1)) ;; esac
         ;;
-      graphql | /graphql) graphql=1 ;;
+      *)
+        case $arg in
+          --field=sha=* | --raw-field=sha=* | -fsha=* | -Fsha=*)
+            sha=${arg#*sha=}
+            shas=$((shas + 1))
+            ;;
+          --input | --input=*) input=1 ;;
+          -*) ;;
+          *)
+            case $path in
+              *=* | *' '*) ;;
+              *pulls/*/merge | *pulls/*/merge/) endpoint=$path ;;
+              *graphql | *graphql/) graphql=1 ;;
+            esac
+            ;;
+        esac
+        ;;
     esac
+    prev=$arg
   done
+  if [ -n "$endpoint" ]; then
+    rest=${endpoint#https://api.github.com}
+    rest=${rest#/}
+    rest=${rest#repos/}
+    repo=${rest%%/pulls/*}
+    number=${rest#*/pulls/}
+    number=${number%/}
+    number=${number%/merge}
+    bad="Merge only through repos/<owner>/<repo>/pulls/<n>/merge, not \"$endpoint\". $HOW"
+    case $repo in
+      */*/* | */ | /* | *..* | '' | *[{}]*) refuse "$bad" ;;
+      */*) ;;
+      *) refuse "$bad" ;;
+    esac
+    case $number in '' | *[!0-9]*) refuse "$bad" ;; esac
+    [ -z "$input" ] || refuse "Pass the merge's head as \`-f sha=<head>\`, not through --input. $HOW"
+    [ "$shas" -eq 1 ] || refuse "A REST merge needs exactly one \`-f sha=<head>\` field. $HOW"
+    case $sha in
+      '' | *[!0-9a-f]*) refuse "The merge's sha \"$sha\" is not a commit id. $HOW" ;;
+    esac
+    [ -e "$locks/$repo/$number/$sha" ] ||
+      refuse "PR #$number of $repo at $sha has not passed tools/pr-is-mine.sh at this head: it is" \
+        "not proven to be this lane's own, or it moved after the check. $HOW"
+    exec "$real" "$@"
+  fi
   [ -n "$graphql" ] || exec "$real" "$@"
   text=
   prev=

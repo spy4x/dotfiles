@@ -256,6 +256,32 @@ Deno.test(`refuses a merge of a PR that has not passed pr-is-mine`, async () => 
   })
 })
 
+Deno.test(`finds the merge verb behind a repo flag between pr and the verb`, async () => {
+  await withDir(async (dir) => {
+    for (const repo of [`-R a/b`, `--repo a/b`, `--repo=a/b`]) {
+      refused(await run(dir, `gh pr ${repo} merge 5`, { headSha: SHA }), UNCHECKED)
+    }
+  })
+})
+
+Deno.test(`a merge loop like the lead's merges a recorded head over REST, not another`, async () => {
+  await withDir(async (dir) => {
+    await checked(dir, `a/b`, 5, SHA)
+    // The shape of the lead's merge-long.sh: REST merge with the head as `sha`, then a verdict.
+    const loop = `for p in 5:${SHA} 6:${SHA} 5:${MOVED}; do n=\${p%%:*}; sha=\${p#*:}; ` +
+      `if gh api -X PUT repos/a/b/pulls/$n/merge -f merge_method=squash -f sha=$sha ` +
+      `>/dev/null 2>&1; then echo "$n MERGED" >> $T/out; else echo "$n refused" >> $T/out; fi; ` +
+      `done`
+    const result = await run(dir, loop)
+    assertEquals(result.code, 0, result.stderr)
+    assertEquals(await Deno.readTextFile(`${dir}/out`), `5 MERGED\n6 refused\n5 refused\n`)
+    for (const field of [`-F sha=${SHA}`, `--field sha=${SHA}`, `--raw-field=sha=${SHA}`]) {
+      const one = await run(dir, `gh api -X PUT 'repos/a/b/pulls/5/merge?x=1' ${field}`)
+      assertEquals(one.code, 0, `${field}: ${one.stderr}`)
+    }
+  })
+})
+
 Deno.test(`refuses a merge after the PR's head moved past the checked commit`, async () => {
   await withDir(async (dir) => {
     await checked(dir, `a/b`, 5, SHA)
@@ -270,6 +296,7 @@ Deno.test(`merges a checked PR at its checked head only, in every way to name it
       const command of [
         `gh pr merge 5 --repo a/b --squash --delete-branch`,
         `gh -R a/b pr merge 5 --squash`,
+        `gh pr -R a/b merge 5 --squash`,
         `gh pr merge --repo=a/b -t subject 5`,
         `gh pr merge https://github.com/a/b/pull/5 --squash`,
       ]
@@ -286,11 +313,11 @@ Deno.test(`refuses a merge whose PR or repository it cannot pin down`, async () 
     await checked(dir, `a/b`, 5, SHA)
     for (
       const [command, says] of [
-        [`gh pr merge 5 --squash`, `owner/repo`],
+        [`gh pr merge 5 --squash`, `Name the repository as owner/repo, not ""`],
         [`gh pr merge --repo a/b --squash`, `number or URL`],
         [`gh pr merge feat/x --repo a/b`, `number or URL`],
         [`gh pr merge 5 6 --repo a/b`, `takes one PR`],
-        [`gh pr merge 5 --repo a/../b`, `owner/repo`],
+        [`gh pr merge 5 --repo a/../b`, `Name the repository as owner/repo, not "a/../b"`],
         [`gh pr merge https://github.com/c/d/pull/5 --repo a/b`, UNCHECKED],
       ]
     ) {
@@ -300,20 +327,30 @@ Deno.test(`refuses a merge whose PR or repository it cannot pin down`, async () 
   })
 })
 
-Deno.test(`refuses a merge through gh api, REST or GraphQL, even for a checked PR`, async () => {
+Deno.test(`refuses a REST merge without one recorded sha, and any GraphQL merge`, async () => {
   await withDir(async (dir) => {
     await checked(dir, `a/b`, 5, SHA)
     await Deno.writeTextFile(`${dir}/q.graphql`, `mutation { mergePullRequest(input: {}) { x } }`)
+    const mutation = `-f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'`
     for (
-      const [command, stdin] of [
-        [`gh api -X PUT repos/a/b/pulls/5/merge`],
-        [`gh api --method=PUT /repos/a/b/pulls/5/merge -f sha=${SHA}`],
-        [`gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'`],
-        [`gh api graphql -F query=@q.graphql`],
-        [`gh api graphql --input -`, `{"query":"mutation { mergePullRequest }"}`],
+      const [command, says, stdin] of [
+        [`gh api -X PUT repos/a/b/pulls/5/merge`, `exactly one`],
+        [`gh api -X PUT 'repos/a/b/pulls/5/merge?k=v' -f merge_method=squash`, `exactly one`],
+        [`gh api -X PUT repos/a/b/pulls/5/merge -f sha=${SHA} -f sha=${MOVED}`, `exactly one`],
+        [`gh api --method=PUT /repos/a/b/pulls/5/merge -f sha=${MOVED}`, UNCHECKED],
+        [`gh api -X PUT repos/a/b/pulls/6/merge -f sha=${SHA}`, UNCHECKED],
+        [`gh api -X PUT repos/a/b/pulls/5/merge -F sha=@f`, `not a commit id`],
+        [`gh api -X PUT repos/a/b/pulls/5/merge --input b.json`, `not through --input`],
+        [`gh api -X PUT 'repos/{owner}/{repo}/pulls/5/merge' -f sha=${SHA}`, `Merge only through`],
+        [`gh api graphql ${mutation}`, `GraphQL`],
+        [`gh api https://api.github.com/graphql ${mutation}`, `GraphQL`],
+        [`gh api graphql/ ${mutation}`, `GraphQL`],
+        [`gh api 'graphql?x=1' ${mutation}`, `GraphQL`],
+        [`gh api graphql -F query=@q.graphql`, `GraphQL`],
+        [`gh api graphql --input -`, `GraphQL`, `{"query":"mutation { mergePullRequest }"}`],
       ]
     ) {
-      refused(await run(dir, command, { headSha: SHA, stdin }), `Nothing was merged`)
+      refused(await run(dir, command, { headSha: SHA, stdin }), says)
     }
     const read = await run(dir, `gh api graphql -f query='{ viewer { login } }'`)
     assertEquals(read.code, 0, read.stderr)
