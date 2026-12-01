@@ -9,9 +9,9 @@ The `weekly-content` skill says what the video is, what may be automated and wha
 binds here. This skill is the steps from his recording to the files he approves. Everything runs
 on his machine: nothing is uploaded and no usage-billed API is called.
 
-The tools today are in `spy4x/antonshubin.com`: `deno task video-cut` and `deno task video-kit`,
-documented in its `docs/video-kit.md`. Read that doc before the first run; it is the source for
-flags and file formats.
+The tool is Seed's `deno task video:cut <recording> <slug>`, run from a checkout of `spy4x/seed`
+and documented in its [`docs/video.md`](https://github.com/spy4x/seed/blob/main/docs/video.md).
+Read that doc before the first run; it is the source for flags and file formats.
 
 ## 1. Files
 
@@ -21,31 +21,34 @@ One folder per video, `~/recordings/<slug>/`, where the kit already is (`kit.md`
   which moves it here when OBS closes, as `raw-2.mkv`, `raw-3.mkv` and so on when the name is
   taken. **Never delete, overwrite or re-encode it in place**: it is the
   owner's only copy.
-- `cut/`: everything this skill makes. Pass `--out ~/recordings/<slug>/cut` to the cut tool.
+- `cut/`: everything this skill makes. The cut tool writes there by default.
 - `publish.md`: the page of step 8.
 
 ## 2. Transcript
 
-Transcribe with whisper.cpp (`whisper-cli`) and `--output-json-full`, which gives a time for every
-word. The cut tool needs those word times: a transcript without them is no substitute. dotfiles'
-`deno task install-apps` installs `whisper-cli`, the model
-`~/.local/share/whisper.cpp/models/ggml-small.en.bin` and `deep-filter`.
+`deno task video:cut ~/recordings/<slug>/raw.mkv <slug> --no-claude` transcribes with whisper.cpp
+into `cut/transcript.json`, with a time for every word, writes `cut/brief.md` and stops. A later
+take, `raw-2.mkv`, gets its own folder: add `--out ~/recordings/<slug>/cut-2`. dotfiles'
+`deno task install-apps` installs `whisper-cli` and the model
+`~/.local/share/whisper.cpp/models/ggml-small.en.bin`.
 
 Then correct the spelling of names, products and commands the transcript got wrong, because the
-captions are burned in from it. Never change what he said. In the JSON:
+captions are burned in from it. Never change what he said. In `transcript.json`:
 
 - Correct each `transcription[].tokens[].text`: the cut tool builds words, captions and silences
   from the tokens. A token that starts with a space begins a word, so keep that space. When the
   wrong word spans several tokens, write the whole word into its first token and set the rest of
   that word's tokens to `""`.
-- Correct the segment's `text` to match: it feeds the numbered lines of the edit brief.
+- Correct the segment's `text` to match: it feeds the numbered lines of the brief.
 - Never touch `offsets`: they are the word times.
+
+Run the same command again, so `brief.md` shows the corrected words.
 
 ## 3. The edit list
 
-`deno task video-cut prepare <whisper.json> <raw.mkv> <slug> --out <cut dir>` decides the silences
-and writes `edit-brief.md`. Answer the brief yourself, in the session, and save the JSON. On top
-of the brief:
+Answer `brief.md` yourself, in the session, and save the JSON as `cut/edit-list.json`. The brief
+cuts the weaker of two takes where this skill keeps the last complete try, and it lacks the other
+rules below, so `claude -p` would not follow them. On top of the brief:
 
 - **Retakes.** When a sentence is said two or more times, keep the last complete try and cut the
   earlier ones (`retake`). The owner records in one take and repeats what he fumbles.
@@ -55,46 +58,34 @@ of the brief:
 - Cut at the end of a sentence, never inside one so that its meaning changes, and never reorder.
 - The opening sentence from the kit stays, and it is the first thing heard.
 - Chapters: one per talking point, named as what the viewer learns.
-- The tool asks for two Shorts of 30–55 seconds. Choose two passages that make sense alone;
-  the better one is published, the other is discarded after the review.
+- The Short: one passage of 30–55 seconds that makes sense alone.
 
 ## 4. Render
 
-`deno task video-cut render <whisper.json> <raw.mkv> <slug> <edit.json> --out <cut dir>` writes
-`long.mp4`, `long.srt`, the two Shorts with burned captions, a Kdenlive project and the packaging
-drafts. A range the tool rejects is fixed in the edit list, never worked around.
+The same command again, still with `--no-claude`, uses `edit-list.json` and writes `long.mp4`,
+`long.srt`, the Short with burned captions, a Kdenlive project and the packaging drafts. With the
+flag, a missing list stops the run instead of asking `claude -p`. A list the tool rejects is fixed
+in `edit-list.json`, never worked around.
 
 ## 5. Audio
 
-A clear, level voice matters more than the picture. Set each output to −14 LUFS integrated and at
-most −1 dBTP, in two passes, the video stream copied:
-
-```bash
-ffmpeg -i long.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null -
-ffmpeg -i long.mp4 -c:v copy -c:a aac -b:a 192k -ar 48000 -af \
-  loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=<i>:measured_TP=<tp>:measured_LRA=<lra>:measured_thresh=<t>:offset=<o>:linear=true \
-  long.final.mp4
-```
-
-The first command prints the measured values the second takes; `-ar 48000` undoes the filter's
-upsampling. Run both for the long cut and for each Short. Use a noise remover only when the
-noise is audible, and compare before and after: it can make a voice sound processed. No music, no
-sound effects.
+A clear, level voice matters more than the picture. The cut tool levels both outputs to −14 LUFS
+and at most −1 dBTP; step 7 checks it. Add `--denoise` only when the noise is audible, and
+compare before and after: it can make a voice sound processed. No music, no sound effects.
 
 ## 6. Captions and packaging
 
-- **Captions** (`long.srt`): read them once; a name still misspelt is fixed in the transcript
-  (step 2) and the render runs again.
+- **Captions** (`long.srt`): read them once; a name still misspelt is fixed in `transcript.json`
+  (step 2) and the command runs again.
 - **Title:** the question the video answers, as a person types it (`weekly-content`, step 7).
-  Offer three, the recommended one first.
+  Offer three, the recommended one first; the tool's `titles.md` is a draft.
 - **Description:** two lines that answer the question and link the post with the site's tagged
   link, then the chapters as timestamps on the cut timeline, the first at `0:00`.
 - **Thumbnail:** three candidates at 1280x720, each a real frame of the video with at most four
   large words. No generated picture.
 - **Channel texts** for the video and the Short: `blog-post`, step 12, and one for the Telegram
   channel in every set.
-- The post's draft from `video-kit` is raw material for the `blog-post` skill, never a finished
-  post.
+- The tool's `transcript.md` is raw material for the `blog-post` skill, never a finished post.
 
 ## 7. Check, then one review
 
