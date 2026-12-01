@@ -1,0 +1,12 @@
+# Runs neatsoft-check.service every hour from 09:00 to 21:00 on the 15th to the 20th of each month.
+# Only the first fire that starts a run counts; the others exit at once. Persistent catches up days
+# the machine was off.
+[Unit]
+Description=Start the monthly NeatSoft compliance check
+
+[Timer]
+OnCalendar=*-*-15..20 09..21:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
