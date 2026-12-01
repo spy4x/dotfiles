@@ -1,0 +1,12 @@
+# Runs weekly-content-cut.service every 10 minutes; a fire with no new recording exits at once.
+# A timer, not a path unit: a path unit on ~/recordings/*/raw.mkv starts the service again the
+# moment it ends, for as long as any recording exists, until the start rate limit fails it.
+# Setup: docs/weekly-content.md.
+[Unit]
+Description=Look for a new recording to cut every 10 minutes
+
+[Timer]
+OnCalendar=*:0/10
+
+[Install]
+WantedBy=timers.target
