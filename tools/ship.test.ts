@@ -10,12 +10,32 @@ const URL_1 = `https://github.com/example/repo/pull/1`
  * list returns the PR in `pr-url` only when the query's `head={owner}:<branch>` names the branch
  * in `pr-head` and its `state` (default `open`) matches `pr-state`. The repository's default
  * branch is `trunk`, so a hard-coded `main` shows. Creating a PR copies the `body=@file` into
- * `body` and fills those files with a new open PR. The real `gh` is never reached.
+ * `body` and fills those files with a new open PR. While `rate-limited` holds a count above zero,
+ * each call except `rate_limit` fails with GitHub's rate-limit message and lowers it by one.
+ * `rate_limit` answers as ship.sh's `--jq` asks: core's requests left (`core-remaining`, default 0)
+ * and a reset 30 seconds from now. While `not-found` holds a count above zero, each call fails
+ * with a 404 the same way. The real `gh` is never reached.
  */
 const FAKE_GH = `#!/bin/sh
 d=$FAKE_GH_DIR
 echo "$*" >>"$d/calls"
 [ "$1" = api ] || exit 1
+[ "$2" = rate_limit ] && {
+  echo "$(cat "$d/core-remaining" 2>/dev/null || echo 0) $(($(date +%s) + 30))"
+  exit 0
+}
+n=$(cat "$d/not-found" 2>/dev/null || echo 0)
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$d/not-found"
+  echo 'gh: Not Found (HTTP 404)' >&2
+  exit 1
+fi
+n=$(cat "$d/rate-limited" 2>/dev/null || echo 0)
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$d/rate-limited"
+  echo 'gh: API rate limit exceeded for user ID 1. (HTTP 403)' >&2
+  exit 1
+fi
 case "$2" in
   'repos/{owner}/{repo}') echo trunk ;;
   'repos/{owner}/{repo}/pulls?'*)
@@ -43,6 +63,11 @@ case "$2" in
     ;;
   *) exit 1 ;;
 esac
+`
+
+/** A fake `sleep` for ship.sh's SHIP_SLEEP: logs the seconds it was asked to wait, waits none. */
+const FAKE_SLEEP = `#!/bin/sh
+echo "$1" >>"$FAKE_GH_DIR/sleeps"
 `
 
 /** Whether a logged fake `gh` call is the REST call that creates a PR. */
@@ -73,6 +98,8 @@ interface Repo {
   root: string
   work: string
   ship: (...args: string[]) => Promise<Result>
+  /** `ship` run from `cwd` with `extra` env on top of the usual. */
+  shipIn: (cwd: string, extra: Record<string, string>, ...args: string[]) => Promise<Result>
   calls: () => Promise<string[]>
   write: (path: string, text: string) => Promise<void>
 }
@@ -93,6 +120,7 @@ async function withRepo(
     await Deno.mkdir(join(root, `bin`))
     await Deno.mkdir(join(root, `gh`))
     await Deno.writeTextFile(join(root, `bin`, `gh`), FAKE_GH, { mode: 0o755 })
+    await Deno.writeTextFile(join(root, `bin`, `fake-sleep`), FAKE_SLEEP, { mode: 0o755 })
     await Deno.mkdir(join(root, `tmp`))
     await Deno.writeTextFile(join(root, `gh`, `pr-url`), prUrl)
     await Deno.writeTextFile(join(root, `gh`, `pr-state`), prState)
@@ -113,12 +141,14 @@ async function withRepo(
       PATH: `${join(root, `bin`)}:${Deno.env.get(`PATH`)}`,
       FAKE_GH_DIR: join(root, `gh`),
       TMPDIR: join(root, `tmp`),
+      SHIP_SLEEP: join(root, `bin`, `fake-sleep`),
     }
     await body({
       root,
       work,
       write,
       ship: (...args) => run(`bash`, [SCRIPT, ...args], work, env),
+      shipIn: (cwd, extra, ...args) => run(`bash`, [SCRIPT, ...args], cwd, { ...env, ...extra }),
       calls: async () => {
         const text = await Deno.readTextFile(join(root, `gh`, `calls`)).catch(() => ``)
         return text.split(`\n`).filter(Boolean)
@@ -184,6 +214,24 @@ Deno.test(`check prints only the failing lines and keeps the command's exit code
     )
     assertEquals(r.code, 3)
     assertEquals(r.stdout, `exit 3\nfailing lines: 2\n2:FAIL one\n4:error: two\nlog: ${log}\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`check writes its log without colour codes`, async () => {
+  const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
+  try {
+    const log = join(dir, `check.log`)
+    const r = await shipCheck(
+      dir,
+      log,
+      `printf '\\033[31mFAIL\\033[0m one\\n\\033[?25lok\\n'; exit 1`,
+    )
+    assertEquals(r.code, 1)
+    const text = await Deno.readTextFile(log)
+    assertEquals(text, `FAIL one\nok\n`)
+    assert(!text.includes(`\x1b[`), text)
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
@@ -326,9 +374,9 @@ Deno.test(`pr stops with the failing lines and no gh call when the pre-push hook
   })
 })
 
-Deno.test(`pr prints a long coloured hook failure without colour codes`, async () => {
+Deno.test(`pr prints and logs a long coloured hook failure without colour codes`, async () => {
   await withRepo(async ({ work, ship, write, calls }) => {
-    // 5000 lines, so grep's stop at 40 matches can SIGPIPE the sed that strips colour.
+    // 5000 lines, so grep stops at 40 matches long before the end of the log.
     await hook(
       work,
       `for i in $(seq 5000); do printf '\\033[31mFAIL\\033[0m: noisy\\n'; done\nexit 1\n`,
@@ -341,9 +389,120 @@ Deno.test(`pr prints a long coloured hook failure without colour codes`, async (
     assertEquals(r.stdout.split(`\n`).filter((l) => l.endsWith(`:FAIL: noisy`)).length, 40)
     assert(!r.stdout.includes(`\x1b`), r.stdout)
     assert(r.stdout.endsWith(`\n`) && r.stdout.includes(`\nlog: `), r.stdout)
-    // The log itself keeps the colour codes.
-    const log = r.stdout.match(/log: (.*)/)![1]
-    assertStringIncludes(await Deno.readTextFile(log), `\x1b[31mFAIL`)
+    const log = await Deno.readTextFile(r.stdout.match(/log: (.*)/)![1])
+    assertStringIncludes(log, `\nFAIL: noisy\n`)
+    assert(!log.includes(`\x1b[`), `the push log keeps colour codes`)
+    assertEquals(await calls(), [])
+  })
+})
+
+Deno.test(`pr waits out a GitHub rate limit, then opens the PR`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    // The PR lookup fails twice, then every call succeeds.
+    await Deno.writeTextFile(join(root, `gh`, `rate-limited`), `2`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`pushed feat/x\nPR: ${URL_1}\n`), r.stdout)
+    assertEquals(r.stderr.match(/GitHub rate limit exceeded; retrying in \d+s/g)?.length, 2)
+    // Each wait runs until the reset the fake reports, 30 seconds ahead, plus one.
+    const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
+    assertEquals(sleeps.length, 2)
+    for (const s of sleeps) assert(Number(s) >= 29 && Number(s) <= 31, s)
+    assertEquals((await calls()).filter(isCreate).length, 1)
+  })
+})
+
+Deno.test(`pr stops with a clear message once rate limits outlast the wait cap`, async () => {
+  await withRepo(async ({ root, work, shipIn, write }) => {
+    await Deno.writeTextFile(join(root, `gh`, `rate-limited`), `100`)
+    await write(`a.txt`, `changed\n`)
+    const r = await shipIn(work, { SHIP_RATE_LIMIT_MAX_WAIT: `45` }, `pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `pushed feat/x\n`)
+    assertStringIncludes(r.stderr, `API rate limit exceeded`)
+    assertStringIncludes(r.stderr, `pushed feat/x, but opening its PR failed; rerun ship.sh pr`)
+    // The 45 seconds are spread over all calls of the run, never waited again per call.
+    const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
+    assertEquals(sleeps.reduce((sum, s) => sum + Number(s), 0), 45)
+  })
+})
+
+Deno.test(`pr waits 60 seconds on a secondary rate limit while core has requests left`, async () => {
+  await withRepo(async ({ root, ship, write }) => {
+    await Deno.writeTextFile(join(root, `gh`, `rate-limited`), `1`)
+    await Deno.writeTextFile(join(root, `gh`, `core-remaining`), `4999`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`PR: ${URL_1}\n`), r.stdout)
+    assertEquals(await Deno.readTextFile(join(root, `gh`, `sleeps`)), `60\n`)
+  })
+})
+
+Deno.test(`pr does not retry a GitHub error that is not a rate limit`, async () => {
+  await withRepo(async ({ root, ship, write }) => {
+    // The PR lookup answers 404 once; ship.sh goes on to create the PR without waiting.
+    await Deno.writeTextFile(join(root, `gh`, `not-found`), `1`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `Not Found (HTTP 404)`)
+    assert(!r.stderr.includes(`retrying`), r.stderr)
+    await assertRejects(() => Deno.stat(join(root, `gh`, `sleeps`)), Deno.errors.NotFound)
+  })
+})
+
+Deno.test(`pr warns and still commits and pushes when the hook install fails`, async () => {
+  await withRepo(async ({ root, work, ship, write, calls }) => {
+    await write(`deno.jsonc`, JSON.stringify({ tasks: { "hooks:install": `echo broke; exit 3` } }))
+    await git(work, `add`, `.`)
+    await git(work, `commit`, `-qm`, `hooks`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    const log = r.stdout.match(/^warning: deno task hooks:install failed \(exit 3\).*; log: (.*)$/m)
+    assert(log, r.stdout)
+    assertStringIncludes(await Deno.readTextFile(log[1]), `broke`)
+    assertStringIncludes(r.stdout, `pushed feat/x\nPR: ${URL_1}\n`)
+    assertEquals(
+      await git(join(root, `remote.git`), `rev-parse`, `feat/x`),
+      await git(work, `rev-parse`, `HEAD`),
+    )
+    assertEquals((await calls()).filter(isCreate).length, 1)
+  })
+})
+
+Deno.test(`pr in a new worktree installs the repository's hook and refuses a red check`, async () => {
+  await withRepo(async ({ root, work, shipIn, write, calls }) => {
+    await write(
+      `deno.jsonc`,
+      JSON.stringify({
+        tasks: {
+          "check": `echo "FAIL: check is red" && exit 1`,
+          "hooks:install": `git config core.hooksPath .githooks`,
+        },
+      }),
+    )
+    await Deno.mkdir(join(work, `.githooks`))
+    await Deno.writeTextFile(join(work, `.githooks`, `pre-push`), `#!/bin/sh\ndeno task check\n`, {
+      mode: 0o755,
+    })
+    await git(work, `add`, `.`)
+    await git(work, `commit`, `-qm`, `hooks`)
+    // The git-flow skill's command: a linked worktree on a new branch, with no hook set up.
+    const wt = join(root, `wt`)
+    await git(work, `worktree`, `add`, `-q`, `-b`, `feat/y`, wt)
+    await Deno.writeTextFile(join(wt, `a.txt`), `changed\n`)
+    const r = await shipIn(wt, {}, `pr`, `feat: y`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `installed hooks (deno task hooks:install)\n`)
+    assertStringIncludes(r.stdout, `FAIL: check is red`)
+    assert(!r.stdout.includes(`pushed`), r.stdout)
+    assertEquals(
+      (await run(`git`, [`ls-remote`, join(root, `remote.git`), `feat/y`], root)).stdout,
+      ``,
+    )
     assertEquals(await calls(), [])
   })
 })
