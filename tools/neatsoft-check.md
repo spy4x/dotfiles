@@ -23,7 +23,8 @@ The owner wants to stay on good terms with him, so nothing may slip.
    missing (one or two directors, no employees, a non-resident owner, service income from abroad,
    revenue far below the S$1M GST threshold).
 4. Append one entry to `neatsoft-checks.md` in its format and commit only that file straight to
-   `main` (the `README.md` rules allow it). Fix a fact in `neatsoft.txt` (a new event, a deadline
+   `main` (the `README.md` rules allow it). Do it in a temporary detached worktree at `origin/main`,
+   never in the main checkout, which may hold the owner's work; push, then remove the worktree. Fix a fact in `neatsoft.txt` (a new event, a deadline
    met) by pull request, as the global rules say.
 5. Something needs doing within two months, is overdue, or a mail needs an answer → send exactly
    one push: `agent-run push --title "NeatSoft: <the most urgent action>" <body>`. The body names
