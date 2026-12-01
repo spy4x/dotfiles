@@ -110,7 +110,7 @@ Woodpecker pull-request check green, and nothing pushes to it directly or force-
 need not be up to date with it, so a slow pipeline never falls behind; the push pipeline on the
 default branch tests each merge. A conflict → merge the default branch in (a merge commit, never a
 rebase or force-push). A blocked merge → wait with
-`~/sync/code/dotfiles/tools/ci-wait.sh <owner>/<repo> <n>` (REST, up to 15 minutes); red → fix
+`~/sync/code/dotfiles/tools/ci-wait.sh <owner>/<repo> <n>` (REST, 9 minutes); red → fix
 it; still pending after that (a pipeline waiting for approval) → leave the PR open and say so.
 Never approve a pipeline: approving runs code on my server, so that is my action. Never pass
 `--admin`, and never loosen or lift the protection, which is mine to change. Whoever adds CI to a

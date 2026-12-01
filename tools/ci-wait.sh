@@ -4,7 +4,8 @@
 # the account's shared hourly budget, and a wave of them locks every `gh pr` and `gh issue` command
 # on the account (spy4x/dotfiles#447). This reads the PR head and the head's combined commit status
 # with `gh api` only, every CI_WAIT_INTERVAL seconds (default 60), until CI_WAIT_DEADLINE seconds
-# (default 900) have passed. Woodpecker reports through commit statuses, not check runs.
+# (default 540, so a foreground call fits the harness's 10-minute limit) have passed.
+# Woodpecker reports through commit statuses, not check runs.
 # It prints the head first, so a reviewer can compare it with `git rev-parse HEAD`.
 #
 # Usage: ci-wait.sh <owner/repo> <number>
@@ -13,7 +14,7 @@
 set -Eeuo pipefail
 
 interval=${CI_WAIT_INTERVAL:-60}
-deadline=${CI_WAIT_DEADLINE:-900}
+deadline=${CI_WAIT_DEADLINE:-540}
 
 fail() {
   echo "ci-wait: $*" >&2
