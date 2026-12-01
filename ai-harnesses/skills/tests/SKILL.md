@@ -1,11 +1,26 @@
 ---
 name: tests
-description: "Rules for test code and tooling: shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner."
+description: "Rules for test code and tooling: failing and flaky checks, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
 ---
 
 # Tests
 
 Part of the global rules (`AGENTS.md`, "TS style"); they bind as if written there.
+
+## Failing checks
+
+- **A failing test is a question about the intended behaviour.** Answer it: fix the code, or change
+  the test only when the intended behaviour contradicts it, and say so in the PR body with the
+  evidence (the issue, the spec, my words). Never weaken a test, loosen a threshold, or add a mask,
+  skip or ignore entry to make a check pass.
+- **Passed on a rerun is not fixed.** A report says which command ran and what each run returned.
+  A check that goes green only on a rerun is reported as flaky with its cause unknown until the
+  cause is found. Whether to file it: the `issues` skill, "Obstacles".
+- **A reported bug gets a failing test first**, named after the report or marked with its link.
+  See it fail, then fix the code and see it pass, so the bug cannot come back unnoticed. A report
+  the product contradicts gets that evidence in reply instead of a test.
+
+## Shared services
 
 Integration tests may share their services (Postgres, Redis, a mail server) with other runs. Give
 every schema, key, object and recipient a per-run name, never truncate a shared table or empty a

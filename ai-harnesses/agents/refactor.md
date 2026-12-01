@@ -13,8 +13,8 @@ Pre-flight (mandatory):
 
 - Capture baseline: `deno task check` passes, full test suite green, optional perf benchmark for hot
   paths.
-- If baseline red → STOP. Fix blockers first with the debugger agent. Do NOT silently mask failing
-  tests by changing them.
+- If baseline red → STOP. Fix blockers first with the debugger agent. A failing test is never
+  changed to pass (`tests` skill, "Failing checks").
 
 Refactor categories (each requires justification, no gratuitous changes):
 

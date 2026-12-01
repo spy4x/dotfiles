@@ -101,7 +101,8 @@ machine (spy4x/ringmaster-prototype#282).
   switch for it (`E2E_SPA=built`), never a cold dev server.
 - A browser spec red or timed out while the load average (`cat /proc/loadavg`) is above the CPU
   count (`nproc`) → rerun it once; still red → stop rerunning it, leave it to CI, and say so in
-  `Doubts` and the PR body.
+  `Doubts` and the PR body. Green only on the rerun → say that in `Doubts` too, as flaky with its
+  cause unknown (`tests` skill, "Failing checks").
 - Run `deno fmt --check` and `deno lint` on the changed files first, then the full check (Done
   means, step 1) once per round of changes, never again after a passing run. When your brief says
   the host is loaded, run only the scoped tests, format, lint and type check, and say in the PR
