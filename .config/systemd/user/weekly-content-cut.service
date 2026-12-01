@@ -1,0 +1,12 @@
+# Starts the headless run that cuts a new recording in ~/recordings, at most one per fire.
+# Runs from weekly-content-cut.timer. Setup: docs/weekly-content.md.
+[Unit]
+Description=Start the cut run of a new recording
+
+[Service]
+Type=oneshot
+# The user's login PATH, so `deno` resolves to the same install the leads use.
+ExecStart=/usr/bin/zsh -lc 'exec %h/sync/code/dotfiles/tools/weekly-content-cut.sh'
+# Covers a 60-second size check per waiting recording and `agent-run start`, which returns once the
+# run's own unit is up.
+TimeoutStartSec=900
