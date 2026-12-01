@@ -15,15 +15,12 @@ when:
 
 steps:
   check:
-    image: denoland/deno:2.9.7
+    # ci/check.dockerfile: Deno plus git, procps, restic, ffmpeg, fontconfig and jq, which the
+    # env-key-copy, sweep-orphans, backup, demo-video and record tests run.
+    image: antonshubin/dotfiles-ci:1@sha256:93675123ac1b7cbcdb7e0e9e3255a8bcfc7deef37715ded7d241d799df33b1bd
     when:
       event: [push, pull_request]
     commands:
-      # ci/check.dockerfile bakes these packages in; this line goes once `check` runs in that image.
-      # The image has neither `git` nor `ps`; the env-key-copy and sweep-orphans tests run both.
-      # The secrets-backup and work-backup tests run `restic`; the demo-video encoder test runs ffmpeg and fc-match.
-      # The record test runs `jq` and ffmpeg.
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git procps restic ffmpeg fontconfig jq
       - deno --version
       - deno fmt --check
       - deno lint
