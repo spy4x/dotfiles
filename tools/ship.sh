@@ -2,6 +2,8 @@
 # Collapses an agent's routine shell calls into one each:
 #   ship.sh check <log file> <command> [args...]  runs a check into a log, prints only what matters
 #   ship.sh pr <commit subject> [path...]         stages, commits, pushes, opens or finds the PR
+# SHIP_RATE_LIMIT_MAX_WAIT (seconds, default 900) caps how long `pr` waits out GitHub rate limits;
+# SHIP_SLEEP (default `sleep`) is the command it waits with.
 set -euo pipefail
 
 FAIL='FAIL|[Ee]rror|failed|✗|panicked'
@@ -12,23 +14,29 @@ usage() {
   exit 2
 }
 
+# Runs a command into a log without colour codes, so a grep of the log finds every line. The
+# command keeps its colour (no NO_COLOR: Seed's tests assert colour); only what is written drops it.
+# Returns the command's exit code.
+to_log() {
+  local log=$1
+  shift
+  "$@" 2>&1 | sed $'s/\e\\[[0-9;?]*[A-Za-z]//g' >"$log"
+}
+
 # Prints `exit <n>`, then the summary on success or the failing lines on failure, then the log path.
-# Colour codes are stripped from what it prints; the log keeps them.
 report() {
   local code=$1 log=$2 n
-  plain() { sed $'s/\e\[[0-9;]*[A-Za-z]//g' "$log"; }
   echo "exit $code"
   if [ "$code" -eq 0 ]; then
-    plain | tail -n 3
+    tail -n 3 "$log"
   else
-    n=$(plain | grep -c -E "$FAIL" || true)
+    n=$(grep -c -E "$FAIL" "$log" || true)
     if [ "$n" -gt 0 ]; then
       echo "failing lines: $n"
-      # grep stops at 40 matches, so sed may die of SIGPIPE on a long log.
-      plain | grep -n -m 40 -E "$FAIL" || true
+      grep -n -m 40 -E "$FAIL" "$log" || true
     else
       echo "no failing line matched; last 40 lines:"
-      plain | tail -n 40
+      tail -n 40 "$log"
     fi
   fi
   echo "log: $log"
@@ -38,10 +46,60 @@ check() {
   local log=$1 code=0
   shift
   mkdir -p "$(dirname "$log")"
-  # No NO_COLOR here: Seed's tests assert colour; report() strips colour codes from what it prints.
-  "$@" >"$log" 2>&1 || code=$?
+  to_log "$log" "$@" || code=$?
   report "$code" "$log"
   exit "$code"
+}
+
+# Runs `deno task hooks:install` when the repository defines it and has no hook of its own (no
+# `core.hooksPath`, no hook file), so a worktree made by `git worktree add` refuses a red push too.
+install_hooks() {
+  local dir log code=0
+  grep -qs '"hooks:install"' deno.json deno.jsonc || return 0
+  [ -z "$(git config core.hooksPath || true)" ] || return 0
+  dir=$(git rev-parse --git-path hooks)
+  [ -z "$(find "$dir" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null)" ] || return 0
+  log="$WORK/hooks.log"
+  to_log "$log" deno task hooks:install || code=$?
+  if [ "$code" -ne 0 ]; then
+    # Kept for the agent to read, so it moves out of WORK.
+    log=$(mktemp -d)/hooks.log
+    mv "$WORK/hooks.log" "$log"
+    report "$code" "$log"
+    exit "$code"
+  fi
+  echo "installed hooks (deno task hooks:install)"
+}
+
+# `gh api "$@"`, waiting out a rate limit until the reset GitHub reports, at most
+# SHIP_RATE_LIMIT_MAX_WAIT seconds across all calls of one run. Any other failure returns at once
+# with gh's message. The seconds left live in a file: callers run it in a subshell, `$(gh_api …)`.
+gh_api() {
+  local out code budget reset wait
+  [ -f "$WORK/wait-budget" ] || echo "${SHIP_RATE_LIMIT_MAX_WAIT:-900}" >"$WORK/wait-budget"
+  budget=$(cat "$WORK/wait-budget")
+  while :; do
+    code=0
+    out=$(gh api "$@" 2>"$WORK/gh.err") || code=$?
+    if [ "$code" -eq 0 ]; then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    if ! grep -qi 'rate limit' "$WORK/gh.err" || [ "$budget" -le 0 ]; then
+      cat "$WORK/gh.err" >&2
+      return "$code"
+    fi
+    # The rate_limit endpoint itself is not rate limited. A secondary limit reports no core reset.
+    reset=$(gh api rate_limit --jq .resources.core.reset 2>/dev/null || true)
+    [[ $reset =~ ^[0-9]+$ ]] || reset=0
+    wait=$((reset - $(date +%s) + 1))
+    [ "$wait" -ge 1 ] || wait=60
+    [ "$wait" -le "$budget" ] || wait=$budget
+    budget=$((budget - wait))
+    echo "$budget" >"$WORK/wait-budget"
+    echo "GitHub rate limit exceeded; retrying in ${wait}s" >&2
+    "${SHIP_SLEEP:-sleep}" "$wait"
+  done
 }
 
 pr() {
@@ -54,9 +112,14 @@ pr() {
     git diff --name-only --diff-filter=U >&2
     exit 1
   fi
+  WORK=$(mktemp -d)
+  trap 'find "$WORK" -delete' EXIT
+  mkdir "$WORK/deno"
   # Paths are staged before the cd, so they stay relative to where the agent stands.
   if [ $# -gt 0 ]; then git add -- "$@"; else git add -u; fi
   cd "$top"
+  # Before the commit, so a pre-commit hook it installs runs on this commit as well.
+  install_hooks
 
   untracked=$(git ls-files --others --exclude-standard)
   if [ -n "$untracked" ]; then
@@ -71,13 +134,10 @@ pr() {
     echo "committed $(git rev-parse --short HEAD) $subject"
   fi
 
-  WORK=$(mktemp -d)
-  trap 'find "$WORK" -delete' EXIT
-  mkdir "$WORK/deno"
   logs=$(mktemp -d)
   branch=$(git rev-parse --abbrev-ref HEAD)
   # No NO_COLOR here: a repository's pre-push check may need colour (Seed's tests assert it).
-  CI=true DENO_DIR="$WORK/deno" git push -u origin HEAD >"$logs/push.log" 2>&1 || code=$?
+  CI=true DENO_DIR="$WORK/deno" to_log "$logs/push.log" git push -u origin HEAD || code=$?
   if [ "$code" -ne 0 ]; then
     report "$code" "$logs/push.log"
     exit "$code"
@@ -88,16 +148,19 @@ pr() {
   # REST, not `gh pr`: GraphQL's hourly limit is shared by every agent on the account and runs
   # out first. `gh api` fills {owner} and {repo} from the remote, query string included.
   # Only an open PR counts: a merged or closed one for this branch gets a new PR.
-  if url=$(gh api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
-    --jq '.[0].html_url // empty' 2>/dev/null) && [ -n "$url" ]; then
+  if url=$(gh_api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
+    --jq '.[0].html_url // empty') && [ -n "$url" ]; then
     echo "PR: $url"
     return
   fi
   printf '%s\n\n%s\n' '<!-- agent -->' 'Work in progress. The body is completed before review.' \
     >"$WORK/body.md"
-  base=$(gh api "repos/{owner}/{repo}" --jq .default_branch)
-  url=$(gh api "repos/{owner}/{repo}/pulls" -f head="$branch" -f base="$base" \
-    -f title="[WIP] $subject" -F body=@"$WORK/body.md" --jq .html_url)
+  if ! base=$(gh_api "repos/{owner}/{repo}" --jq .default_branch) ||
+    ! url=$(gh_api "repos/{owner}/{repo}/pulls" -f head="$branch" -f base="$base" \
+    -f title="[WIP] $subject" -F body=@"$WORK/body.md" --jq .html_url); then
+    echo "pushed $branch, but opening its PR failed; rerun ship.sh pr to retry" >&2
+    exit 1
+  fi
   echo "PR: $url"
 }
 
