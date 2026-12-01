@@ -15,8 +15,14 @@ repository; the recording is named on the last line of this brief, in its folder
    edit list and render again.
 4. Never delete, overwrite, move or re-encode the recording, and write only inside `cut/`. Publish
    nothing: the owner approves first.
-5. Send exactly one push: `agent-run push --title "Cut ready: <slug>" <body>`, where the body lists
-   the full paths of the long cut, the Short and the three thumbnails, one per line. Send nothing
+5. Send exactly one push (`agent-run` is not on PATH, so run the script itself):
+
+   ```bash
+   deno run -A ~/sync/code/ringmaster-prototype/src/agent-run.ts push \
+     --title "Cut ready: <slug>" <body>
+   ```
+
+   The body lists the full paths of the long cut, the Short and the three thumbnails, one per line. Send nothing
    else: no other push, mail or message. When the cut cannot be finished, that one push says why.
 
 No reminders. Never mention other recordings, weeks without one or streaks.
