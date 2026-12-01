@@ -91,6 +91,14 @@ last run was cancelled or skipped, restart it once the title is clean (`tools/wo
 when more than one push is likely (a `needs-fix` verdict), and remove it again once the reviewer
 confirms; a single wording fix is pushed as is.
 
+Before every merge, run `~/sync/code/dotfiles/tools/pr-is-mine.sh <owner>/<repo> <n> <worktree>`
+from the lane's worktree. It passes only for a PR from this repository (not a fork), on the lane's
+branch, whose head is the worktree's HEAD, and the `harness-rules` mod's `gh` refuses a merge
+without that record for the current head, so an outsider's look-alike PR cannot be merged (#435).
+Take `<n>` from your own PR-creation output (`ship.sh pr` or `gh api …/pulls`), which the claim
+comment names; never find a PR by searching for the issue, `Closes #<n>` or a matching diff. A head
+that moves after the check → run it again. A REST merge passes the head as `-f sha=<head>`.
+
 One feature → `gh pr merge <n> --repo <owner>/<repo> --squash --delete-branch`; independent
 commits → the same with `--rebase`. Always pass `--repo`: without it, gh tries to delete the local
 branch, fails while its worktree exists, and skips the remote delete.
