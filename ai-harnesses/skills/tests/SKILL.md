@@ -24,8 +24,7 @@ Part of the global rules (`AGENTS.md`, "TS style"); they bind as if written ther
 
 - **A failure says what to do.** A test that guards a repository rule (a name, a size budget, a
   forbidden import) fails with one sentence naming the rule, the file and the fix, never a bare
-  diff or `expected true`, so whoever hits it, a person or an agent, fixes it without reading the
-  test. Seed's `docs/ai-first.md` gives the reason.
+  diff or `expected true`, so a person or an agent who hits it can fix it without reading the test.
 - **Count the work, not the clock.** Prove that code skips work (reads no body, makes one query) by
   counting calls, rows or bytes, never by a time limit: a busy machine fails a time limit with no
   defect in the code.
