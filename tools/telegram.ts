@@ -94,9 +94,12 @@ export async function hidden(prompt: string): Promise<string> {
       if (!await Deno.stdin.read(one)) throw new Error(`cancelled`)
       const c = one[0]
       if (c === 13 || c === 10) break
-      if (c === 3) throw new Error(`cancelled`)
-      if (c === 127 || c === 8) bytes.pop()
-      else bytes.push(c)
+      if (c === 3 || c === 4) throw new Error(`cancelled`)
+      if (c === 127 || c === 8) {
+        // Drop a whole UTF-8 character: its continuation bytes are 10xxxxxx.
+        while (bytes.length && (bytes.at(-1)! & 0xc0) === 0x80) bytes.pop()
+        bytes.pop()
+      } else bytes.push(c)
     }
   } finally {
     Deno.stdin.setRaw(false)
