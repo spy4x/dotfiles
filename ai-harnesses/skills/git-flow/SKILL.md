@@ -12,8 +12,13 @@ Part of the global rules (`AGENTS.md`, "Git Flow"); they bind as if written ther
 ```bash
 MAIN=$(realpath "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
 WT="$(dirname "$MAIN")/worktrees/$(basename "$MAIN")/<type>/<slug>"
-git fetch origin && mkdir -p "$(dirname "$WT")" && git worktree add -b <type>/<slug> "$WT" origin/main
+git fetch origin && mkdir -p "$(dirname "$WT")"
+git worktree add --no-track -b <type>/<slug> "$WT" origin/main
 ```
+
+`--no-track` keeps the new branch from tracking `origin/main`: with that upstream and
+`push.default=upstream`, a bare `git push` goes to `main`. Never set `push.default`; push with
+`ship.sh pr` or `git push origin HEAD`.
 
 ### Env setup
 
