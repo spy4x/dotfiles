@@ -5,13 +5,8 @@ import { fromFileUrl, join } from "jsr:@std/path@^1.0.0"
 const SCRIPT = fromFileUrl(new URL(`./install-media-tools.sh`, import.meta.url))
 const COMMIT = `96ec4d9823e9d0211944172da35f9f29134af990`
 const MODEL_SUM = `c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d`
-const DF_X86 = `deep-filter-0.5.6-x86_64-unknown-linux-musl`
-const DF_X86_SUM = `70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da`
-const DF_ARM = `deep-filter-0.5.6-aarch64-unknown-linux-gnu`
-const DF_ARM_SUM = `14e02a1c0028f3ca0bdf83b62b3336e56ba0556894ef295a95e8573f06557166`
 const MODEL = `.local/share/whisper.cpp/models/ggml-small.en.bin`
 const CLI = `.local/bin/whisper-cli`
-const DF = `.local/bin/deep-filter`
 
 /**
  * Fake binaries first on PATH; each logs its arguments to `$FAKE_LOG/<name>`. `curl` writes
@@ -23,8 +18,6 @@ const FAKES: Record<string, string> = {
   curl: `while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; *) url=$1 ;; esac; shift; done
 case "$url" in
   *ggml-small.en.bin) sum=${MODEL_SUM} ;;
-  *${DF_X86}) sum=${DF_X86_SUM} ;;
-  *${DF_ARM}) sum=${DF_ARM_SUM} ;;
   *) exit 22 ;;
 esac
 if [ -n "$FAKE_CURL_BAD" ]; then printf corrupt >"$out"; else printf "good:$sum" >"$out"; fi`,
@@ -37,7 +30,6 @@ case "$1" in
 esac`,
   cmake:
     `if [ "$1" = --build ]; then mkdir -p "$2/bin"; printf '#!/bin/sh\\n' >"$2/bin/whisper-cli"; fi`,
-  uname: `echo "\${FAKE_ARCH:-x86_64}"`,
 }
 /** Holds the fakes and every test's HOME; removed when the file finishes. */
 const ROOT = await Deno.realPath(await Deno.makeTempDir({ prefix: `media-tools-test-` }))
@@ -105,7 +97,7 @@ async function list(dir: string): Promise<string[]> {
   return (await Array.fromAsync(Deno.readDir(dir))).map((e) => e.name).sort()
 }
 
-Deno.test(`installs whisper-cli, the model and deep-filter when nothing is present`, async () => {
+Deno.test(`installs whisper-cli and the model when nothing is present`, async () => {
   const home = await newHome()
   const r = await install(home)
   assertEquals(r.code, 0, r.err)
@@ -115,13 +107,20 @@ Deno.test(`installs whisper-cli, the model and deep-filter when nothing is prese
     COMMIT,
   )
   assertEquals(await Deno.readTextFile(join(home, MODEL)), `good:${MODEL_SUM}`)
-  assertEquals(await Deno.readTextFile(join(home, DF)), `good:${DF_X86_SUM}`)
-  assert((await Deno.stat(join(home, DF))).mode! & 0o111, `deep-filter is executable`)
   assertStringIncludes(r.calls(`git`), `clone --quiet --depth 1 --branch v1.9.6`)
   assertStringIncludes(r.calls(`cmake`), `-DBUILD_SHARED_LIBS=OFF`)
   assertStringIncludes(r.calls(`cmake`), `--target whisper-cli`)
   assertEquals(await list(join(home, `tmp`)), [], `the clone directory is removed`)
   assertEquals(await list(join(home, `.local/share/whisper.cpp/models`)), [`ggml-small.en.bin`])
+})
+
+Deno.test(`a full install downloads only the model and puts only whisper-cli in ~/.local/bin`, async () => {
+  const home = await newHome()
+  const r = await install(home)
+  assertEquals(r.code, 0, r.err)
+  assertEquals(r.calls(`curl`).trim().split(`\n`).length, 1, r.calls(`curl`))
+  assertStringIncludes(r.calls(`curl`), `ggml-small.en.bin`)
+  assertEquals(await list(join(home, `.local/bin`)), [`whisper-cli`])
 })
 
 Deno.test(`a second run downloads and builds nothing`, async () => {
@@ -130,7 +129,7 @@ Deno.test(`a second run downloads and builds nothing`, async () => {
   const r = await install(home)
   assertEquals(r.code, 0, r.err)
   for (const fake of [`curl`, `git`, `cmake`]) assertEquals(r.calls(fake), ``, `${fake} was called`)
-  assertEquals(r.out.match(/already in place/g)?.length, 3, r.out)
+  assertEquals(r.out.match(/already in place/g)?.length, 2, r.out)
 })
 
 Deno.test(`replaces a model whose checksum does not match`, async () => {
@@ -151,27 +150,6 @@ Deno.test(`a download with the wrong checksum fails and leaves no file at the fi
   assertStringIncludes(r.err, `checksum mismatch`)
   assertEquals(await exists(join(home, MODEL)), false)
   assertEquals(await list(join(home, `.local/share/whisper.cpp/models`)), [], `no partial file`)
-  assertEquals(await exists(join(home, DF)), false)
-})
-
-for (
-  const [arch, asset, sum] of [[`x86_64`, DF_X86, DF_X86_SUM], [`aarch64`, DF_ARM, DF_ARM_SUM]]
-) {
-  Deno.test(`downloads the ${arch} deep-filter build on ${arch}`, async () => {
-    const home = await newHome()
-    const r = await install(home, { FAKE_ARCH: arch })
-    assertEquals(r.code, 0, r.err)
-    assertStringIncludes(r.calls(`curl`), `/v0.5.6/${asset}`)
-    assertEquals(await Deno.readTextFile(join(home, DF)), `good:${sum}`)
-  })
-}
-
-Deno.test(`fails on an architecture without a deep-filter build`, async () => {
-  const home = await newHome()
-  const r = await install(home, { FAKE_ARCH: `riscv64` })
-  assertEquals(r.code, 1)
-  assertStringIncludes(r.err, `no deep-filter 0.5.6 build for architecture riscv64`)
-  assertEquals(await exists(join(home, DF)), false)
 })
 
 Deno.test(`fails when the cloned commit differs from the pinned one`, async () => {
