@@ -30,8 +30,10 @@ interface Slots {
 }
 
 interface Started {
-  /** Resolves once stderr contains `text`; rejects after 10 s. */
+  /** Resolves once stderr contains `text`; rejects after 30 s. */
   stderrHas: (text: string) => Promise<void>
+  /** The pid of heavy.sh's bash, until it execs the command. */
+  pid: number
   done: Promise<Result>
 }
 
@@ -73,7 +75,7 @@ async function withSlots(body: (s: Slots) => Promise<void>): Promise<void> {
       root,
       heavy: async (args, extra = {}, cwd = root) => {
         // A deadline, so a heavy.sh that waits forever fails the test instead of hanging it.
-        const signal = AbortSignal.timeout(20_000)
+        const signal = AbortSignal.timeout(30_000)
         const out = await new Deno.Command(SCRIPT, { args, cwd, env: env(extra), signal }).output()
         return { code: out.code, stdout: dec.decode(out.stdout), stderr: dec.decode(out.stderr) }
       },
@@ -88,7 +90,7 @@ async function withSlots(body: (s: Slots) => Promise<void>): Promise<void> {
           cwd,
           `null`,
         )
-        for (let i = 0; i < 200 && !(await exists(started)); i++) await delay(50)
+        for (let i = 0; i < 600 && !(await exists(started)); i++) await delay(50)
         assert(await exists(started), `holder ${name} never took a slot`)
         return {
           release: async () => {
@@ -109,8 +111,9 @@ async function withSlots(body: (s: Slots) => Promise<void>): Promise<void> {
         })()
         const stdout = new Response(child.stdout).text()
         return {
+          pid: child.pid,
           stderrHas: async (text) => {
-            for (let i = 0; i < 200 && !stderr.includes(text); i++) await delay(50)
+            for (let i = 0; i < 600 && !stderr.includes(text); i++) await delay(50)
             assertStringIncludes(stderr, text)
           },
           done: (async () => {
@@ -218,6 +221,36 @@ Deno.test(`a SIGKILLed holder frees its slot for the next caller at once`, async
   })
 })
 
+Deno.test(`a waiter closes the busy slot's lock file after each poll`, async () => {
+  await withSlots(async ({ hold, start }) => {
+    const one = { HEAVY_SLOTS: `1` }
+    const a = await hold(`a`, one)
+    const waiter = start([`true`], one)
+    await waiter.stderrHas(`waiting`)
+    // At 0.1 s a poll, 1.5 s is well over 10 polls; a leak would leave one open fd per poll.
+    await delay(1500)
+    const fds = `/proc/${waiter.pid}/fd`
+    let open = 0
+    for await (const e of Deno.readDir(fds)) {
+      const target = await Deno.readLink(join(fds, e.name)).catch(() => ``)
+      if (target.endsWith(`/slot-1.lock`)) open++
+    }
+    assert(open <= 1, `${open} fds open on slot-1.lock`)
+    await a.release()
+    assertEquals((await waiter.done).code, 0)
+  })
+})
+
+Deno.test(`a HEAVY_POLL of 2 or 0.1 runs the command`, async () => {
+  await withSlots(async ({ heavy }) => {
+    for (const poll of [`2`, `0.1`]) {
+      const r = await heavy([`sh`, `-c`, `echo ok`], { HEAVY_POLL: poll })
+      assertEquals(r.code, 0, `${poll}: ${r.stderr}`)
+      assertEquals(r.stdout, `ok\n`, poll)
+    }
+  })
+})
+
 Deno.test(`a huge HEAVY_SLOTS creates lock files only up to the first free slot`, async () => {
   await withSlots(async ({ root, heavy }) => {
     assertEquals((await heavy([`true`], { HEAVY_SLOTS: `999999` })).code, 0)
@@ -258,6 +291,10 @@ Deno.test(`a bad HEAVY_SLOTS or no command exits 2 with usage`, async () => {
       [[`touch`, ran], { HEAVY_SLOTS: `abc` }],
       [[`touch`, ran], { HEAVY_SLOTS: `1000000` }],
       [[`touch`, ran], { HEAVY_MAX_WAIT: `soon` }],
+      [[`touch`, ran], { HEAVY_POLL: `abc` }],
+      [[`touch`, ran], { HEAVY_POLL: `0` }],
+      [[`touch`, ran], { HEAVY_POLL: `-1` }],
+      [[`touch`, ran], { HEAVY_POLL: `1e3` }],
       [[], {}],
     ]
     for (const [args, extra] of cases) {

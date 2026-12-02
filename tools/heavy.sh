@@ -8,8 +8,9 @@
 # A slot is a flock on slot-<k>.lock in HEAVY_LOCK_DIR (default ~/.cache/heavy-slots). The command
 # and its children inherit the lock, so the kernel frees the slot when they all exit, killed or not.
 # A call inside a slot (HEAVY_SLOT set) runs at once. The wait comes before the command starts, so
-# a `timeout` written after heavy.sh does not count it. HEAVY_POLL (seconds, default 2) is the poll
-# interval; after HEAVY_MAX_WAIT seconds (default 1800) it exits 75 and the command never runs.
+# a `timeout` written after heavy.sh does not count it. HEAVY_POLL (seconds, a positive decimal such
+# as 0.5, default 2) is the poll interval; after HEAVY_MAX_WAIT seconds (default 1800) it exits 75
+# and the command never runs. A bad HEAVY_SLOTS, HEAVY_MAX_WAIT or HEAVY_POLL exits 2 with usage.
 set -euo pipefail
 
 usage() {
@@ -50,6 +51,9 @@ fi
 [ -z "${HEAVY_SLOT:-}" ] || exec "$@"
 max=${HEAVY_MAX_WAIT:-1800}
 [[ $max =~ ^[0-9]+$ ]] || usage
+# A positive decimal: digits with at most one point, at least one of them not zero.
+poll=${HEAVY_POLL:-2}
+[[ $poll =~ ^[0-9]*\.?[0-9]+$ && $poll =~ [1-9] ]] || usage
 
 dir=${HEAVY_LOCK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/heavy-slots}
 mkdir -p "$dir"
@@ -75,5 +79,5 @@ while :; do
     echo "heavy: all $n slots busy, waiting (at most $max s)" >&2
     waiting=1
   fi
-  sleep "${HEAVY_POLL:-2}"
+  sleep "$poll"
 done
