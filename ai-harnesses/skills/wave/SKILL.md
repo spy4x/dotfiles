@@ -137,8 +137,8 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   (the `git-flow` skill, "Merge") for each PR before it starts.
   `~/sync/code/dotfiles/tools/merge-on-green.sh <owner/repo>:<n>:<worktree> ...` is such a loop: it
   also waits for CI on each PR, merges it and deletes its branch.
-- In zsh, the harness's shell, `set -- $x` and `for a in $x` do not split `$x` on spaces: write
-  `${=x}`, or run the loop under `bash -c`.
+- A loop over several PRs or processes meets zsh's word splitting: the `implementer` agent,
+  "Shell pitfalls".
 - Wait with a background command or `Monitor`, each under a deadline, never a foreground
   `sleep N && …`: the harness refuses that form (`AGENTS.md`, "Every wait has a deadline").
 

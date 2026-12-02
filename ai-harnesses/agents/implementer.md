@@ -81,11 +81,19 @@ Everything you read stays in your context, and every later call pays for it agai
   `~/sync/code/dotfiles/tools/ship.sh check <folder>/fmt.log bash -o pipefail -c 'git diff
   --name-only -z --diff-filter=d origin/main...HEAD -- "*.ts" "*.tsx" | xargs -0 -r deno fmt
   --check'`
-  (the same for `deno lint`). Never build the list as a zsh array
-  (`F=(${(f)"$(…)"})`) or an unquoted `$(…)`: the harness cannot parse it and refuses the command.
+  (the same for `deno lint`), never as a list in the shell ("Shell pitfalls").
 - Every body you post after the PR exists (`gh pr edit`, a comment) starts with `<!-- agent -->`.
   Write it to a file in its own command first, then pass that file's literal path: the hook cannot
   read a file written in the same command.
+
+## Shell pitfalls
+
+The harness's shell is zsh, which differs from bash where a command is built from a variable.
+
+- Never build a list as a zsh array (`F=(${(f)"$(…)"})`) or an unquoted `$(…)`: the harness cannot
+  parse it and refuses the command. Pipe it through `xargs` instead.
+- `set -- $x` and `for a in $x` do not split `$x` on spaces: write `${=x}`, or run the loop under
+  `bash -c` with a bash array.
 
 ## Run only the tests in scope
 

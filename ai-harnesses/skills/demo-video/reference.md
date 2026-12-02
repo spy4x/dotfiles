@@ -49,8 +49,9 @@ hang off `<html>`, outside the zoom, so they keep their size and position.
 
 ## Web: the poster
 
-The poster is the opening screen without the pointer, a caption or a card. Either start the
-pointer outside the poster's frame, or take the still by hand and pass its path as `poster`:
+The poster is the frame that shows the result, without the pointer, a caption or a card. Either
+pass the second where the result shows as `poster` with the pointer parked outside the frame, or
+take the still by hand once the result is on screen and pass its path as `poster`:
 
 ```ts
 await page.evaluate(`__demoPointerVisible(false)`)
