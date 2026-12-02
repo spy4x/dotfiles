@@ -36,7 +36,7 @@ One canonical copy, in the repository of the thing it shows, under `media/demo/`
 | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `demo.webm`                           | VP9 + Opus, 1280×800 (another 16:10 size only with a reason in the recipe), 30 fps, no metadata |
 | `demo.mp4`                            | H.264 + AAC, `yuv420p`, `+faststart`, same size and rate                                        |
-| `poster.webp`, `poster-640.webp`      | a still of the opening screen, 1280 and 640 px wide, with no caption, card or pointer           |
+| `poster.webp`, `poster-640.webp`      | the frame that shows the result, 1280 and 640 px wide, with no caption, card or pointer         |
 | `captions.vtt`                        | the caption lines with their times: what the encoder burns in, and the transcript sites read    |
 | `music.opus`, `MUSIC.md`              | the track's excerpt (Opus 96 kbit/s), and its title, author, source URL, licence, what was cut  |
 | `recipe/` (or the repo's scripts dir) | the recording script(s), staged demo data, the encode step, and a `README.md`                   |
@@ -163,7 +163,7 @@ await encodeDemo({
   title: `oko`,
   claim: `One page for every service, with its uptime`,
   end: `github.com/spy4x/oko`,
-  poster: 0, // seconds into the take, or an image file
+  poster: 12, // seconds into the take where the result shows, or an image file
   threads: 2, // optional: ffmpeg's -threads, so other sessions keep CPU on a shared machine
 })
 ```
@@ -198,5 +198,6 @@ ffprobe -v error -show_entries stream=codec_name,avg_frame_rate,color_range -of 
 - **Pointer:** consecutive frames of one move advance a little each and never jump, including
   across a page load; each click mark shows for 4–6 frames and is gone after a navigating click.
 - **No flash:** `reference.md`, "Checks", measures luma on a plain margin and between frames.
-- **Posters:** the opening screen, no caption, card or pointer on it.
+- **Posters:** the frame that shows the result, never an empty prompt or a blank start, with no
+  caption, card or pointer on it.
 - **Recipe:** from a clean checkout, the one command remakes the video, and `README.md` says so.
