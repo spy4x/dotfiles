@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write --allow-env --allow-net --allow-ffi
+#!/usr/bin/env -S deno run --allow-read --allow-write --allow-env --allow-net
 // Send Telegram messages from the owner's own account (the user API, not a bot).
 //
 // Commands:
@@ -72,6 +72,28 @@ async function signedIn(tg: TelegramClient): Promise<TelegramClient> {
   return tg
 }
 
+/** Prompts in the terminal without echoing what is typed, so a password stays off the screen. */
+async function hidden(prompt: string): Promise<string> {
+  const out = (text: string) => Deno.stdout.write(new TextEncoder().encode(text))
+  await out(prompt)
+  Deno.stdin.setRaw(true)
+  const bytes: number[] = []
+  const one = new Uint8Array(1)
+  try {
+    while (await Deno.stdin.read(one)) {
+      const c = one[0]
+      if (c === 13 || c === 10) break
+      if (c === 3) throw new Error(`cancelled`)
+      if (c === 127 || c === 8) bytes.pop()
+      else bytes.push(c)
+    }
+  } finally {
+    Deno.stdin.setRaw(false)
+    await out(`\n`)
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes))
+}
+
 async function readStdin(): Promise<string> {
   return (await new Response(Deno.stdin.readable).text()).trimEnd()
 }
@@ -84,7 +106,7 @@ async function run(args: string[]): Promise<Result> {
       const me = await tg.start({
         phone: () => tg.input(`Phone number > `),
         code: () => tg.input(`Code from Telegram > `),
-        password: () => tg.input(`2FA password > `),
+        password: () => hidden(`2FA password (hidden) > `),
       })
       return { success: true, output: { signedInAs: me.displayName } }
     }
