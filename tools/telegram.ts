@@ -72,15 +72,26 @@ async function signedIn(tg: TelegramClient): Promise<TelegramClient> {
   return tg
 }
 
+/**
+ * Asks for one line. Never mtcute's `tg.input`: its readline keeps reading stdin and steals the
+ * bytes `hidden()` needs.
+ */
+export function ask(question: string): Promise<string> {
+  const answer = prompt(question)
+  if (answer === null) return Promise.reject(new Error(`cancelled`))
+  return Promise.resolve(answer.trim())
+}
+
 /** Prompts in the terminal without echoing what is typed, so a password stays off the screen. */
-async function hidden(prompt: string): Promise<string> {
+export async function hidden(prompt: string): Promise<string> {
   const out = (text: string) => Deno.stdout.write(new TextEncoder().encode(text))
   await out(prompt)
   Deno.stdin.setRaw(true)
   const bytes: number[] = []
   const one = new Uint8Array(1)
   try {
-    while (await Deno.stdin.read(one)) {
+    while (true) {
+      if (!await Deno.stdin.read(one)) throw new Error(`cancelled`)
       const c = one[0]
       if (c === 13 || c === 10) break
       if (c === 3) throw new Error(`cancelled`)
@@ -104,8 +115,8 @@ async function run(args: string[]): Promise<Result> {
   try {
     if (command === `login`) {
       const me = await tg.start({
-        phone: () => tg.input(`Phone number > `),
-        code: () => tg.input(`Code from Telegram > `),
+        phone: () => ask(`Phone number >`),
+        code: () => ask(`Code from Telegram >`),
         password: () => hidden(`2FA password (hidden) > `),
       })
       return { success: true, output: { signedInAs: me.displayName } }
