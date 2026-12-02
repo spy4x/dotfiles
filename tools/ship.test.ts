@@ -150,6 +150,7 @@ async function withRepo(
       // runner started inside a slot does not make every push here skip the slot.
       HEAVY_LOCK_DIR: join(root, `slots`),
       HEAVY_SLOT: ``,
+      HEAVY_SLOTS: ``,
     }
     await body({
       root,
@@ -535,35 +536,115 @@ Deno.test(`pr pushes with CI=true, no added NO_COLOR, and a throwaway DENO_DIR`,
 Deno.test(`pr runs a push with a pre-push hook in a heavy slot`, async () => {
   await withRepo(async ({ root, work, ship, write }) => {
     const seen = join(root, `seen`)
-    await hook(work, `echo "$HEAVY_SLOT" >"${seen}"\n`)
+    // Through core.hooksPath, as Seed installs its hooks, so a fixed .git/hooks lookup fails here.
+    const hooks = join(work, `githooks`)
+    await Deno.mkdir(hooks)
+    await git(work, `config`, `core.hooksPath`, hooks)
+    await Deno.writeTextFile(
+      join(hooks, `pre-push`),
+      `#!/bin/sh\necho "$HEAVY_SLOT" >"${seen}"\n`,
+      {
+        mode: 0o755,
+      },
+    )
     await write(`a.txt`, `changed\n`)
     assertEquals((await ship(`pr`, `feat: x`)).code, 0)
     assertEquals((await Deno.readTextFile(seen)).trim(), `1`)
   })
 })
 
+/**
+ * Holds slot 1 of a single heavy.sh slot in `root/slots` until `release` (or `kill`); resolves
+ * once the holder runs, and fails after 30 s.
+ */
+async function holdSlot(root: string): Promise<{ release: () => Promise<void>; kill: () => void }> {
+  const fifo = join(root, `release`)
+  const started = join(root, `started`)
+  await run(`mkfifo`, [fifo], root)
+  const holder = new Deno.Command(HEAVY, {
+    args: [`sh`, `-c`, `touch "$1"; exec cat "$2" >/dev/null`, `sh`, started, fifo],
+    env: { HEAVY_LOCK_DIR: join(root, `slots`), HEAVY_SLOT: ``, HEAVY_SLOTS: `1` },
+    stdout: `null`,
+    stderr: `null`,
+  }).spawn()
+  const kill = () => {
+    try {
+      holder.kill(`SIGKILL`)
+    } catch { /* already ended */ }
+  }
+  for (let i = 0; i < 600 && !(await exists(started)); i++) await delay(50)
+  if (!(await exists(started))) {
+    kill()
+    await holder.status
+    throw new Error(`holder never took the slot`)
+  }
+  return {
+    release: async () => {
+      await Deno.writeTextFile(fifo, ``)
+      await holder.status
+    },
+    kill,
+  }
+}
+
 Deno.test(`pr without a pre-push hook pushes at once while every heavy slot is held`, async () => {
   await withRepo(async ({ root, work, shipIn, write }) => {
-    const fifo = join(root, `release`)
-    const started = join(root, `started`)
-    await run(`mkfifo`, [fifo], root)
-    const slots = { HEAVY_LOCK_DIR: join(root, `slots`), HEAVY_SLOT: ``, HEAVY_SLOTS: `1` }
-    const holder = new Deno.Command(HEAVY, {
-      args: [`sh`, `-c`, `touch "$1"; exec cat "$2" >/dev/null`, `sh`, started, fifo],
-      env: slots,
-      stdout: `null`,
-      stderr: `null`,
-    }).spawn()
+    const holder = await holdSlot(root)
     try {
-      for (let i = 0; i < 200 && !(await exists(started)); i++) await delay(50)
-      assert(await exists(started), `holder never took the slot`)
       await write(`a.txt`, `changed\n`)
       const r = await shipIn(work, { HEAVY_SLOTS: `1`, HEAVY_MAX_WAIT: `1` }, `pr`, `feat: x`)
       assertEquals(r.code, 0, r.stdout + r.stderr)
       assertStringIncludes(r.stdout, `pushed feat/x`)
     } finally {
-      holder.kill(`SIGKILL`)
-      await holder.status
+      holder.kill()
+    }
+  })
+})
+
+Deno.test(`pr prints heavy.sh's waiting line while a hooked push waits for a slot`, async () => {
+  await withRepo(async ({ root, work, write }) => {
+    await hook(work, `exit 0\n`)
+    const holder = await holdSlot(root)
+    try {
+      await write(`a.txt`, `changed\n`)
+      const child = new Deno.Command(`bash`, {
+        args: [SCRIPT, `pr`, `feat: x`],
+        cwd: work,
+        env: {
+          ...GIT_ENV,
+          PATH: `${join(root, `bin`)}:${Deno.env.get(`PATH`)}`,
+          FAKE_GH_DIR: join(root, `gh`),
+          TMPDIR: join(root, `tmp`),
+          HEAVY_LOCK_DIR: join(root, `slots`),
+          HEAVY_SLOT: ``,
+          HEAVY_SLOTS: `1`,
+          HEAVY_POLL: `0.1`,
+          HEAVY_MAX_WAIT: `120`,
+        },
+        stdout: `piped`,
+        stderr: `null`,
+      }).spawn()
+      const dec = new TextDecoder()
+      let stdout = ``
+      const reading = (async () => {
+        for await (const chunk of child.stdout) stdout += dec.decode(chunk, { stream: true })
+      })()
+      let exited = false
+      const status = child.status.then((s) => {
+        exited = true
+        return s
+      })
+      const want = `heavy: all 1 slots busy, waiting`
+      for (let i = 0; i < 600 && !stdout.includes(want) && !exited; i++) await delay(50)
+      assert(!exited, `ship.sh ended while the slot was held:\n${stdout}`)
+      assertStringIncludes(stdout, want)
+      await holder.release()
+      const { code } = await status
+      await reading
+      assertEquals(code, 0, stdout)
+      assertStringIncludes(stdout, `pushed feat/x`)
+    } finally {
+      holder.kill()
     }
   })
 })
