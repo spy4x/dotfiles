@@ -20,11 +20,13 @@ usage() {
 
 # Runs a command into a log without colour codes, so a grep of the log finds every line. The
 # command keeps its colour (no NO_COLOR: Seed's tests assert colour); only what is written drops it.
+# heavy.sh's status lines (`heavy: …`) also reach stdout as they come, so a wait for a slot shows.
 # Returns the command's exit code.
 to_log() {
   local log=$1
   shift
-  "$@" 2>&1 | sed $'s/\e\\[[0-9;?]*[A-Za-z]//g' >"$log"
+  "$@" 2>&1 | sed -u $'s/\e\\[[0-9;?]*[A-Za-z]//g' | tee "$log" |
+    { grep --line-buffered '^heavy: ' || true; }
 }
 
 # Prints `exit <n>`, then the summary on success or the failing lines on failure, then the log path.
