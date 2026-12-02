@@ -46,9 +46,10 @@ Run the same command again, so `brief.md` shows the corrected words.
 
 ## 3. The edit list
 
-Answer `brief.md` yourself, in the session, and save the JSON as `cut/edit-list.json`. The brief
-cuts the weaker of two takes where this skill keeps the last complete try, and it lacks the other
-rules below, so `claude -p` would not follow them. On top of the brief:
+Answer `brief.md` yourself, in the session, and save the JSON as `edit-list.json` in the take's
+own folder: `cut/`, or `cut-2/` for a later take. The brief cuts the weaker of two takes where
+this skill keeps the last complete try, and it lacks the other rules below, so `claude -p` would
+not follow them. On top of the brief:
 
 - **Retakes.** When a sentence is said two or more times, keep the last complete try and cut the
   earlier ones (`retake`). The owner records in one take and repeats what he fumbles.
