@@ -160,6 +160,14 @@
     "winget": ["Gitleaks.Gitleaks"]
   },
   {
+    // `deno task check` runs it on the shell scripts (tools/shellcheck.sh).
+    "name": "shellcheck",
+    "dnf": ["ShellCheck"],
+    "apt": ["shellcheck"],
+    "homebrew": ["shellcheck"],
+    "winget": ["koalaman.shellcheck"]
+  },
+  {
     "name": "lazygit",
     "dnf": ["lazygit"],
     "apt": ["lazygit"],

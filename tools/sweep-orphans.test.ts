@@ -558,13 +558,21 @@ Deno.test({
 
 const OLD = `2020-01-01T00:00:00+00:00`
 const OLD_UNIX = 1577836800
-/** An ISO date `seconds` ago, as `docker volume inspect` prints it. */
-const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString()
+/** A date `seconds` ago as `docker volume inspect` prints it here: whole seconds and an offset. */
+const ago = (seconds: number) =>
+  new Date(Date.now() - seconds * 1000).toISOString().replace(/\.\d+Z$/, `+00:00`)
+/** A day-old date with nanoseconds, the precision Docker's Go time values can carry. */
+const NANO = `2020-01-01T09:15:42.123456789Z`
 
 Deno.test(`--all lists the Docker volumes and networks no container uses`, async () => {
   const hour = Math.floor(Date.now() / 1000) - 7200
   await withDocker({
-    volumes: [`old-vol ${OLD}`, `new-vol ${ago(60)}`],
+    volumes: [
+      `old-vol ${OLD}`,
+      `nano-vol ${NANO}`,
+      `new-vol ${ago(60)}`,
+      `new-nano-vol ${new Date(Date.now() - 60_000).toISOString().replace(/Z$/, `456789Z`)}`,
+    ],
     networks: [`old-net ${OLD_UNIX}`, `joined-net ${OLD_UNIX}`, `new-net ${hour + 7140}`],
     used: [`joined-net bridge`],
   }, async () => {
@@ -573,6 +581,7 @@ Deno.test(`--all lists the Docker volumes and networks no container uses`, async
     const docker = lines.filter((l) => l.startsWith(`docker-`))
     assertEquals(docker.map((l) => l.split(` `)[0]), [
       `docker-volume/old-vol`,
+      `docker-volume/nano-vol`,
       `docker-network/old-net`,
     ])
     for (const line of docker) {
@@ -605,6 +614,15 @@ Deno.test(`fails loudly, naming the volume, when a volume's date cannot be read`
     const { code, stderr } = await sweepLines(`--all`)
     assertEquals(code, 1)
     assert(stderr.includes(`odd-vol`), stderr)
+  })
+})
+
+Deno.test(`fails loudly, naming the volume, when a volume's date is empty`, async () => {
+  // `date -d ""` would read the empty date as today's midnight and keep the volume silently.
+  await withDocker({ volumes: [`old-vol ${OLD}`, `blank-vol `] }, async () => {
+    const { code, stderr } = await sweepLines(`--all`)
+    assertEquals(code, 1)
+    assert(stderr.includes(`blank-vol`), stderr)
   })
 })
 

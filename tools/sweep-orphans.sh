@@ -266,17 +266,19 @@ if ((ALL)) && command -v docker >/dev/null 2>&1; then
   nets=$(xargs -r docker network inspect --format '{{.Name}} {{.Created.Unix}}' <<<"$nets") ||
     docker_failed
   used=$(docker ps -aq) || docker_failed
+  # shellcheck disable=SC2016 # `$k` is a Go template variable, not a shell one.
   used=$(xargs -r docker inspect \
     --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' <<<"$used") ||
     docker_failed
   used=" $(tr '\n' ' ' <<<"$used") "
   while read -r name created; do
     [[ -n $name ]] || continue
-    created=$(date -d "$created" +%s 2>/dev/null) || {
+    # `date -d ""` reads an empty date as today's midnight, so an empty one fails here too.
+    if [[ -z $created ]] || ! created=$(date -d "$created" +%s 2>/dev/null); then
       echo "sweep-orphans.sh: cannot read the creation date of Docker volume $name; this is not" \
         "a clean result" >&2
       exit 1
-    }
+    fi
     ((NOW - created >= AGE)) || continue
     LEFTOVERS+=("docker-volume/$name $(etime $((NOW - created))) 0.0 docker volume")
   done <<<"$vols"

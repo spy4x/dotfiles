@@ -78,6 +78,7 @@ for slug in "${candidates[@]}"; do
     printf '%s\n' "$why" >&2
     exit 1
   fi
+  # shellcheck disable=SC2016 # The backticks are literal Markdown.
   { cat "$REPO/tools/weekly-content-cut.md"; printf '\nThe recording: `%s`.\n' "$raw"; } |
     "${AGENT_RUN[@]}" start --cwd "$SEED" --model opus --effort medium --mode read \
       --name "weekly-content-cut-$slug" --deadline 3h --budget-usd 15 --brief -

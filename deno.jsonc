@@ -11,6 +11,9 @@
     "configure-hibernate": "deno run -A configure-hibernate-on-fedora-btrfs.ts",
     "ai": "deno run -A ai-harnesses/manage.ts",
     "test": "deno test -A tools/ ai-harnesses/",
+    "shellcheck": "tools/shellcheck.sh",
+    // What CI's `check` and `shellcheck` steps run, short of the lockfile diff.
+    "check": "deno fmt --check && deno lint && deno task test && deno task shellcheck",
     // Records and encodes the README demo video into media/demo/. See media/demo/recipe/README.md.
     "demo-video": "media/demo/recipe/record.sh"
   },

@@ -78,6 +78,7 @@ $check_only && exit 0
 kit="$REC/$slug/kit.md"
 scene=""
 if [ -f "$kit" ]; then
+  # shellcheck disable=SC2016 # The backticks are literal Markdown.
   scene=$(grep -o -m1 -E 'scene `(CodingScene|CameraOnly)`' "$kit" | head -n1 | tr -d '`') || true
   scene=${scene#scene }
   if [ -n "${TMUX:-}" ]; then
