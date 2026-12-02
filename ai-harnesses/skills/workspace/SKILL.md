@@ -128,6 +128,10 @@ is only behind, run `git merge --ff-only origin/main` in that checkout.
   passes the token on stdin and `ps` shows any command line. Or give the token to `woodpecker-cli`
   as `WOODPECKER_TOKEN` with `WOODPECKER_SERVER` set. Never add `-v`, `--trace` or a second URL to
   the helper's curl arguments: they print the token or send it to that URL.
+- `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`: my Telegram user-API app. Send from my own account with
+  `~/sync/code/dotfiles/tools/telegram.ts`: `find <name>` gives a chat's id, and
+  `send <id> [--md]` sends the text on stdin. Each machine signs in once, when I type the codes
+  into `telegram.ts login`.
 
 They are not in the shell environment. Load only the one a command needs, in that command, into a
 plain shell variable (not `export`, so child processes don't inherit it), without printing it:
