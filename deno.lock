@@ -1,6 +1,18 @@
 {
   "version": "5",
   "specifiers": {
+    "jsr:@fuman/deno@0.0.23": "0.0.23",
+    "jsr:@fuman/io@^0.0.23": "0.0.23",
+    "jsr:@fuman/net@0.0.23": "0.0.23",
+    "jsr:@fuman/net@^0.0.23": "0.0.23",
+    "jsr:@fuman/utils@^0.0.23": "0.0.23",
+    "jsr:@mtcute/core@~0.32.8": "0.32.8",
+    "jsr:@mtcute/deno@0.32.8": "0.32.8",
+    "jsr:@mtcute/file-id@~0.32.6": "0.32.6",
+    "jsr:@mtcute/html-parser@~0.32.8": "0.32.8",
+    "jsr:@mtcute/markdown-parser@~0.32.8": "0.32.8",
+    "jsr:@mtcute/tl-runtime@~0.32.6": "0.32.6",
+    "jsr:@mtcute/wasm@~0.32.8": "0.32.8",
     "jsr:@spy4x/caldav@1.125.0": "1.125.0",
     "jsr:@spy4x/net@^1.125.0": "1.125.0",
     "jsr:@spy4x/platform@1.118.0": "1.118.0",
@@ -18,6 +30,7 @@
     "jsr:@std/fs@1": "1.0.24",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "jsr:@std/internal@^1.0.14": "1.0.14",
+    "jsr:@std/io@0.223.0": "0.223.0",
     "jsr:@std/json@^1.1.0": "1.1.0",
     "jsr:@std/jsonc@1": "1.0.3",
     "jsr:@std/path@1": "1.1.6",
@@ -26,9 +39,94 @@
     "jsr:@std/uuid@1.1.2": "1.1.2",
     "jsr:@std/yaml@1.2.0": "1.2.0",
     "jsr:@std/yaml@^1.0.5": "1.2.0",
-    "npm:arktype@2.2.3": "2.2.3"
+    "npm:@fuman/io@0.0.23": "0.0.23",
+    "npm:@fuman/net@0.0.23": "0.0.23",
+    "npm:@fuman/utils@0.0.23": "0.0.23",
+    "npm:arktype@2.2.3": "2.2.3",
+    "npm:htmlparser2@10": "10.1.0",
+    "npm:long@^5.3.2": "5.3.2"
   },
   "jsr": {
+    "@fuman/deno@0.0.23": {
+      "integrity": "ad28dbed05dea5398a39689362398eb0a2d31232026fd1c20a0e78d027eb27ff",
+      "dependencies": [
+        "jsr:@fuman/io@^0.0.23",
+        "jsr:@fuman/net@^0.0.23",
+        "jsr:@fuman/utils@^0.0.23"
+      ]
+    },
+    "@fuman/io@0.0.23": {
+      "integrity": "2210cccaf1f08dee8220e190fc8217a821b81a19412c72ea13bd9bc60129587b",
+      "dependencies": [
+        "jsr:@fuman/utils@^0.0.23"
+      ]
+    },
+    "@fuman/net@0.0.23": {
+      "integrity": "64257e7634f4018534253ed7c1d682ffbbc7950bde72743d64278732d131fa05",
+      "dependencies": [
+        "jsr:@fuman/io@^0.0.23",
+        "jsr:@fuman/utils@^0.0.23"
+      ]
+    },
+    "@fuman/utils@0.0.23": {
+      "integrity": "928ef5b8989653dba2ee5366a80d213eb4d6161a6a9a5b08235d17a437f47394"
+    },
+    "@mtcute/core@0.32.8": {
+      "integrity": "d79b31c7f32738e3e561d6214fdd42d1ed58c7a00350d698af9c45857064da2a",
+      "dependencies": [
+        "jsr:@mtcute/file-id",
+        "jsr:@mtcute/tl-runtime",
+        "npm:@fuman/io@0.0.23",
+        "npm:@fuman/net@0.0.23",
+        "npm:@fuman/utils@0.0.23",
+        "npm:long"
+      ]
+    },
+    "@mtcute/deno@0.32.8": {
+      "integrity": "1753fbec0b6ce426d9d51fb44eff3c2d628d823ef8864ffb875b72f09a1c7457",
+      "dependencies": [
+        "jsr:@fuman/deno",
+        "jsr:@fuman/net@0.0.23",
+        "jsr:@mtcute/core",
+        "jsr:@mtcute/html-parser",
+        "jsr:@mtcute/markdown-parser",
+        "jsr:@mtcute/wasm",
+        "jsr:@std/io"
+      ]
+    },
+    "@mtcute/file-id@0.32.6": {
+      "integrity": "e5237a905f3b6bfadefc4f99cc599603231700780be13602a40dc04399a9f0f9",
+      "dependencies": [
+        "jsr:@mtcute/tl-runtime",
+        "npm:@fuman/utils@0.0.23",
+        "npm:long"
+      ]
+    },
+    "@mtcute/html-parser@0.32.8": {
+      "integrity": "d59f14a97960eb59a50eb5520a389e413b746f92d688a31f64603345dbc7832a",
+      "dependencies": [
+        "jsr:@mtcute/core",
+        "npm:htmlparser2",
+        "npm:long"
+      ]
+    },
+    "@mtcute/markdown-parser@0.32.8": {
+      "integrity": "d67bd5c9c730d6333277c37695265bbe2b33b258f1999f513d7c306d0a1ef6b8",
+      "dependencies": [
+        "jsr:@mtcute/core",
+        "npm:long"
+      ]
+    },
+    "@mtcute/tl-runtime@0.32.6": {
+      "integrity": "a5402bf24c46be0e3c28ef680819e9344b0560c7928eed0211794e0555a0aa02",
+      "dependencies": [
+        "npm:@fuman/utils@0.0.23",
+        "npm:long"
+      ]
+    },
+    "@mtcute/wasm@0.32.8": {
+      "integrity": "3d5e409a83a2368571cdfb253dc0df782dd7703200cc44c9dcae1ed59c8abb66"
+    },
     "@spy4x/caldav@1.125.0": {
       "integrity": "de1518df9eff208b00ccc26a078eeb1f5e9d2e3a9e121a7b14b8723d54ba12d2",
       "dependencies": [
@@ -108,6 +206,9 @@
     "@std/internal@1.0.14": {
       "integrity": "291516b3d4c35024d6ffbc0a9df5bf4c64116e05b50012cf846710152d2ffdf7"
     },
+    "@std/io@0.223.0": {
+      "integrity": "2d8c3c2ab3a515619b90da2c6ff5ea7b75a94383259ef4d02116b228393f84f1"
+    },
     "@std/json@1.1.0": {
       "integrity": "93330d3ed4054d6b1ffe54b075432c80a5f671be77277b978931e018014cb1cc"
     },
@@ -140,6 +241,22 @@
     "@ark/util@0.56.2": {
       "integrity": "sha512-9kU2sUE38FZEGG7l3hamYMBieLYEJh2L1mrYD2eXpT+78EnQSV1bhjxJhnxGBMSTbtwpBSDNSK+K60WvaI/DTQ=="
     },
+    "@fuman/io@0.0.23": {
+      "integrity": "sha512-ln1hhwaX357gMK5GPjur2H8y/l2EM98VZXj/BweMwQJHqPSyL8GUIMZaom9dSfNf+n9ujSgqoHF0J5vkhSPMhQ==",
+      "dependencies": [
+        "@fuman/utils"
+      ]
+    },
+    "@fuman/net@0.0.23": {
+      "integrity": "sha512-qBLUeq6iC+bfIUeP1HPZ4Bqu9LECdKcZ8WsXtEpeXOl6B0tOAwg0gxWuh8/tV/vClUUnVBRoTxx/uMXZ9Hcfvg==",
+      "dependencies": [
+        "@fuman/io",
+        "@fuman/utils"
+      ]
+    },
+    "@fuman/utils@0.0.23": {
+      "integrity": "sha512-dTpiCi5CLkqfpf2PvsvEyX4WP3dj3r8j/ffm0/H/Xi3atCI4O4wNWhN+nn8th6k24zC1+8ooJJdiSKylepJnag=="
+    },
     "arkregex@0.0.8": {
       "integrity": "sha512-PJcx6G1kQTgLKPUbeYlYecDRaKq15AMSGVajlKFYWlPeJRQL+j3dKE6tyMs40HZ99djS1l9Vhl3ezAHy9JBIqQ==",
       "dependencies": [
@@ -153,6 +270,49 @@
         "@ark/util",
         "arkregex"
       ]
+    },
+    "dom-serializer@2.0.0": {
+      "integrity": "sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==",
+      "dependencies": [
+        "domelementtype",
+        "domhandler",
+        "entities@4.5.0"
+      ]
+    },
+    "domelementtype@2.3.0": {
+      "integrity": "sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw=="
+    },
+    "domhandler@5.0.3": {
+      "integrity": "sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==",
+      "dependencies": [
+        "domelementtype"
+      ]
+    },
+    "domutils@3.2.2": {
+      "integrity": "sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==",
+      "dependencies": [
+        "dom-serializer",
+        "domelementtype",
+        "domhandler"
+      ]
+    },
+    "entities@4.5.0": {
+      "integrity": "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw=="
+    },
+    "entities@7.0.1": {
+      "integrity": "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="
+    },
+    "htmlparser2@10.1.0": {
+      "integrity": "sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==",
+      "dependencies": [
+        "domelementtype",
+        "domhandler",
+        "domutils",
+        "entities@7.0.1"
+      ]
+    },
+    "long@5.3.2": {
+      "integrity": "sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA=="
     }
   },
   "workspace": {
