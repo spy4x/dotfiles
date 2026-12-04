@@ -19,7 +19,8 @@ Agent setup:
 Shared libraries, imported by the TypeScript projects below:
 
 - `ts-libs`: code with no UI, published as `@spy4x/*` on JSR. Exports: `llms.txt`.
-- `preact-components`: components, icons, design tokens. Exports: `llms.txt`.
+- `preact-components`: components, icons, design tokens. Exports: `llms/<package>.txt`,
+  joined on its site as `llms.txt`.
 
 Work and production:
 

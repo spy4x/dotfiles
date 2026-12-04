@@ -18,8 +18,10 @@ tokens). The fetch may fail (an SSH agent without a key); the grep then runs on 
 git -C ~/sync/code/ts-libs fetch -q 2>/dev/null; git -C ~/sync/code/ts-libs grep -n -i '<word>' origin/main -- llms.txt
 ```
 
-The same in `~/sync/code/preact-components`. No local checkout → download
-`https://raw.githubusercontent.com/spy4x/<repo>/main/llms.txt` to a file and grep that. For an
+The same in `~/sync/code/preact-components`, whose list is one file per package: end the command
+with `-- llms.txt 'llms/*.txt'`. No local checkout → download
+`https://raw.githubusercontent.com/spy4x/ts-libs/main/llms.txt` or
+`https://spy4x.github.io/preact-components/llms.txt` to a file and grep that. For an
 export's exact signature, from the package and entry in its import specifier:
 
 ```bash
