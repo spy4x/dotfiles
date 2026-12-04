@@ -17,10 +17,12 @@ The rules every clone shares live in `EpsilabAI/clone-tools`, in `rules/AGENTS.c
 (`~/sync/code/clone-tools`), so teammates and their agents read the same ones. Read that file
 before you work in a clone.
 
-- Each clone holds a copy at `tools/clone-tools/rules/AGENTS.clones.md`, made by clone-tools'
-  `scripts/vendor.ts`, and its own `AGENTS.md` names that copy. A test fails when anyone edits it.
+- Calendar, Drive and Notion hold a copy at `tools/clone-tools/rules/AGENTS.clones.md`, made by
+  clone-tools' `scripts/vendor.ts`, and their own `AGENTS.md` names that copy. A test fails when
+  anyone edits it. Stripe is Matthew's: it holds no copy, and never vendor into it unless he asks.
 - To change a shared rule, change it in clone-tools, then vendor it again into every clone that
-  holds a copy. Stripe is Matthew's: never vendor into it unless he asks.
+  holds a copy. Name every module the clone's `tools/clone-tools/VENDORED.json` lists, since the
+  script replaces the whole folder.
 
 ## The reports site
 
