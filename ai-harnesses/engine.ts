@@ -3,6 +3,7 @@
 
 import { basename, dirname, globToRegExp, join, resolve } from "jsr:@std/path@^1.0.0"
 import { parse as parseJsonc } from "jsr:@std/jsonc@^1.0.0"
+import { parse as parseToml, stringify as stringifyToml } from "jsr:@std/toml@1.0.11"
 import { parse as parseYaml, stringify as stringifyYaml } from "jsr:@std/yaml@1.2.0"
 import type { Adapter, RenderedFile } from "./adapters/shared.ts"
 import { claude } from "./adapters/claude.ts"
@@ -82,6 +83,28 @@ export function resolveHome(spec: string, env: Env): string {
   throw new Error(`home "${spec}" resolves to nothing`)
 }
 
+/** The home a set `$VAR` alternative in `spec` names, if any. */
+function fromVariable(spec: string, env: Env): string | undefined {
+  for (const alternative of spec.split(`|`).map((part) => part.trim())) {
+    if (!alternative.startsWith(`$`)) continue
+    const [variable, ...rest] = alternative.slice(1).split(`/`)
+    const value = env.get(variable)
+    if (value) return resolve(value, ...rest)
+  }
+}
+
+/** Every home a harness's `home` names: one spec or a list, deduplicated, in order. */
+async function homesOf(home: string | string[], env: Env): Promise<string[]> {
+  const specs = typeof home === `string` ? [home] : home
+  for (const spec of specs) {
+    const pinned = fromVariable(spec, env)
+    if (pinned) return [pinned]
+  }
+  const homes: string[] = []
+  for (const spec of specs) homes.push(...await resolveHomes(spec, env))
+  return [...new Set(homes)]
+}
+
 /**
  * Every home `spec` names. Like `resolveHome`, except that a path whose last segment holds a `*`
  * (`~/.config/codex-*`, one folder per account) stands for every directory it matches, sorted:
@@ -116,8 +139,8 @@ export async function detect(config: Config, env: Env): Promise<Target[]> {
     const harness = config.harnesses[name]
     // A harness with one home per account names the home in every label, so two accounts'
     // changes stay apart in the output: `codex[codex-work] AGENTS.md`.
-    const perAccount = harness.home.includes(`*`)
-    for (const home of await resolveHomes(harness.home, env)) {
+    const perAccount = [harness.home].flat().some((spec) => spec.includes(`*`))
+    for (const home of await homesOf(harness.home, env)) {
       const enabled = harness.enabled === `auto`
         ? await exists(home) || await onPath(harness.bin, env)
         : harness.enabled
@@ -181,9 +204,11 @@ async function mergeFile(
   path: string,
   file: RenderedFile,
 ): Promise<{ before: string | null; after: string; same: boolean }> {
-  const [decode, encode] = file.merge === `yaml`
-    ? [parseYaml, (data: Json) => stringifyYaml(data, { lineWidth: -1 })]
-    : [JSON.parse, (data: Json) => JSON.stringify(data, null, 2) + `\n`]
+  const [decode, encode] = {
+    yaml: [parseYaml, (data: Json) => stringifyYaml(data, { lineWidth: -1 })],
+    toml: [parseToml, (data: Json) => stringifyToml(data)],
+    json: [JSON.parse, (data: Json) => JSON.stringify(data, null, 2) + `\n`],
+  }[file.merge!] as [(text: string) => unknown, (data: Json) => string]
   const tracked = decode(file.content)
   if (!isObject(tracked)) throw new Error(`tracked ${file.path} is not a mapping`)
   const before = await denoFileSystem.readText(path)
@@ -203,7 +228,7 @@ async function mergeFile(
   }
 }
 
-/** Plans a key-level merge of a tracked JSON or YAML settings file into the live one. */
+/** Plans a key-level merge of a tracked JSON, YAML or TOML settings file into the live one. */
 async function planMerge(label: string, path: string, file: RenderedFile): Promise<Op> {
   const { before, after, same } = await mergeFile(path, file)
   if (same) return { label, path, action: `skip`, reason: `in sync` }

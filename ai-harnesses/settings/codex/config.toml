@@ -1,0 +1,20 @@
+# Merged key by key into every Codex home's config.toml (README → "AI harness config"); keys
+# Codex saves itself, such as `projects` and `tui`, stay. MCP servers come from mcp.jsonc.
+
+# Like Claude Code here: the strong model at medium effort (global rules, "Effort"). Agent roles
+# take their model from the tiers in config.jsonc.
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+review_model = "gpt-6.2-sol"
+
+# Like Claude Code's bypassPermissions: no approval prompts and no sandbox, so the global rules
+# are the only guard. Codex has no deny list, so Claude Code's `Read(//**/.age/**)` has no twin.
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+web_search = "live"
+
+# Repository AGENTS.md files run long; Codex cuts them at 32 KiB by default.
+project_doc_max_bytes = 65536
+
+[notice]
+hide_full_access_warning = true

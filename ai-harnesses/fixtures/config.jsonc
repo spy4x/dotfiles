@@ -25,9 +25,9 @@
     // One home per matching directory: none until a test makes one.
     "codex": {
       "enabled": true,
-      "home": "$CODEX_HOME|~/.config/codex-*",
+      "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": [],
+      "merge": ["config.toml"],
       "tiers": {
         "cheap": "vendor/mini",
         "standard": null,

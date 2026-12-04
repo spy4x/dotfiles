@@ -1,0 +1,13 @@
+model = "vendor/big"
+approval_policy = "never"
+
+[mcp_servers.lookup]
+command = "~/bin/lookup"
+args = ["--stdio"]
+
+[mcp_servers.lookup.env]
+TOKEN_FILE = "~/token"
+
+[mcp_servers.paused]
+command = "paused-server"
+enabled = false

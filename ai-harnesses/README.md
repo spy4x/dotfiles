@@ -21,13 +21,13 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else each `~/.config/codex-*`) |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                          |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                     |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                 |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | not rendered                                         |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | not rendered                                         |
+| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) |
+| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged                                                |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
@@ -35,8 +35,9 @@ neutral tier means.
 
 A `*` in the last segment of a home path makes every directory it matches a home of its own, with
 its own manifest, and labels name that folder: `codex[codex-work] AGENTS.md`. Codex uses it, since
-each account has its own `CODEX_HOME` folder. No match means no target, even when the binary is on
-`PATH`; a set `$CODEX_HOME` wins as the one home.
+each ringmaster account has its own `CODEX_HOME` folder. No match means no target, even when the
+binary is on `PATH`. `home` may also be a list of specs, all rendered: Codex lists `~/.codex`, where
+`codex login` in a shell signs in, before the glob. A set `$CODEX_HOME` wins as the one home.
 
 | File            | Role                                                              |
 | --------------- | ----------------------------------------------------------------- |
@@ -90,8 +91,13 @@ How `invocation` renders:
 
 ## Codex
 
-Each Codex account folder gets `AGENTS.md`, `skills/` and `agents/`; no settings, MCP servers or
-hooks yet.
+Each Codex home gets `AGENTS.md`, `skills/`, `agents/` and `config.toml`; no hooks yet.
+
+- **Settings**: `settings/codex/config.toml` is merged key by key, like Claude Code's
+  `settings.json`, and the `mcp.jsonc` servers are added to it as `mcp_servers`, so the tracked
+  file may not list its own. It sets the model, medium effort, no approvals and no sandbox (Claude
+  Code's bypassPermissions) and live web search. Codex rewrites the file itself (`projects`, `tui`),
+  and those keys stay. `codex doctor` names any key Codex ignores.
 
 - **Agents** become `agents/<name>.toml` with `name`, `description`, `model` (from the tier),
   `model_reasoning_effort` and the body as `developer_instructions`, then `harness.codex` keys.
@@ -108,7 +114,7 @@ hooks yet.
 ## MCP servers
 
 `mcp.jsonc` lists every MCP server once, by lowercase name. `deno task ai` renders it into
-OpenCode's `mcp` block and into Claude Code's `mcpServers`.
+OpenCode's `mcp` block, Claude Code's `mcpServers` and Codex's `mcp_servers`.
 
 ```jsonc
 "caldav": {
@@ -121,7 +127,7 @@ OpenCode's `mcp` block and into Claude Code's `mcpServers`.
 }
 ```
 
-Neither harness runs the command through a shell, so write `~/` and let the renderer expand it; do
+No harness runs the command through a shell, so write `~/` and let the renderer expand it; do
 not use `$HOME`.
 
 Claude Code keeps user-scope servers in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`),

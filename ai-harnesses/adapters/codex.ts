@@ -1,16 +1,33 @@
 // OpenAI Codex: `AGENTS.md`, `skills/<name>/SKILL.md` (plus `agents/openai.yaml` for user-invoked
-// skills) and `agents/<name>.toml`, rendered into every account's `$CODEX_HOME`. No settings, MCP
-// servers or hooks yet.
+// skills), `agents/<name>.toml`, and `config.toml` merged key by key with the MCP servers in it,
+// rendered into every Codex home. No hooks yet.
 
-import { stringify as stringifyToml } from "jsr:@std/toml@1.0.11"
+import { parse as parseToml, stringify as stringifyToml } from "jsr:@std/toml@1.0.11"
 import { stringify as stringifyYaml } from "jsr:@std/yaml@1.2.0"
-import { type Adapter, markdown, modelFor, type RenderedFile } from "./shared.ts"
-import { targets } from "../source.ts"
+import {
+  type Adapter,
+  markdown,
+  mcpFor,
+  modelFor,
+  type RenderedFile,
+  settingsFile,
+} from "./shared.ts"
+import { type SourceFile, targets } from "../source.ts"
 import type { AgentFrontmatter } from "../schema.ts"
 
 /** Codex's reasoning effort for a neutral one: a model must advertise `max`, so it gets `xhigh`. */
 function effortFor(effort: AgentFrontmatter[`effort`]): string | undefined {
   return effort === `max` ? `xhigh` : effort
+}
+
+/** The tracked `config.toml` with the rendered `mcp_servers` added; it may not set its own. */
+function withMcp(file: SourceFile, servers: Record<string, unknown>): SourceFile {
+  if (Object.keys(servers).length === 0) return file
+  const settings = parseToml(file.content)
+  if (`mcp_servers` in settings) {
+    throw new Error(`settings/codex/config.toml: list servers in mcp.jsonc`)
+  }
+  return { ...file, content: stringifyToml({ ...settings, mcp_servers: servers }) }
 }
 
 export const codex: Adapter = {
@@ -46,6 +63,19 @@ export const codex: Adapter = {
       }
       const defined = Object.fromEntries(Object.entries(role).filter(([, v]) => v !== undefined))
       files.push({ path: `agents/${meta.name}.toml`, content: stringifyToml(defined) })
+    }
+
+    const servers = Object.fromEntries(
+      mcpFor(source, `codex`).map(([serverName, server]) => [serverName, {
+        command: server.command,
+        ...server.args && { args: server.args },
+        ...server.env && { env: server.env },
+        ...server.enabled === false && { enabled: false },
+        ...server.harness?.codex,
+      }]),
+    )
+    for (const file of source.settings.codex) {
+      files.push(settingsFile(file.path === `config.toml` ? withMcp(file, servers) : file, config))
     }
     return files
   },

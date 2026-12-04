@@ -43,7 +43,9 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   const kinds = (harness: typeof HARNESSES[number]) =>
     Object.fromEntries(
       ADAPTERS[harness].render(source, config.harnesses[harness])
-        .filter((file) => file.path.includes(`.json`) || file.path.includes(`.y`))
+        .filter((file) =>
+          file.path.includes(`.json`) || file.path.includes(`.y`) || file.path === `config.toml`
+        )
         .filter((file) =>
           !file.path.startsWith(`.agent-presets/`) && !file.path.startsWith(`skills/`)
         )
@@ -52,7 +54,7 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`claude`), { "settings.json": `json`, ".claude.json": `json` })
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
-  assertEquals(kinds(`codex`), {})
+  assertEquals(kinds(`codex`), { "config.toml": `toml` })
 })
 
 Deno.test(`codex makes only user-invoked skills explicit-only, through agents/openai.yaml`, () => {
@@ -98,4 +100,23 @@ Deno.test(`hook scripts ship only while the tracked Claude settings wire them up
     ).map((file) => file.path)
   assertEquals(paths(`{}`).includes(`hooks/guard.ts`), false)
   assertEquals(paths(`{"hooks":{"PreToolUse":[]}}`).includes(`hooks/guard.ts`), true)
+})
+
+Deno.test(`codex puts mcp.jsonc servers into config.toml, and the tracked file may not list its own`, () => {
+  const config_ = config.harnesses.codex
+  const rendered = ADAPTERS.codex.render(source, config_).find((file) =>
+    file.path === `config.toml`
+  )
+  assertEquals(Object.keys(parseToml(rendered!.content).mcp_servers as object), [
+    `lookup`,
+    `paused`,
+  ])
+  const own = {
+    ...source,
+    settings: {
+      ...source.settings,
+      codex: [{ path: `config.toml`, content: `[mcp_servers.x]\ncommand = "x"\n` }],
+    },
+  }
+  assertThrows(() => ADAPTERS.codex.render(own, config_), Error, `list servers in mcp.jsonc`)
 })

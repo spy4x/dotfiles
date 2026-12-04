@@ -11,7 +11,7 @@ export interface RenderedFile {
   /** Relative to the harness home. */
   path: string
   content: string
-  merge?: `json` | `yaml`
+  merge?: `json` | `yaml` | `toml`
   /** Set when the file lives at the harness's `mcpFile`, outside its home; `path` is a label. */
   at?: `mcpFile`
 }
@@ -39,7 +39,8 @@ export function settingsFile(file: SourceFile, config: HarnessConfig): RenderedF
   const ext = extname(file.path)
   if (ext === `.json`) return { ...file, merge: `json` }
   if (ext === `.yaml` || ext === `.yml`) return { ...file, merge: `yaml` }
-  throw new Error(`settings ${file.path}: only JSON and YAML files can be merged`)
+  if (ext === `.toml`) return { ...file, merge: `toml` }
+  throw new Error(`settings ${file.path}: only JSON, YAML and TOML files can be merged`)
 }
 
 /** The model for a tier, or undefined when the item has no tier or the harness maps it to null. */

@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.19"
 import { copy } from "jsr:@std/fs@^1.0.0/copy"
 import { join } from "jsr:@std/path@^1.0.0"
+import { parse as parseToml } from "jsr:@std/toml@1.0.11"
 import {
   apply,
   detect,
@@ -139,6 +140,7 @@ Deno.test(`a file removed from the source is removed from the home; foreign file
       `claude skills/lookup/SKILL.md`,
       `opencode skills/lookup/SKILL.md`,
       `dsh skills/lookup/SKILL.md`,
+      `codex[.codex] skills/lookup/SKILL.md`,
     ])
     await apply(ops)
     assertEquals(
@@ -362,6 +364,7 @@ Deno.test(`a glob home becomes one target per matching directory, and a file is 
     await Deno.mkdir(join(dotConfig, `opencode`))
     await write(join(dotConfig, `codex-notes`), `a file, not an account\n`)
     assertEquals(codexHomes(await detect(config, envOf({ HOME: home }))), [
+      [`codex[.codex]`, join(home, `.codex`)],
       [`codex[codex-alt]`, join(dotConfig, `codex-alt`)],
       [`codex[codex-work]`, join(dotConfig, `codex-work`)],
     ])
@@ -370,14 +373,16 @@ Deno.test(`a glob home becomes one target per matching directory, and a file is 
   }
 })
 
-Deno.test(`a glob home that matches nothing yields no target, even with the binary installed`, async () => {
+Deno.test(`a glob home that matches nothing adds no target; the binary enables ~/.codex`, async () => {
   const { home, cleanup } = await fixture()
   try {
     const config = await loadConfig(join(FIXTURES, `config.jsonc`))
     config.harnesses.codex.enabled = `auto`
     const bin = join(home, `bin`)
     await write(join(bin, `codex`), ``)
-    assertEquals(codexHomes(await detect(config, envOf({ HOME: home, PATH: bin }))), [])
+    assertEquals(codexHomes(await detect(config, envOf({ HOME: home, PATH: bin }))), [
+      [`codex[.codex]`, join(home, `.codex`)],
+    ])
   } finally {
     await cleanup()
   }
@@ -404,7 +409,7 @@ Deno.test(`two codex homes each get the files and a manifest of their own`, asyn
     const homes = [`codex-alt`, `codex-work`].map((name) => join(home, `.config`, name))
     for (const dir of homes) await Deno.mkdir(dir, { recursive: true })
     const targets = (await detect(config, envOf({ HOME: home })))
-      .filter((target) => target.name === `codex`)
+      .filter((target) => target.name === `codex` && target.home !== join(home, `.codex`))
     const ops = await plan(source, targets)
     assertEquals(
       ops.filter((op) => op.label.endsWith(`AGENTS.md`)).map((op) => op.label),
@@ -420,6 +425,44 @@ Deno.test(`two codex homes each get the files and a manifest of their own`, asyn
     assertEquals(pending(await plan(source, targets)).map((op) => op.label), [
       `codex[codex-alt] AGENTS.md`,
     ])
+  } finally {
+    await cleanup()
+  }
+})
+
+Deno.test(`a list of homes adds ~/.codex to the per-account folders`, async () => {
+  const { home, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    await Deno.mkdir(join(home, `.codex`))
+    await Deno.mkdir(join(home, `.config`, `codex-work`), { recursive: true })
+    assertEquals(codexHomes(await detect(config, envOf({ HOME: home }))), [
+      [`codex[.codex]`, join(home, `.codex`)],
+      [`codex[codex-work]`, join(home, `.config`, `codex-work`)],
+    ])
+  } finally {
+    await cleanup()
+  }
+})
+
+Deno.test(`config.toml merges tracked keys and keeps what Codex saved itself`, async () => {
+  const { home, source, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    const codexHome = join(home, `.codex`)
+    await write(
+      join(codexHome, `config.toml`),
+      `approval_policy = "on-request"\n\n[projects."/work"]\ntrust_level = "trusted"\n\n` +
+        `[mcp_servers.mine]\ncommand = "mine"\n`,
+    )
+    const targets = (await detect(config, envOf({ HOME: home })))
+      .filter((target) => target.home === codexHome)
+    await apply(await plan(source, targets))
+    const live = parseToml(await Deno.readTextFile(join(codexHome, `config.toml`)))
+    assertEquals(live.approval_policy, `never`)
+    assertEquals(live.projects, { "/work": { trust_level: `trusted` } })
+    assertEquals(Object.keys(live.mcp_servers as object).sort(), [`lookup`, `mine`, `paused`])
+    assertEquals(pending(await plan(source, targets)), [])
   } finally {
     await cleanup()
   }
