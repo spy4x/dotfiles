@@ -266,12 +266,11 @@
     "name": "Brave Browser",
     "flatpak": "com.brave.Browser"
   },
-  // ChatGPT desktop app (with Codex), Linux preview. The rpm also adds OpenAI's signed dnf repo,
-  // so `sudo dnf upgrade --refresh chatgpt` updates it. https://learn.chatgpt.com/docs/linux/linux-app
+  // ChatGPT desktop app (with Codex), Linux preview, Fedora only; see the script.
   {
     "name": "ChatGPT",
-    "dnf": ["https://persistent.oaistatic.com/codex-app-prod/linux/rpm/latest/chatgpt.x86_64.rpm"],
-    "architectures": ["x86_64"]
+    "postInstallCommands": ["bash tools/install-chatgpt.sh"],
+    "architectures": ["x86_64", "aarch64"]
   },
   // Codex CLI. npm globals go to ~/.npm-global, which .zshenv puts on PATH.
   {
