@@ -79,8 +79,11 @@ fetch() {
 # Check the chain apt checks: the signed release file, the package index's checksum in it, and
 # the package's checksum in the index. The install runs as root, so nothing unsigned may reach it.
 GNUPGHOME="$tmp" gpg --batch --quiet --dearmor --output "$tmp/key.gpg" "$KEY"
-fetch 60 "$tmp/InRelease" "$REPO/dists/stable/InRelease"
-gpgv --quiet --keyring "$tmp/key.gpg" --output "$tmp/Release" "$tmp/InRelease" 2>/dev/null ||
+# The repository publishes the release file with a detached signature; it stopped serving the
+# inline-signed InRelease on 2026-12-04.
+fetch 60 "$tmp/Release" "$REPO/dists/stable/Release"
+fetch 60 "$tmp/Release.gpg" "$REPO/dists/stable/Release.gpg"
+gpgv --quiet --keyring "$tmp/key.gpg" "$tmp/Release.gpg" "$tmp/Release" 2>/dev/null ||
   fail "repository signature does not verify"
 # apt's replay guard: an old, validly signed index could otherwise roll the app back.
 valid_until=$(sed -n 's/^Valid-Until: //p' "$tmp/Release")
