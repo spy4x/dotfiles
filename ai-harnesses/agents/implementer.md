@@ -49,9 +49,9 @@ Everything you read stays in your context, and every later call pays for it agai
   call uses that literal path. Delete it at the end with `find <that path> -delete`.
 - Run every check, test and build through
   `~/sync/code/dotfiles/tools/ship.sh check <your folder>/<name>.log <command>`: it writes the
-  output to that log, prints the exit code, the failing lines and their count (the summary on a
-  pass), and exits with the command's code. Never pipe a check into `tail`, `head` or `grep`: the
-  pipe replaces the check's exit code with the filter's.
+  output to that log, prints the exit code, the count of failing lines and the log's last 40
+  lines (the summary on a pass), and exits with the command's code. Never pipe a check into
+  `tail`, `head` or `grep`: the pipe replaces the check's exit code with the filter's.
 - When a check fails, find the failing test in the log with `grep -n` and print only that part.
 - Commit, push and open the PR in one call: `~/sync/code/dotfiles/tools/ship.sh pr "<commit
   subject>" [files]`. It stages the files you name (or every tracked change), commits, pushes with
