@@ -445,6 +445,86 @@ export function directionBlock(text: string | undefined): ContextBlock | undefin
   }
 }
 
+/** The folder of per-project directions in the memory checkout (global CLAUDE.md, "Direction"). */
+export const DIRECTIONS_DIR = `directions`
+
+/** The name of the context block that carries a project direction, or the list of them. */
+export const PROJECT_DIRECTION = `projectDirection`
+
+/** A project direction file and the repositories its `repos:` line names, in lower case. */
+export interface DirectionFile {
+  readonly path: string
+  readonly repos: readonly string[]
+}
+
+/** `owner/repo` of a git remote URL, in lower case, or undefined when the text names none. */
+export function repoOf(remoteUrl: string | undefined): string | undefined {
+  const match = remoteUrl?.trim().match(/[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/)
+  return match ? `${match[1]}/${match[2]}`.toLowerCase() : undefined
+}
+
+/** One line of `git grep -n '^repos:' origin/main -- directions`: the file, then its patterns. */
+const REPOS_LINE = /^origin\/main:(directions\/[\w./-]+\.md):\d+:repos:(.*)$/
+
+/** A repository pattern a direction file may name: `owner/repo`, or `owner/*`. */
+const REPO_PATTERN = /^[\w.-]+\/(\*|[\w.-]+)$/
+
+/**
+ * The direction files in the output of `git grep -n '^repos:' origin/main -- directions`, each
+ * with the patterns of its first `repos:` line. The folder's README, which shows the format, is
+ * no direction. A path or a pattern with other characters is left out, so nothing odd reaches a
+ * git command or the context.
+ */
+export function directionFiles(grep: string | undefined): DirectionFile[] {
+  const files = new Map<string, DirectionFile>()
+  for (const line of grep?.split(`\n`) ?? []) {
+    const [, path, patterns] = line.match(REPOS_LINE) ?? []
+    if (!path || path.endsWith(`/README.md`) || files.has(path)) continue
+    const repos = patterns.toLowerCase().split(/[\s,]+/).filter((word) => REPO_PATTERN.test(word))
+    files.set(path, { path, repos })
+  }
+  return [...files.values()]
+}
+
+/** Whether the file names this lower-case `owner/repo`, exactly or as `owner/*`. */
+export function namesRepo(file: DirectionFile, repo: string): boolean {
+  const owner = repo.split(`/`)[0]
+  return file.repos.some((pattern) => pattern === repo || pattern === `${owner}/*`)
+}
+
+/**
+ * The context block that carries the direction files naming the session's repository, or
+ * undefined when none could be read. It says the text is private, because the session may write
+ * to a repository other people read.
+ */
+export function projectDirectionBlock(
+  shown: readonly { path: string; text: string | undefined }[],
+): ContextBlock | undefined {
+  const parts = shown.filter(({ text }) => text?.trim()).map(({ path, text }) =>
+    `Contents of ~/${DIRECTION_CHECKOUT}/${path}, the owner's direction for this session's ` +
+    `repository ("Direction" in the global rules). It is private: never quote it outside this ` +
+    `chat and that checkout.\n\n${text?.trim()}`
+  )
+  return parts.length ? { name: PROJECT_DIRECTION, text: parts.join(`\n\n`) } : undefined
+}
+
+/**
+ * The context block that lists the direction files for a session whose repository none of them
+ * names, so it can read the one its task concerns. Undefined when there are none.
+ */
+export function directionListBlock(files: readonly DirectionFile[]): ContextBlock | undefined {
+  if (!files.length) return undefined
+  const list = [...files].sort((a, b) => a.path.localeCompare(b.path))
+    .map(({ path, repos }) => `- ${path}: ${repos.join(`, `)}`)
+  return {
+    name: PROJECT_DIRECTION,
+    text: `No project direction names this session's repository. These exist in ` +
+      `~/${DIRECTION_CHECKOUT} ("Direction" in the global rules). When the task concerns one, ` +
+      `read it first with \`git -C ~/${DIRECTION_CHECKOUT} show origin/main:<path>\`:\n` +
+      list.join(`\n`),
+  }
+}
+
 /** This count and noun, in the plural unless the count is one. */
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? `` : `s`}`

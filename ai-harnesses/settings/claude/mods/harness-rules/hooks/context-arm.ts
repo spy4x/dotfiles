@@ -3,7 +3,7 @@
 // owner's direction and the skills listing it uses. register.ts wires them to
 // `prompt.attachment`.
 
-import { DIRECTION_PATH } from "./rules.ts"
+import { DIRECTION_PATH, PROJECT_DIRECTION } from "./rules.ts"
 
 /** The value of `RINGMASTER_CONTEXT_ARM` that turns the slim context on; any other changes nothing. */
 export const SLIM_ARM = `slim`
@@ -277,8 +277,20 @@ function slimAutonomy(section: string[], keep: Keep): string[] {
 /** The line a context block's name stands on: block names are lower-camel identifiers. */
 const BLOCK_NAME = /^# [a-z][A-Za-z0-9]*$/
 
+/** The index of the line that ends the block running from `from`: see `slimContextSections`. */
+function blockEnd(lines: readonly string[], from: number): number {
+  let end = from
+  while (
+    end < lines.length && !BLOCK_NAME.test(lines[end]) &&
+    !lines[end].startsWith(`This is ambient context`)
+  ) end++
+  return end
+}
+
 /**
- * The `context_sections` attachment with the direction block cut to what the role reads. The
+ * The `context_sections` attachment with the direction block cut to what the role reads, and
+ * without the project direction block (`# projectDirection`), which only a lead reads: it tells
+ * each subagent in its brief why its lane matters. The
  * block starts at a `# direction` line followed by its `Contents of ~/…/direction.md` line, and
  * ends before the next block's name line (`# memoryCheckout`, any `# lowerCamel`), the engine's
  * `This is ambient context` footer, or the end. direction.md's own headings are Title Case, so
@@ -288,15 +300,13 @@ export function slimContextSections(text: string, role: Role): string {
   const keep = KEEP[role].direction
   if (keep === `whole`) return text
   const lines = text.split(`\n`)
+  const project = lines.indexOf(`# ${PROJECT_DIRECTION}`)
+  if (project >= 0) lines.splice(project, blockEnd(lines, project + 1) - project)
   const start = lines.findIndex((line, i) =>
     line === `# direction` && lines[i + 1]?.startsWith(`Contents of ~/${DIRECTION_PATH}`)
   )
-  if (start < 0) return text
-  let end = start + 2
-  while (
-    end < lines.length && !BLOCK_NAME.test(lines[end]) &&
-    !lines[end].startsWith(`This is ambient context`)
-  ) end++
+  if (start < 0) return lines.join(`\n`)
+  const end = blockEnd(lines, start + 2)
   const body = lines.slice(start + 2, end).join(`\n`)
   const part = keep === `none`
     ? undefined

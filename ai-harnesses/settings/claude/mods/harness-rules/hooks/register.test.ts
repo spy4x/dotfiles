@@ -907,7 +907,22 @@ const MEMORY_STATUS = [
 const MEMORY_BEHIND = [...DIRECTION_GIT, `rev-list`, `--count`, `HEAD..origin/main`]
 
 /** Every git command a session start runs on the memory checkout, in order. */
-const MEMORY_COMMANDS = [DIRECTION_FETCH, DIRECTION_SHOW, MEMORY_STATUS, MEMORY_BEHIND]
+const DIRECTIONS_GREP = [
+  ...DIRECTION_GIT,
+  `grep`,
+  `-n`,
+  `^repos:`,
+  `origin/main`,
+  `--`,
+  `directions`,
+]
+const MEMORY_COMMANDS = [
+  DIRECTION_FETCH,
+  DIRECTION_SHOW,
+  MEMORY_STATUS,
+  MEMORY_BEHIND,
+  DIRECTIONS_GREP,
+]
 
 /** A git read printing this text. */
 const SHOWN = (stdout: string) => ({ ...RAN(0), stdout })
@@ -927,6 +942,12 @@ interface GitAnswers {
   show: GitAnswer
   status?: GitAnswer
   behind?: GitAnswer
+  /** `git grep` for the `repos:` lines; defaults to no direction files. */
+  grep?: GitAnswer
+  /** `git remote get-url origin` in the session's directory; defaults to no remote. */
+  remote?: GitAnswer
+  /** `git show` of a file under `directions/`, by path; a missing path fails. */
+  files?: Record<string, GitAnswer>
 }
 
 /** The git subcommand of a command run on the memory checkout. */
@@ -937,11 +958,14 @@ function directionGit(on: On, answers: GitAnswers) {
   const ran: { argv: string[]; timeoutMs?: number }[] = []
   on(`process.run`, (_$, e) => {
     ran.push({ argv: [...e.argv], timeoutMs: e.init?.timeoutMs })
-    const answer = {
+    const file = e.argv.at(-1)?.match(/^origin\/main:(directions\/.+)$/)?.[1]
+    const answer = file ? answers.files?.[file] ?? RAN(128) : {
       fetch: answers.fetch,
       show: answers.show,
       status: answers.status ?? SHOWN(``),
       "rev-list": answers.behind ?? SHOWN(`0\n`),
+      grep: answers.grep ?? RAN(1),
+      remote: answers.remote ?? RAN(1),
     }[subcommandOf([...e.argv]) ?? ``]
     if (!answer) throw new Error(`unexpected git command: ${e.argv.join(` `)}`)
     if (answer instanceof Error) throw answer
@@ -1069,7 +1093,10 @@ test(`runs the same read-only commands on the ai-memory checkout, whatever fails
   }
 })
 
-test(`uses only fetch, show, status and rev-list on the ai-memory checkout`, async ($, on) => {
+test(`uses only fetch, show, status, rev-list and grep on the ai-memory checkout`, async (
+  $,
+  on,
+) => {
   mock.env(on, { HOME: `/home/test` })
   baseContext(on)
   const ran = directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`) })
@@ -1079,6 +1106,7 @@ test(`uses only fetch, show, status and rev-list on the ai-memory checkout`, asy
     `show`,
     `status`,
     `rev-list`,
+    `grep`,
   ])
 })
 
@@ -1090,7 +1118,7 @@ test(`gives the memory checkout's git commands deadlines that bound a session st
   baseContext(on)
   const ran = directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`) })
   await $.prompt.context({ blocks: [] })
-  expect(ran.map((command) => command.timeoutMs)).toEqual([8000, 2000, 2000, 2000])
+  expect(ran.map((command) => command.timeoutMs)).toEqual([8000, 2000, 2000, 2000, 2000])
 })
 
 test(`finishes the fetch before it reads status and the behind count`, async ($, on) => {
@@ -1109,7 +1137,7 @@ test(`finishes the fetch before it reads status and the behind count`, async ($,
     return { value: subcommand === `rev-list` ? SHOWN(`2\n`) : SHOWN(``) }
   })
   await $.prompt.context({ blocks: [] })
-  expect(fetchedAtRead).toEqual({ show: true, status: true, "rev-list": true })
+  expect(fetchedAtRead).toEqual({ show: true, status: true, "rev-list": true, grep: true })
 })
 
 test(`adds no memory line for a clean, current checkout`, async ($, on) => {
@@ -1230,4 +1258,94 @@ test(`lets a Write through that keeps the file's existing call`, async ($, on) =
     content: `// keep\nexport const id = ${V4_CALL}`,
   })
   expect(ran.deny).toBeUndefined()
+})
+
+/** `git grep` output for one product's and one client's direction file. */
+const TWO_DIRECTIONS = SHOWN(
+  `origin/main:directions/app.md:2:repos: spy4x/app\n` +
+    `origin/main:directions/clients/acme.md:2:repos: AcmeCo/*\n`,
+)
+
+/** The text of the project direction block in this context, if it has one. */
+function projectLine(context: { blocks: readonly { name: string; text: string }[] }) {
+  return context.blocks.find((block) => block.name === `projectDirection`)?.text
+}
+
+test(`gives a session the direction file that names its repository`, async ($, on) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/home/test/code/worktrees/calendar/feat/x` }))
+  const ran = directionGit(on, {
+    fetch: RAN(0),
+    show: SHOWN(`Merged text.`),
+    grep: TWO_DIRECTIONS,
+    remote: SHOWN(`git@github.com:AcmeCo/calendar-clone.git\n`),
+    files: {
+      "directions/clients/acme.md": SHOWN(`# Acme: direction\n\nAnswer within a day.\n`),
+      "directions/app.md": SHOWN(`# App: direction\n\nWin search.\n`),
+    },
+  })
+  const context = await $.prompt.context({ blocks: [] })
+  expect(context.blocks.map((block) => block.name)).toEqual([
+    `claudeMd`,
+    `direction`,
+    `projectDirection`,
+  ])
+  expect(projectLine(context)).toContain(`Answer within a day.`)
+  expect(projectLine(context)).not.toContain(`Win search.`)
+  expect(ran.map((command) => command.argv)).toContainEqual(
+    [`git`, `-C`, `/home/test/code/worktrees/calendar/feat/x`, `remote`, `get-url`, `origin`],
+  )
+  expect(ran.at(-1)?.argv).toEqual([
+    ...DIRECTION_GIT,
+    `show`,
+    `origin/main:directions/clients/acme.md`,
+  ])
+  expect(ran.at(-1)?.timeoutMs).toBe(2000)
+})
+
+test(`lists the direction files for a session in a repository none of them names`, async (
+  $,
+  on,
+) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/home/test/code/dotfiles` }))
+  directionGit(on, {
+    fetch: RAN(0),
+    show: SHOWN(`Merged text.`),
+    grep: TWO_DIRECTIONS,
+    remote: SHOWN(`https://github.com/spy4x/dotfiles.git\n`),
+  })
+  const text = projectLine(await $.prompt.context({ blocks: [] }))
+  expect(text).toContain(`- directions/app.md: spy4x/app`)
+  expect(text).toContain(`- directions/clients/acme.md: acmeco/*`)
+})
+
+test(`lists the direction files for a session outside any git repository`, async ($, on) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/tmp/scratch` }))
+  directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`), grep: TWO_DIRECTIONS })
+  expect(projectLine(await $.prompt.context({ blocks: [] }))).toContain(`- directions/app.md`)
+})
+
+test(`adds no project direction when no direction file exists or its file cannot be shown`, async (
+  $,
+  on,
+) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/home/test/code/app` }))
+  const answers: GitAnswers = {
+    fetch: RAN(0),
+    show: SHOWN(`Merged text.`),
+    remote: SHOWN(`git@github.com:spy4x/app.git\n`),
+  }
+  directionGit(on, answers)
+  const none = await $.prompt.context({ blocks: [] })
+  expect(none.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`])
+  answers.grep = TWO_DIRECTIONS
+  const unreadable = await $.prompt.context({ blocks: [] })
+  expect(unreadable.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`])
 })

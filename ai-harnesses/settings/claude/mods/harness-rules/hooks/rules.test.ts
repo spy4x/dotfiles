@@ -3,10 +3,15 @@ import {
   bashVerdict,
   bodyFilePath,
   directionBlock,
+  directionFiles,
+  directionListBlock,
   ghPost,
   leakVerdict,
   markerVerdict,
   memoryCheckoutBlock,
+  namesRepo,
+  projectDirectionBlock,
+  repoOf,
   spawnVerdict,
   unplacedVerdict,
   uuidVerdict,
@@ -715,6 +720,68 @@ test(`frames direction.md as a context block and skips a missing or empty one`, 
   expect(block?.text).toContain(`Ship often.`)
   expect(directionBlock(undefined)).toBeUndefined()
   expect(directionBlock(`  \n`)).toBeUndefined()
+})
+
+test(`reads owner and repository from an ssh, https or scp-style remote`, () => {
+  expect(repoOf(`git@github.com:spy4x/Pursekin.git\n`)).toBe(`spy4x/pursekin`)
+  expect(repoOf(`https://github.com/EpsilabAI/notion-clone`)).toBe(`epsilabai/notion-clone`)
+  expect(repoOf(`ssh://git@github.com/spy4x/ts-libs.git/`)).toBe(`spy4x/ts-libs`)
+  expect(repoOf(undefined)).toBeUndefined()
+  expect(repoOf(`origin`)).toBeUndefined()
+})
+
+/** What `git grep -n '^repos:' origin/main -- directions` prints for three files. */
+const REPOS_GREP = `origin/main:directions/README.md:9:repos: example/app\n` +
+  `origin/main:directions/clients/acme.md:2:repos: AcmeCo/*, spy4x/acme-reports\n` +
+  `origin/main:directions/app.md:2:repos: spy4x/app\n` +
+  `origin/main:directions/app.md:30:repos: spy4x/other\n`
+
+test(`lists each direction file once with the repositories its first repos line names`, () => {
+  expect(directionFiles(REPOS_GREP)).toEqual([
+    { path: `directions/clients/acme.md`, repos: [`acmeco/*`, `spy4x/acme-reports`] },
+    { path: `directions/app.md`, repos: [`spy4x/app`] },
+  ])
+  expect(directionFiles(undefined)).toEqual([])
+  expect(directionFiles(`fatal: bad revision\n`)).toEqual([])
+})
+
+test(`ignores a path or a repository pattern that is not plainly one`, () => {
+  const files = directionFiles(
+    `origin/main:directions/a b.md:2:repos: spy4x/app\n` +
+      `origin/main:directions/ok.md:2:repos: */app spy4x/a/b --flag spy4x/app\n`,
+  )
+  expect(files).toEqual([{ path: `directions/ok.md`, repos: [`spy4x/app`] }])
+})
+
+test(`matches a repository by its exact name or by its owner's wildcard`, () => {
+  const [client, app] = directionFiles(REPOS_GREP)
+  expect(namesRepo(app, `spy4x/app`)).toBe(true)
+  expect(namesRepo(app, `spy4x/app-next`)).toBe(false)
+  expect(namesRepo(client, `acmeco/calendar-clone`)).toBe(true)
+  expect(namesRepo(client, `spy4x/acme-reports`)).toBe(true)
+  expect(namesRepo(client, `acmecorp/site`)).toBe(false)
+})
+
+test(`frames a project direction as a private context block`, () => {
+  const block = projectDirectionBlock([
+    { path: `directions/app.md`, text: `# App: direction\n\nWin search.\n` },
+    { path: `directions/gone.md`, text: undefined },
+  ])
+  expect(block?.name).toBe(`projectDirection`)
+  expect(block?.text).toContain(`Contents of ~/sync/code/ai-memory/directions/app.md`)
+  expect(block?.text).toContain(`Win search.`)
+  expect(block?.text).toContain(`private`)
+  expect(block?.text).not.toContain(`gone.md`)
+  expect(projectDirectionBlock([{ path: `directions/gone.md`, text: ` \n` }])).toBeUndefined()
+})
+
+test(`lists the direction files for a session whose repository none of them names`, () => {
+  const block = directionListBlock(directionFiles(REPOS_GREP))
+  expect(block?.name).toBe(`projectDirection`)
+  expect(block?.text).toContain(`- directions/app.md: spy4x/app`)
+  expect(block?.text).toContain(`- directions/clients/acme.md: acmeco/*, spy4x/acme-reports`)
+  expect(block?.text).toContain(`show origin/main:<path>`)
+  expect(directionListBlock([])).toBeUndefined()
 })
 
 /** Porcelain status lines for this many changed files. */

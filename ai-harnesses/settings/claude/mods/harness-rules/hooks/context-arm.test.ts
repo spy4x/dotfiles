@@ -182,6 +182,23 @@ test(`keeps a block after the direction when the direction is dropped`, () => {
   expect(slimContextSections(CONTEXT, `implementer`).startsWith(`# memoryCheckout`)).toBe(true)
 })
 
+test(`gives a project direction to a lead only`, () => {
+  const context = CONTEXT.replace(
+    `# memoryCheckout`,
+    `# projectDirection\nContents of ~/sync/code/ai-memory/directions/app.md:\n\n` +
+      `# App: direction\n\nWin search.\n\n# memoryCheckout`,
+  )
+  expect(slimContextSections(context, `lead`)).toContain(`Win search.`)
+  for (const role of [`implementer`, `reviewer`, `design-reviewer`] as Role[]) {
+    const slim = slimContextSections(context, role)
+    expect(slim).not.toContain(`projectDirection`)
+    expect(slim).not.toContain(`Win search.`)
+    expect(slim).toContain(`# memoryCheckout\nThe memory checkout is behind.`)
+  }
+  const alone = `# projectDirection\nContents:\n\nWin search.\n\nThis is ambient context.`
+  expect(slimContextSections(alone, `implementer`)).toBe(`This is ambient context.`)
+})
+
 test(`keeps the skills listing's header and footer`, () => {
   const slim = slimSkillListing(SKILLS, `implementer`)
   expect(slim.startsWith(`The following skills are available`)).toBe(true)
