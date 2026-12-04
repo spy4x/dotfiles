@@ -21,10 +21,11 @@ Nothing else is picked. An issue I asked for goes into the milestone it belongs 
 agent's own issue that does not count as asked for (below), or one at `p4-low` or `p5-someday`, into
 a milestone.
 
-An issue counts as asked for when its line after the marker is `Asked for by the owner, <date>`,
-when a comment of mine without the marker says to build it, or when its priority was raised after
-filing (agents never raise one, the library exception and an obstacle aside; an agent's raise to
-`p1-tooling` is no sign that I asked).
+An issue counts as asked for when its line after the marker is `Asked for by the owner, <date>`
+or `From the owner's direction, <date>` (the `direction` skill, "The review"), when a comment of
+mine without the marker says to build it, or when its priority was raised after filing (agents
+never raise one, the library exception and an obstacle aside; an agent's raise to `p1-tooling` is
+no sign that I asked).
 
 The labels that gate work are mine. Never raise an issue's priority, never remove `manual` or
 `needs-decision`, and never remove `p4-low` or `p5-someday` except to raise an obstacle ("Obstacles"
@@ -52,8 +53,9 @@ A backlog with no issue left to take is done: report it and stop.
 This section and "Features" below say what an agent may file without asking. You file issues
 yourself; never hand me a list of proposed issues to choose from. Something you notice outside your
 task (a bug, a test gap, a reviewer's side note) is a claim, not an issue yet. File only in
-`spy4x/*` repositories, and comment only on issues `spy4x` authored; anything about another
-repository goes in your report. Before the final report:
+`spy4x/*` repositories, and in a client's when its direction file says so (the `direction` skill);
+comment only on issues `spy4x` authored. Anything about another repository goes in your report.
+Before the final report:
 
 1. **Verify.** Find the code and say how it is reached: the ordinary action (something a normal user
    or a consumer app does on a normal day, with normal input), the deliberate attack, or the report.

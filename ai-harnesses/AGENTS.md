@@ -16,11 +16,12 @@ if they were written here.
 `~/sync/code/ai-memory/direction.md` is my current direction: the business, the product approach,
 the stack, marketing, UI and UX, how I work, and what matters now. Claude Code loads it into every
 session (the `harness-rules` mod), OpenCode through its `instructions` setting; in DSH, a lead reads
-it first.
+it first. `directions/` beside it holds a private file per product and client: the `direction`
+skill.
 
-A lead uses it to choose and brief work, and tells each subagent in its brief why its lane matters.
-When a rule and `direction.md` disagree, ask me. Only I change `direction.md`: an agent edits it
-only after I approve the change in chat. The decision log `~/sync/code/ai-memory/decisions/` gets
+A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
+matters. When a rule and a direction disagree, ask me. Only I change one: an agent edits it only
+after I approve it in chat. The decision log `~/sync/code/ai-memory/decisions/` gets
 my choices and rule changes ("Rules about rules"), nothing else. When I settle a direction-level
 choice in chat (a product approach, a stack or vendor, a market, how agents work), the lead
 writes a file for it in `decisions/` (the date, the choice and my words, quoted) and updates

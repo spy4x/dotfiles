@@ -175,6 +175,11 @@ states, so the prose stays the source:
   either adds nothing. OpenCode loads the working file through `instructions` in
   `settings/opencode/opencode.json`, so it does see uncommitted edits. DSH has no setting for an
   extra instruction file, so it does not load it;
+- that first message also carries a block named `projectDirection`: the files under `directions/`
+  on `origin/main` of `~/sync/code/ai-memory` whose `repos:` line names the repository of the
+  session's `origin` remote (`owner/repo`, or `owner/*`), or the list of those files when none
+  does. One `git grep` finds the `repos:` lines; that folder's `README.md` is skipped. The slim arm
+  below gives the block to a lead only. No direction files, or a failed command, adds nothing;
 - that first message also carries a one-line block named `memoryCheckout` when
   `~/sync/code/ai-memory` has uncommitted changes or is behind `origin/main`. It gives counts only,
   never file names, and a failed git command only leaves out what it would have told;
