@@ -18,8 +18,8 @@ its size limit are in that folder's `README.md`.
   message, or the list of files when none does (the `harness-rules` mod). In another harness, or
   when the task concerns a project the session is not in, read it before you start:
   `git -C ~/sync/code/ai-memory show origin/main:directions/<file>`.
-- **Layering.** A project direction narrows `direction.md` and adds to it. Where the two disagree,
-  or a rule and a direction do, ask me.
+- **Layering.** A project direction narrows `direction.md` and adds to it. Where they disagree,
+  ask me (`AGENTS.md`, "Autonomy").
 - **Strategy only.** It holds no state, plan or history: those live where the file links to. Read
   what it links before you act on a target.
 - **Private.** Never quote or retell a direction file outside the chat with me and `ai-memory`: not

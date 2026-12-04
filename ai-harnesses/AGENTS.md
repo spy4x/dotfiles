@@ -20,8 +20,8 @@ it first. `directions/` beside it holds a private file per product and client: t
 skill.
 
 A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
-matters. When a rule and a direction disagree, ask me. Only I change one: an agent edits it only
-after I approve it in chat. The decision log `~/sync/code/ai-memory/decisions/` gets
+matters. Only I change one: an agent edits it only after I approve it in chat. The decision log
+`~/sync/code/ai-memory/decisions/` gets
 my choices and rule changes ("Rules about rules"), nothing else. When I settle a direction-level
 choice in chat (a product approach, a stack or vendor, a market, how agents work), the lead
 writes a file for it in `decisions/` (the date, the choice and my words, quoted) and updates
@@ -43,7 +43,7 @@ gate"). Where a sensible default exists, take it and record it in the PR body. A
   log never justifies taking down what produces it. When a doc or issue calls the choice mine, ask
   (`ai-memory/incidents/agent-rule-stories.md`);
 - the reviewer gate fails twice on the same cause — the brief is wrong;
-- a rule and `direction.md` disagree.
+- a rule and a direction, or two directions, disagree.
 
 A question costs my attention; a wrong reversible guess costs one revert. Prefer the revert.
 
@@ -216,9 +216,9 @@ before you build, change or review anything a person sees.
 
 Each project is `~/sync/code/<name>` and `github.com/spy4x/<name>`. Before working in one or
 answering about it, read its `AGENTS.md` at the root. The list of projects, the files in
-`~/sync/code/ai-memory/` (read on demand, except `direction.md`; every file, `personal.md`
-included, is open to agents), the self-hosted services and the account-wide tokens: the
-`workspace` skill.
+`~/sync/code/ai-memory/` (read on demand, except `direction.md` and your `directions/` file; every
+file, `personal.md` included, is open to agents), the self-hosted services and the account-wide
+tokens: the `workspace` skill.
 
 Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
 repo owns.
