@@ -401,7 +401,8 @@ function inDirectCheckout(dir: string | undefined, home: string | undefined): bo
  * running"): `rm` and `rmdir` take only literal paths, never a critical one, no `find /` and no
  * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`, no
  * command sets `push.default`, and no `git push` names `main` or `master` as its destination,
- * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or with `-C`).
+ * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or
+ * with `-C`).
  * Claude Code stops for approval on critical paths and some substitutions even in bypass mode;
  * a refusal instead tells the agent how to retry. Best effort: it reads the command's words, not
  * what the shell would expand.
