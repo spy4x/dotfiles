@@ -205,13 +205,15 @@ Deno.test(`reports a red PR with its pipeline URL and does not merge it`, async 
 
 Deno.test(`reports a PR still pending at the deadline without a poll past it`, async () => {
   const r = await run([{ number: 5, polls: [one(`pending`)] }], {
-    env: { MERGE_ON_GREEN_INTERVAL: `1`, MERGE_ON_GREEN_DEADLINE: `1` },
+    // A deadline of 0 with a 1-second interval leaves room for exactly one poll however slow the
+    // machine is, so the count below depends on the script, never on the clock.
+    env: { MERGE_ON_GREEN_INTERVAL: `1`, MERGE_ON_GREEN_DEADLINE: `0` },
   })
   assertEquals(r.code, 1, r.stderr)
   assertEquals(r.stdout, `pending o/r#5: CI still pending at the deadline\n`)
   assertEquals(puts(r.gh), [])
-  // One read to look for CI, then ci-wait's two polls inside the one-second deadline.
-  assertEquals(statusReads(r.gh, 5), 3)
+  // One read to look for CI, then ci-wait's one poll; a poll past the deadline makes it three.
+  assertEquals(statusReads(r.gh, 5), 2)
 })
 
 Deno.test(`reports every PR after the deadline as pending without reading it`, async () => {
