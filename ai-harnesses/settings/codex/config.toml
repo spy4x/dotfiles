@@ -8,7 +8,8 @@ model_reasoning_effort = "medium"
 review_model = "gpt-6.2-sol"
 
 # Like Claude Code's bypassPermissions: no approval prompts and no sandbox, so the global rules
-# are the only guard. Codex has no deny list, so Claude Code's `Read(//**/.age/**)` has no twin.
+# are the only guard. Codex enforces deny-read rules only in its sandbox, so Claude Code's
+# `Read(//**/.age/**)` has no twin here.
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 web_search = "live"
