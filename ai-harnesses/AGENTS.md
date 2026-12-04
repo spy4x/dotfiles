@@ -61,8 +61,7 @@ In this order, each part only when it has content:
    open and why.
 2. **Needs you**: what only I can do or decide. An action of mine, a question, an issue waiting for
    a label of mine, an outside author's item, and a finding about a repository outside `spy4x/*`.
-3. **Issues**: one line with how many were filed or extended and a link that lists them, plus each
-   issue set aside, with the label it had.
+3. **Issues**: one line with how many were filed or extended and a link that lists them.
 4. **Decisions**: each decision recorded in `ai-memory/decisions/`, mine or a rule change, with
    the file.
 5. **This machine**: what `sudo` changed that stays (installed, enabled, rewritten), and what the
