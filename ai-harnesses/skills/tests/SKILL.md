@@ -1,11 +1,37 @@
 ---
 name: tests
-description: "Rules for test code and tooling: failing and flaky checks, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
+description: "Rules for tests and test tooling: tests first, the test pyramid, failing and flaky checks, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write code that adds or changes behaviour, before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
 ---
 
 # Tests
 
 Part of the global rules (`AGENTS.md`, "TS style"); they bind as if written there.
+
+## Tests first
+
+- **Write the test, see it fail, then write the code.** For each behaviour a change adds or fixes,
+  write its test and run it: it must fail, and for the reason you expect. Then write the code until
+  it passes, and commit the test with the code. A test written after the code tends to check what
+  the code does, bugs included, and a test never seen failing may be unable to fail.
+- **A reported bug's first test reproduces it**, named after the report or marked with its link,
+  so the bug cannot come back unnoticed. A report the product contradicts gets that evidence in
+  reply instead of a test.
+- **A spike may come first.** Code written only to learn an unknown API or tune a layout is thrown
+  away or kept only after its tests are written and seen failing against the code without it.
+- **A refactor needs no new test.** The existing tests pass before and after it, unchanged.
+
+## The test pyramid
+
+Every behaviour gets a test, at the lowest layer that can show it:
+
+- **Many unit tests**: logic and rules, fast and without I/O.
+- **Fewer integration tests**: a route, a query or a service against a real database or a
+  throwaway container ("Shared services" below), never a mock of the thing under test.
+- **Few end-to-end tests**: one browser test per user flow, through the real UI.
+
+Test behaviour through public interfaces, never private helpers or internal state, so a refactor
+leaves the tests green. Tests are deterministic and named after the behaviour
+(`t("rejects expired token")`).
 
 ## Failing checks
 
@@ -16,9 +42,6 @@ Part of the global rules (`AGENTS.md`, "TS style"); they bind as if written ther
 - **Passed on a rerun is not fixed.** A report says which command ran and what each run returned.
   A check that goes green only on a rerun is reported as flaky with its cause unknown until the
   cause is found. Whether to file it: the `issues` skill, "Obstacles".
-- **A reported bug gets a failing test first**, named after the report or marked with its link.
-  See it fail, then fix the code and see it pass, so the bug cannot come back unnoticed. A report
-  the product contradicts gets that evidence in reply instead of a test.
 
 ## Writing a check
 

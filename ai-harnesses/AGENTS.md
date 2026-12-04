@@ -375,7 +375,7 @@ that already makes a value that is no id (a password hash, a salt, a nonce, a ke
 `randomBase64Url()` token) stays as it is, without a question. A validator accepts any UUID version,
 and stored ids are never rewritten. Functions: named exports, async/await, default export for config
 objects. Errors: explicit throw on missing required env. Structured result `{ success, output, error
-}` from commands. Tests: deterministic, behavior-named (`t("rejects expired token")`).
+}` from commands. Tests come first, seen failing, then the code (the `tests` skill).
 JSDoc on non-trivial or >10-line functions/classes/interfaces.
 
 **Local green is not CI evidence** — it hides `$HOME`, `DENO_DIR` and cache assumptions. Emulate CI,
@@ -398,9 +398,8 @@ A checkout you find whose only uncommitted change is a lockfile (`deno.lock`, `p
 and the like) that your task did not make → discard it with `git checkout -- <file>` and carry
 on; never report or file it. The committed lockfile is the source.
 
-Failing or flaky checks, a reported bug's test, integration tests that share services, fake
-binaries on `PATH`, browser and accessibility checks, and when test tooling may change: the `tests`
-skill.
+Writing tests first, the test pyramid, failing or flaky checks, shared services, fake binaries,
+browser and accessibility checks, and when test tooling may change: the `tests` skill.
 
 # Subagents
 
