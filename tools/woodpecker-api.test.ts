@@ -6,7 +6,8 @@ const TOKEN = `tok-7f3a9c2e1b`
 
 /**
  * A fake `curl` first on PATH: saves its argv (one per line), stdin, environment and a `ps`
- * snapshot taken while it runs next to itself, then exits with the code in `exit-code`, if any.
+ * snapshot taken while it runs next to itself, prints the file `body` when it exists, then exits
+ * with the code in `exit-code`, if any.
  */
 const FAKE_CURL = `#!/bin/sh
 d=$(dirname "$0")
@@ -14,12 +15,14 @@ for a in "$@"; do echo "$a"; done >"$d/argv"
 cat >"$d/stdin"
 env >"$d/env"
 ps -eo args >"$d/ps"
+[ -f "$d/body" ] && cat "$d/body"
 [ -f "$d/exit-code" ] && exit "$(cat "$d/exit-code")"
 exit 0
 `
 
 interface Run {
   code: number
+  stdout: string
   stderr: string
   /** Reads a file the fake curl wrote, or `undefined` when curl never ran. */
   saved: (name: string) => Promise<string | undefined>
@@ -50,7 +53,8 @@ async function helper(
         if (e instanceof Deno.errors.NotFound) return undefined
         throw e
       })
-    await body?.({ code: out.code, stderr: new TextDecoder().decode(out.stderr), saved })
+    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+    await body?.({ code: out.code, stdout: text(out.stdout), stderr: text(out.stderr), saved })
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
@@ -156,6 +160,62 @@ Deno.test(`exits with curl's exit code`, () =>
     (dir) => Deno.writeTextFile(join(dir, `exit-code`), `22`),
     async (r) => assertEquals(r.code, 22),
   ))
+
+/** Runs the helper on `path` with curl printing `text` and exiting with `exitCode`. */
+function answer(path: string, text: string, check: (r: Run) => Promise<void>, exitCode = 0) {
+  return helper([path], { WOODPECKER_CI_TOKEN: TOKEN }, async (dir) => {
+    await Deno.writeTextFile(join(dir, `body`), text)
+    await Deno.writeTextFile(join(dir, `exit-code`), `${exitCode}`)
+  }, check)
+}
+
+Deno.test(`removes agent tokens from the agents list and keeps the rest`, () =>
+  answer(`agents`, `[{"id":1,"name":"a","token":"SECRET"}]`, async (r) => {
+    assertEquals(r.code, 0, r.stderr)
+    assertEquals(JSON.parse(r.stdout), [{ id: 1, name: `a` }])
+  }))
+
+Deno.test(`removes the token from one agent`, () =>
+  answer(`agents/3`, `{"id":3,"token":"SECRET"}`, async (r) => {
+    assertEquals(r.code, 0, r.stderr)
+    assertEquals(JSON.parse(r.stdout), { id: 3 })
+  }))
+
+Deno.test(`removes agent tokens from an org's agents with /api/ and a query`, () =>
+  answer(
+    `/api/orgs/2/agents?page=1`,
+    `[{"id":4,"token":"SECRET","x":{"token":"SECRET"}}]`,
+    async (r) => {
+      assertEquals(r.code, 0, r.stderr)
+      assertEquals(JSON.parse(r.stdout), [{ id: 4, x: {} }])
+    },
+  ))
+
+Deno.test(`exits with curl's code and prints nothing when an agents call fails`, () =>
+  answer(`agents`, ``, async (r) => {
+    assertEquals(r.code, 22)
+    assertEquals(r.stdout, ``)
+  }, 22))
+
+Deno.test(`fails without printing the body when an agents answer is not JSON`, () =>
+  answer(`agents`, `not json SECRET`, async (r) => {
+    assert(r.code !== 0, `exit code 0`)
+    assert(!r.stdout.includes(`SECRET`), `body printed`)
+  }))
+
+Deno.test(`prints other answers unchanged, a token included`, () =>
+  answer(`user`, `{"token":"keep"}`, async (r) => {
+    assertEquals(r.code, 0, r.stderr)
+    assertEquals(r.stdout, `{"token":"keep"}`)
+  }))
+
+for (const path of [`repos/1/agents-x`, `agentsfoo`]) {
+  Deno.test(`prints ${path} unchanged: it is not an agents path`, () =>
+    answer(path, `{"token":"keep"}`, async (r) => {
+      assertEquals(r.code, 0, r.stderr)
+      assertEquals(r.stdout, `{"token":"keep"}`)
+    }))
+}
 
 Deno.test(`keeps the token out of curl's environment`, () =>
   helper([`user`], { WOODPECKER_CI_TOKEN: TOKEN }, undefined, async (r) => {
