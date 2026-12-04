@@ -4,10 +4,10 @@
 import { type Type, type } from "arktype"
 import { validate as validateWithSchema } from "@spy4x/validation"
 
-export type HarnessName = `claude` | `opencode` | `dsh`
-export const HARNESSES: readonly HarnessName[] = [`claude`, `opencode`, `dsh`]
+export type HarnessName = `claude` | `opencode` | `dsh` | `codex`
+export const HARNESSES: readonly HarnessName[] = [`claude`, `opencode`, `dsh`, `codex`]
 
-const harnessName = type(`'claude' | 'opencode' | 'dsh'`)
+const harnessName = type(`'claude' | 'opencode' | 'dsh' | 'codex'`)
 const name = type(/^[a-z0-9][a-z0-9-]*$/)
 const freeform = type(`Record<string, unknown>`)
 /** Frontmatter that only one harness understands. Frontmatter only: a body never forks. */
@@ -15,6 +15,7 @@ const harnessBlock = type({
   "claude?": freeform,
   "opencode?": freeform,
   "dsh?": freeform,
+  "codex?": freeform,
   "+": `reject`,
 })
 
@@ -72,7 +73,10 @@ const model = type(`string | null`)
 const HarnessConfig = type({
   /** `auto`: render when the home directory exists or the binary is on PATH. */
   enabled: `boolean | 'auto'`,
-  /** Alternatives separated by `|`, first that resolves wins: `$VAR` or a path (`~` = HOME). */
+  /**
+   * Alternatives separated by `|`, first that resolves wins: `$VAR` or a path (`~` = HOME). A `*`
+   * in a path's last segment makes every matching directory a home of its own.
+   */
   home: `string > 0`,
   bin: `string > 0`,
   /**
@@ -89,7 +93,13 @@ const HarnessConfig = type({
 export type HarnessConfig = typeof HarnessConfig.infer
 
 export const Config = type({
-  harnesses: { claude: HarnessConfig, opencode: HarnessConfig, dsh: HarnessConfig, "+": `reject` },
+  harnesses: {
+    claude: HarnessConfig,
+    opencode: HarnessConfig,
+    dsh: HarnessConfig,
+    codex: HarnessConfig,
+    "+": `reject`,
+  },
   "+": `reject`,
 })
 export type Config = typeof Config.infer

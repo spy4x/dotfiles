@@ -16,6 +16,24 @@
       "merge": ["opencode.json"],
       "tiers": { "cheap": "vendor/small", "standard": null, "strong": null, "strongest": null }
     },
-    "dsh": { "enabled": true, "home": "$DSH_HOME|~/.dsh", "bin": "dsh", "merge": ["settings.yaml"] }
+    "dsh": {
+      "enabled": true,
+      "home": "$DSH_HOME|~/.dsh",
+      "bin": "dsh",
+      "merge": ["settings.yaml"]
+    },
+    // One home per matching directory: none until a test makes one.
+    "codex": {
+      "enabled": true,
+      "home": "$CODEX_HOME|~/.config/codex-*",
+      "bin": "codex",
+      "merge": [],
+      "tiers": {
+        "cheap": "vendor/mini",
+        "standard": null,
+        "strong": "vendor/big",
+        "strongest": "vendor/big"
+      }
+    }
   }
 }

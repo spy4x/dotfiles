@@ -1,0 +1,5 @@
+name = "checker"
+description = "Read-only checker; reports, never edits."
+model = "vendor/big"
+model_reasoning_effort = "high"
+developer_instructions = "You check things.\n\nYou never edit.\n"

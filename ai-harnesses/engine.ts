@@ -1,11 +1,12 @@
 // Turns rendered files into a plan of filesystem operations against each harness home, and applies
 // it.
 
-import { dirname, join, resolve } from "jsr:@std/path@^1.0.0"
+import { basename, dirname, globToRegExp, join, resolve } from "jsr:@std/path@^1.0.0"
 import { parse as parseJsonc } from "jsr:@std/jsonc@^1.0.0"
 import { parse as parseYaml, stringify as stringifyYaml } from "jsr:@std/yaml@1.2.0"
 import type { Adapter, RenderedFile } from "./adapters/shared.ts"
 import { claude } from "./adapters/claude.ts"
+import { codex } from "./adapters/codex.ts"
 import { dsh } from "./adapters/dsh.ts"
 import { opencode } from "./adapters/opencode.ts"
 import { denoFileSystem } from "@spy4x/platform/server"
@@ -19,7 +20,7 @@ import {
 } from "./schema.ts"
 import type { Source } from "./source.ts"
 
-export const ADAPTERS: Record<HarnessName, Adapter> = { claude, opencode, dsh }
+export const ADAPTERS: Record<HarnessName, Adapter> = { claude, opencode, dsh, codex }
 
 /** Lists what the engine wrote into a harness home, so only those files are ever removed. */
 export const MANIFEST = `.dotfiles-sync.json`
@@ -30,6 +31,8 @@ type Action = `skip` | `write` | `remove`
 /** A harness that is enabled on this machine, with its home resolved. */
 export interface Target {
   name: HarnessName
+  /** Names the target in output: the harness, plus the home's folder for per-account homes. */
+  label: string
   home: string
   /** Where the harness keeps user-scope MCP servers, when it has a file for them. */
   mcpFile?: string
@@ -79,6 +82,22 @@ export function resolveHome(spec: string, env: Env): string {
   throw new Error(`home "${spec}" resolves to nothing`)
 }
 
+/**
+ * Every home `spec` names. Like `resolveHome`, except that a path whose last segment holds a `*`
+ * (`~/.config/codex-*`, one folder per account) stands for every directory it matches, sorted:
+ * none, one or several. A set `$VAR` before it still wins as the one home.
+ */
+export async function resolveHomes(spec: string, env: Env): Promise<string[]> {
+  const home = resolveHome(spec, env)
+  if (!basename(home).includes(`*`)) return [home]
+  const pattern = globToRegExp(basename(home))
+  const parent = dirname(home)
+  return (await denoFileSystem.readDir(parent))
+    .filter((entry) => entry.isDirectory && pattern.test(entry.name))
+    .map((entry) => join(parent, entry.name))
+    .sort()
+}
+
 async function exists(path: string): Promise<boolean> {
   return await Deno.lstat(path).then(() => true, () => false)
 }
@@ -95,14 +114,19 @@ export async function detect(config: Config, env: Env): Promise<Target[]> {
   const found: Target[] = []
   for (const name of HARNESSES) {
     const harness = config.harnesses[name]
-    const home = resolveHome(harness.home, env)
-    const enabled = harness.enabled === `auto`
-      ? await exists(home) || await onPath(harness.bin, env)
-      : harness.enabled
-    if (!enabled) continue
-    const userHome = env.get(`HOME`) ?? ``
-    const mcpFile = harness.mcpFile ? resolveHome(harness.mcpFile, env) : undefined
-    found.push({ name, home, mcpFile, userHome, config: harness })
+    // A harness with one home per account names the home in every label, so two accounts'
+    // changes stay apart in the output: `codex[codex-work] AGENTS.md`.
+    const perAccount = harness.home.includes(`*`)
+    for (const home of await resolveHomes(harness.home, env)) {
+      const enabled = harness.enabled === `auto`
+        ? await exists(home) || await onPath(harness.bin, env)
+        : harness.enabled
+      if (!enabled) continue
+      const userHome = env.get(`HOME`) ?? ``
+      const mcpFile = harness.mcpFile ? resolveHome(harness.mcpFile, env) : undefined
+      const label = perAccount ? `${name}[${basename(home)}]` : name
+      found.push({ name, label, home, mcpFile, userHome, config: harness })
+    }
   }
   return found
 }
@@ -225,13 +249,13 @@ export async function planTarget(target: Target, rendered: RenderedFile[]): Prom
   const copied: string[] = []
   const seen = new Set<string>()
   for (const file of rendered) {
-    if (seen.has(file.path)) throw new Error(`${target.name}: two items render ${file.path}`)
+    if (seen.has(file.path)) throw new Error(`${target.label}: two items render ${file.path}`)
     seen.add(file.path)
     if (file.at === `mcpFile` && !target.mcpFile) {
-      throw new Error(`${target.name}: config has no mcpFile for the MCP servers`)
+      throw new Error(`${target.label}: config has no mcpFile for the MCP servers`)
     }
     const path = file.at === `mcpFile` ? target.mcpFile! : join(target.home, file.path)
-    const label = `${target.name} ${file.path}`
+    const label = `${target.label} ${file.path}`
     if (file.merge) {
       ops.push(await planMerge(`${label} (merge of tracked keys)`, path, file))
     } else {
@@ -244,7 +268,7 @@ export async function planTarget(target: Target, rendered: RenderedFile[]): Prom
     const path = join(target.home, rel)
     if (await exists(path)) {
       ops.push({
-        label: `${target.name} ${rel}`,
+        label: `${target.label} ${rel}`,
         path,
         action: `remove`,
         reason: `no longer tracked`,
@@ -253,7 +277,7 @@ export async function planTarget(target: Target, rendered: RenderedFile[]): Prom
     }
   }
   const manifest = JSON.stringify({ files: copied.sort() }, null, 2) + `\n`
-  ops.push(await planCopy(`${target.name} sync manifest`, manifestPath, manifest))
+  ops.push(await planCopy(`${target.label} sync manifest`, manifestPath, manifest))
   return ops
 }
 

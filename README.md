@@ -16,7 +16,8 @@
 
 </div>
 
-I run several AI coding agents at once, in Claude Code, OpenCode and DSH (a DeepSeek harness).
+I run several AI coding agents at once, in Claude Code, OpenCode, DSH (a DeepSeek harness) and
+Codex.
 Their rules, skills, agents and settings are written once, in `ai-harnesses/`, and
 `deno task ai` renders them into the format each harness reads. `deno task ai --check` writes
 nothing: it compares what every harness on this machine reads with what is committed, and
@@ -31,7 +32,7 @@ is applied here.
 
 - **One rules file, every harness.** [`ai-harnesses/AGENTS.md`](ai-harnesses/AGENTS.md) holds
   the global rules: autonomy, Git flow, secrets, cleanup, subagent orchestration. It becomes
-  Claude Code's `CLAUDE.md` and OpenCode's and DSH's `AGENTS.md`, byte for byte.
+  Claude Code's `CLAUDE.md` and the `AGENTS.md` of OpenCode, DSH and Codex, byte for byte.
 - **Agents and skills, written once.** [The agents](ai-harnesses/agents/) and
   [skills](ai-harnesses/skills/) in one harness-neutral format. Validated frontmatter picks a
   model tier and effort per agent; each adapter renders its harness's format, covered by golden

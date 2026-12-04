@@ -6,6 +6,7 @@ import {
   detect,
   type Env,
   loadConfig,
+  MANIFEST,
   mergeSettings,
   type Op,
   plan,
@@ -343,6 +344,82 @@ Deno.test(`CLAUDE_CONFIG_DIR moves the file that holds the MCP servers`, async (
       [`lookup`],
     )
     assertEquals(await Deno.lstat(CLAUDE_JSON(home)).catch(() => null), null)
+  } finally {
+    await cleanup()
+  }
+})
+
+const codexHomes = (targets: Target[]) =>
+  targets.filter((target) => target.name === `codex`).map((target) => [target.label, target.home])
+
+Deno.test(`a glob home becomes one target per matching directory, and a file is no home`, async () => {
+  const { home, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    const dotConfig = join(home, `.config`)
+    await Deno.mkdir(join(dotConfig, `codex-work`), { recursive: true })
+    await Deno.mkdir(join(dotConfig, `codex-alt`))
+    await Deno.mkdir(join(dotConfig, `opencode`))
+    await write(join(dotConfig, `codex-notes`), `a file, not an account\n`)
+    assertEquals(codexHomes(await detect(config, envOf({ HOME: home }))), [
+      [`codex[codex-alt]`, join(dotConfig, `codex-alt`)],
+      [`codex[codex-work]`, join(dotConfig, `codex-work`)],
+    ])
+  } finally {
+    await cleanup()
+  }
+})
+
+Deno.test(`a glob home that matches nothing yields no target, even with the binary installed`, async () => {
+  const { home, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    config.harnesses.codex.enabled = `auto`
+    const bin = join(home, `bin`)
+    await write(join(bin, `codex`), ``)
+    assertEquals(codexHomes(await detect(config, envOf({ HOME: home, PATH: bin }))), [])
+  } finally {
+    await cleanup()
+  }
+})
+
+Deno.test(`a set CODEX_HOME wins over the glob as the one home`, async () => {
+  const { home, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    await Deno.mkdir(join(home, `.config`, `codex-work`), { recursive: true })
+    const chosen = join(home, `.config`, `codex-alt`)
+    assertEquals(codexHomes(await detect(config, envOf({ HOME: home, CODEX_HOME: chosen }))), [
+      [`codex[codex-alt]`, chosen],
+    ])
+  } finally {
+    await cleanup()
+  }
+})
+
+Deno.test(`two codex homes each get the files and a manifest of their own`, async () => {
+  const { home, source, cleanup } = await fixture()
+  try {
+    const config = await loadConfig(join(FIXTURES, `config.jsonc`))
+    const homes = [`codex-alt`, `codex-work`].map((name) => join(home, `.config`, name))
+    for (const dir of homes) await Deno.mkdir(dir, { recursive: true })
+    const targets = (await detect(config, envOf({ HOME: home })))
+      .filter((target) => target.name === `codex`)
+    const ops = await plan(source, targets)
+    assertEquals(
+      ops.filter((op) => op.label.endsWith(`AGENTS.md`)).map((op) => op.label),
+      [`codex[codex-alt] AGENTS.md`, `codex[codex-work] AGENTS.md`],
+    )
+    await apply(ops)
+    for (const dir of homes) {
+      const manifest = JSON.parse(await Deno.readTextFile(join(dir, MANIFEST)))
+      assertEquals(manifest.files.includes(`agents/checker.toml`), true)
+      assertEquals(manifest.files.includes(`skills/deploy/agents/openai.yaml`), true)
+    }
+    await Deno.remove(join(homes[0], `AGENTS.md`))
+    assertEquals(pending(await plan(source, targets)).map((op) => op.label), [
+      `codex[codex-alt] AGENTS.md`,
+    ])
   } finally {
     await cleanup()
   }

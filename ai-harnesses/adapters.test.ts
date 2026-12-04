@@ -1,5 +1,6 @@
-import { assertEquals } from "jsr:@std/assert@1.0.19"
+import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.19"
 import { dirname, join, relative } from "jsr:@std/path@^1.0.0"
+import { parse as parseToml } from "jsr:@std/toml@1.0.11"
 import { ADAPTERS, loadConfig } from "./engine.ts"
 import { HARNESSES } from "./schema.ts"
 import { listFiles, loadSource } from "./source.ts"
@@ -43,12 +44,41 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
     Object.fromEntries(
       ADAPTERS[harness].render(source, config.harnesses[harness])
         .filter((file) => file.path.includes(`.json`) || file.path.includes(`.y`))
-        .filter((file) => !file.path.startsWith(`.agent-presets/`))
+        .filter((file) =>
+          !file.path.startsWith(`.agent-presets/`) && !file.path.startsWith(`skills/`)
+        )
         .map((file) => [file.path, file.merge ?? `copy`]),
     )
   assertEquals(kinds(`claude`), { "settings.json": `json`, ".claude.json": `json` })
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
+  assertEquals(kinds(`codex`), {})
+})
+
+Deno.test(`codex makes only user-invoked skills explicit-only, through agents/openai.yaml`, () => {
+  const policies = ADAPTERS.codex.render(source, config.harnesses.codex)
+    .filter((file) => file.path.endsWith(`/agents/openai.yaml`))
+  assertEquals(policies.map((file) => file.path), [`skills/deploy/agents/openai.yaml`])
+  assertEquals(policies[0].content, `policy:\n  allow_implicit_invocation: false\n`)
+})
+
+Deno.test(`codex renders max effort as xhigh and keeps every other effort`, () => {
+  const efforts = Object.fromEntries(
+    ADAPTERS.codex.render(source, config.harnesses.codex)
+      .filter((file) => file.path.startsWith(`agents/`))
+      .map((file) => [file.path, parseToml(file.content).model_reasoning_effort]),
+  )
+  assertEquals(efforts, { "agents/checker.toml": `high`, "agents/deep-thinker.toml": `xhigh` })
+})
+
+Deno.test(`codex refuses a primary agent, which it cannot run`, () => {
+  const primary = source.agents.find((agent) => agent.meta.mode === `primary`)!
+  const lead = { ...primary, meta: { ...primary.meta, targets: undefined } }
+  assertThrows(
+    () => ADAPTERS.codex.render({ ...source, agents: [lead] }, config.harnesses.codex),
+    Error,
+    `Codex has no primary agents`,
+  )
 })
 
 Deno.test(`hook scripts ship only while the tracked Claude settings wire them up`, () => {
