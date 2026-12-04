@@ -317,7 +317,7 @@ interface GitCommand {
 
 /** Reads `git [global options] <subcommand> <args>`, or undefined when `words` is no git call. */
 function gitCommand(words: string[]): GitCommand | undefined {
-  if ((words[0] ?? ``).split(`/`).pop() !== `git`) return undefined
+  if ((words[0] ?? ``).replace(/^\\/, ``).split(`/`).pop() !== `git`) return undefined
   const dirs: string[] = []
   const settings: string[] = []
   let i = 1
@@ -379,13 +379,21 @@ function pushesToMain(git: GitCommand): boolean {
 }
 
 /**
- * Whether `dir` is the ai-memory main checkout or inside it: its README lets some edits go
- * straight to `main`. Its worktrees live elsewhere and stay refused.
+ * Main checkouts whose own rules send some commits straight to `main`: ai-memory's README
+ * "Rules" and upwork-guide's `AGENTS.md` "Commits". Paths are relative to home.
  */
-function inMemoryCheckout(dir: string | undefined, home: string | undefined): boolean {
+const DIRECT_TO_MAIN = [`sync/code/ai-memory`, `sync/code/upwork-guide`]
+
+/**
+ * Whether `dir` is one of the {@link DIRECT_TO_MAIN} main checkouts or inside one. Their
+ * worktrees live elsewhere and stay refused.
+ */
+function inDirectCheckout(dir: string | undefined, home: string | undefined): boolean {
   if (dir === undefined || !home) return false
-  const memory = resolved(`${home}/sync/code/ai-memory`, {})
-  return dir === memory || dir.startsWith(`${memory}/`)
+  return DIRECT_TO_MAIN.some((path) => {
+    const checkout = resolved(`${home}/${path}`, {})
+    return dir === checkout || dir.startsWith(`${checkout}/`)
+  })
 }
 
 /**
@@ -393,7 +401,7 @@ function inMemoryCheckout(dir: string | undefined, home: string | undefined): bo
  * running"): `rm` and `rmdir` take only literal paths, never a critical one, no `find /` and no
  * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`, no
  * command sets `push.default`, and no `git push` names `main` or `master` as its destination,
- * except from the ai-memory main checkout (after a `cd` earlier in the command, or with `-C`).
+ * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or with `-C`).
  * Claude Code stops for approval on critical paths and some substitutions even in bypass mode;
  * a refusal instead tells the agent how to retry. Best effort: it reads the command's words, not
  * what the shell would expand.
@@ -455,11 +463,11 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
         (base, next) => resolved(next, { cwd: base, home: where.home }),
         cwd,
       )
-      if (!inMemoryCheckout(dir, where.home)) {
+      if (!inDirectCheckout(dir, where.home)) {
         return {
           deny: `Never push to the default branch (\`main\` or \`master\`): push the branch with ` +
-            `\`git push origin HEAD\` and merge by PR (git-flow skill, "Merge"). The ai-memory ` +
-            `main checkout's direct commits are the one exception.`,
+            `\`git push origin HEAD\` and merge by PR (git-flow skill, "Merge"). Only the main ` +
+            `checkouts of ai-memory and upwork-guide push straight to \`main\`, as their rules say.`,
         }
       }
     }

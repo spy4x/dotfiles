@@ -750,7 +750,7 @@ test(`allows a git push to a branch, a tag or with no refspec`, () => {
   ) expect(bashVerdict(command, WHERE).deny, command).toBeUndefined()
 })
 
-test(`allows a push to main only from the ai-memory main checkout`, () => {
+test(`allows a push to main from the ai-memory main checkout`, () => {
   const memory = { cwd: `/home/u/sync/code/ai-memory`, home: `/home/u` }
   expect(bashVerdict(`git push origin main`, memory).deny).toBeUndefined()
   expect(
@@ -779,6 +779,17 @@ test(`allows a push to main only from the ai-memory main checkout`, () => {
       [`git -C ~/sync/code/ai-memory push origin main`, { cwd: `/x` }],
     ] as const
   ) expect(bashVerdict(command, where).deny, command).toContain(`default branch`)
+})
+
+test(`allows a push to main from the upwork-guide main checkout, whose rules ask for it`, () => {
+  const guide = { cwd: `/home/u/sync/code/upwork-guide`, home: `/home/u` }
+  expect(bashVerdict(`git push origin main`, guide).deny).toBeUndefined()
+  expect(bashVerdict(`git push origin main`, { ...guide, cwd: `${guide.cwd}-old` }).deny)
+    .toContain(`upwork-guide`)
+})
+
+test(`refuses a push to main through a backslash-escaped git`, () => {
+  expect(bashVerdict(`\\git push origin main`, WHERE).deny).toContain(`default branch`)
 })
 
 test(`refuses gh pr merge with --admin`, () => {
