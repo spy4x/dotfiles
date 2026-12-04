@@ -28,13 +28,14 @@
       "bin": "dsh",
       "merge": ["settings.yaml"]
     },
-    // One home per account (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own.
-    // The tiers match ringmaster's `CODEX_MODELS`.
+    // `~/.codex` for `codex login` in a shell, plus one home per ringmaster account
+    // (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own. A set `$CODEX_HOME` is
+    // the one home. The tiers match ringmaster's `CODEX_MODELS`.
     "codex": {
       "enabled": "auto",
-      "home": "$CODEX_HOME|~/.config/codex-*",
+      "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": [],
+      "merge": ["config.toml"],
       "tiers": {
         "cheap": "gpt-6.1-terra",
         "standard": "gpt-6.2-sol",

@@ -75,9 +75,10 @@ const HarnessConfig = type({
   enabled: `boolean | 'auto'`,
   /**
    * Alternatives separated by `|`, first that resolves wins: `$VAR` or a path (`~` = HOME). A `*`
-   * in a path's last segment makes every matching directory a home of its own.
+   * in a path's last segment makes every matching directory a home of its own. A list names
+   * several homes, all rendered; a `$VAR` set in any of them wins as the one home.
    */
-  home: `string > 0`,
+  home: `string > 0 | string[] > 0`,
   bin: `string > 0`,
   /**
    * Where the harness keeps user-scope MCP servers when that is outside `home`: same `$VAR|path`
