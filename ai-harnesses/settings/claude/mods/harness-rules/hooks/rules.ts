@@ -304,17 +304,118 @@ function criticalKind(path: string, where: Where): string | undefined {
   return undefined
 }
 
+/** Git's global options that take the next word as their value: `git -C <dir> push`. */
+const GIT_VALUE_OPTIONS = [`-C`, `-c`, `--git-dir`, `--work-tree`]
+
+/** A git command split around its subcommand, with the `-C` dirs and `-c` settings before it. */
+interface GitCommand {
+  readonly sub: string
+  readonly args: string[]
+  readonly dirs: string[]
+  readonly settings: string[]
+}
+
+/** Reads `git [global options] <subcommand> <args>`, or undefined when `words` is no git call. */
+function gitCommand(words: string[]): GitCommand | undefined {
+  if ((words[0] ?? ``).replace(/^\\/, ``).split(`/`).pop() !== `git`) return undefined
+  const dirs: string[] = []
+  const settings: string[] = []
+  let i = 1
+  while (words[i]?.startsWith(`-`)) {
+    const option = words[i] ?? ``
+    if (GIT_VALUE_OPTIONS.includes(option)) {
+      if (option === `-C`) dirs.push(words[i + 1] ?? ``)
+      if (option === `-c`) settings.push(words[i + 1] ?? ``)
+      i += 2
+    } else i++
+  }
+  const sub = words[i]
+  return sub === undefined ? undefined : { sub, args: words.slice(i + 1), dirs, settings }
+}
+
+/** `git config` options that take the next word as their value. */
+const CONFIG_VALUE_OPTIONS = [`-f`, `--file`, `--blob`, `-t`, `--type`, `--default`, `--comment`]
+
+/**
+ * Whether a git call sets `push.default`: `git config [options] push.default <value>`, `git
+ * config set …`, or `git -c push.default=<value>`. Reading and unsetting it are fine.
+ */
+function setsPushDefault(git: GitCommand): boolean {
+  const isKey = (word: string) => word.toLowerCase() === `push.default`
+  if (git.settings.some((setting) => isKey(setting.split(`=`)[0] ?? ``))) return true
+  if (git.sub !== `config`) return false
+  const positional: string[] = []
+  for (let i = 0; i < git.args.length; i++) {
+    const word = git.args[i] ?? ``
+    if (/^(?:--get|--unset|--list$|-l$|--remove-section|--rename-section)/.test(word)) return false
+    if (CONFIG_VALUE_OPTIONS.includes(word)) i++
+    else if (!word.startsWith(`-`)) positional.push(word)
+  }
+  if ([`get`, `unset`, `list`].includes(positional[0] ?? ``)) return false
+  if (positional[0] === `set`) positional.shift()
+  return isKey(positional[0] ?? ``) && positional.length >= 2
+}
+
+/** `git push` options that take the next word as their value. */
+const PUSH_VALUE_OPTIONS = [`--repo`, `-o`, `--push-option`, `--receive-pack`, `--exec`]
+
+/**
+ * Whether a `git push` names `main` or `master` as a destination: `main`, `+main`, `HEAD:main`,
+ * `refs/heads/main`, `:main` or `--delete main`. Tags and other branches do not count.
+ */
+function pushesToMain(git: GitCommand): boolean {
+  if (git.sub !== `push`) return false
+  const positional: string[] = []
+  for (let i = 0; i < git.args.length; i++) {
+    const word = git.args[i] ?? ``
+    if (PUSH_VALUE_OPTIONS.includes(word)) i++
+    else if (!word.startsWith(`-`)) positional.push(word)
+  }
+  // The first word is the remote; the refspecs follow it.
+  return positional.slice(1).some((refspec) => {
+    const destination = refspec.replace(/^\+/, ``).split(`:`).pop() ?? ``
+    return [`main`, `master`].includes(destination.replace(/^refs\/heads\//, ``))
+  })
+}
+
+/**
+ * Main checkouts whose own rules send some commits straight to `main`: ai-memory's README
+ * "Rules" and upwork-guide's `AGENTS.md` "Commits". Paths are relative to home.
+ */
+const DIRECT_TO_MAIN = [`sync/code/ai-memory`, `sync/code/upwork-guide`]
+
+/**
+ * Whether `dir` is one of the {@link DIRECT_TO_MAIN} main checkouts or inside one. Their
+ * worktrees live elsewhere and stay refused.
+ */
+function inDirectCheckout(dir: string | undefined, home: string | undefined): boolean {
+  if (dir === undefined || !home) return false
+  return DIRECT_TO_MAIN.some((path) => {
+    const checkout = resolved(`${home}/${path}`, {})
+    return dir === checkout || dir.startsWith(`${checkout}/`)
+  })
+}
+
 /**
  * Judges a Bash command against the cleanup rules in the global CLAUDE.md ("Leave nothing
  * running"): `rm` and `rmdir` take only literal paths, never a critical one, no `find /` and no
- * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`.
+ * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`, no
+ * command sets `push.default`, and no `git push` names `main` or `master` as its destination,
+ * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or
+ * with `-C`).
  * Claude Code stops for approval on critical paths and some substitutions even in bypass mode;
  * a refusal instead tells the agent how to retry. Best effort: it reads the command's words, not
  * what the shell would expand.
  */
 export function bashVerdict(command: string, where: Where = {}): Verdict {
+  // The directory the next command runs in, followed through each `cd` in the command.
+  let cwd = where.cwd ? resolved(where.cwd, {}) : undefined
   for (const words of commandsOf(command).map(commandProper)) {
     const name = (words[0] ?? ``).replace(/^\\/, ``).split(`/`).pop()
+    if (name === `cd`) {
+      const target = words.slice(1).find((word) => !word.startsWith(`-`)) ?? `~`
+      cwd = resolved(target, { cwd, home: where.home })
+    }
     if (name === `rm` || name === `rmdir`) {
       const paths = words.slice(1).filter((word) => !word.startsWith(`-`))
       if (paths.some((path) => /[$`]/.test(path))) {
@@ -347,6 +448,28 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
       return {
         deny: `Never \`git push --no-verify\`: the pre-push hook refuses a push while ` +
           `\`deno task check\` is red. Fix the check, then push (git-flow skill, "Pre-push hook").`,
+      }
+    }
+    const git = gitCommand(words)
+    if (git && setsPushDefault(git)) {
+      return {
+        deny:
+          `Never set \`push.default\`: with \`upstream\` and a branch tracking \`origin/main\`, ` +
+          `a bare \`git push\` lands on \`main\`. Push with \`~/sync/code/dotfiles/tools/ship.sh ` +
+          `pr\` or \`git push origin HEAD\` (git-flow skill, "Creating a worktree").`,
+      }
+    }
+    if (git && pushesToMain(git)) {
+      const dir = git.dirs.reduce<string | undefined>(
+        (base, next) => resolved(next, { cwd: base, home: where.home }),
+        cwd,
+      )
+      if (!inDirectCheckout(dir, where.home)) {
+        return {
+          deny: `Never push to the default branch (\`main\` or \`master\`): push the branch with ` +
+            `\`git push origin HEAD\` and merge by PR (git-flow skill, "Merge"). Only the main ` +
+            `checkouts of ai-memory and upwork-guide push straight to \`main\`, as their rules say.`,
+        }
       }
     }
     // The gh shim holds the merge lock (spy4x/dotfiles#435), and a path skips the shim.

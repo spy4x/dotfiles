@@ -663,6 +663,135 @@ test(`refuses git push --no-verify and allows a plain push`, () => {
   expect(bashVerdict(`git commit --no-verify -m x`).deny).toBeUndefined()
 })
 
+test(`refuses setting push.default in any scope or spelling`, () => {
+  for (
+    const command of [
+      `git config push.default upstream`,
+      `git config --global push.default current`,
+      `git config --local push.default upstream`,
+      `git config --system push.default upstream`,
+      `git config --file x push.default upstream`,
+      `git config -f x Push.Default upstream`,
+      `git config --add push.default upstream`,
+      `git config --replace-all push.default upstream`,
+      `git config set push.default upstream`,
+      `git config set --global push.default upstream`,
+      `git -C /r config push.default upstream`,
+      `git -c x=y config PUSH.DEFAULT upstream`,
+      `sudo -n git config --system push.default upstream`,
+      `cd /r && timeout 5 git config push.default upstream`,
+      `git -c push.default=upstream push`,
+      `git -c Push.Default=current push origin x`,
+    ]
+  ) expect(bashVerdict(command).deny, command).toContain(`push.default`)
+})
+
+test(`allows reading and unsetting push.default`, () => {
+  for (
+    const command of [
+      `git config push.default`,
+      `git config --global push.default`,
+      `git config --get push.default`,
+      `git config --get-all push.default`,
+      `git config get push.default`,
+      `git config get --global push.default`,
+      `git config --unset push.default`,
+      `git config --global --unset-all push.default`,
+      `git config unset push.default`,
+      `git config --list`,
+      `git config user.name x`,
+      `git -c user.name=x commit -m push.default`,
+    ]
+  ) expect(bashVerdict(command).deny, command).toBeUndefined()
+})
+
+test(`refuses a git push whose destination is main or master`, () => {
+  for (
+    const command of [
+      `git push origin main`,
+      `git push origin master`,
+      `git push origin feat/x:main`,
+      `git push origin HEAD:main`,
+      `git push origin +main`,
+      `git push origin +HEAD:main`,
+      `git push origin refs/heads/main`,
+      `git push origin HEAD:refs/heads/main`,
+      `git push origin --delete main`,
+      `git push -d origin main`,
+      `git push origin :main`,
+      `git push -u origin x main`,
+      `git push --force-with-lease origin HEAD:main`,
+      `git push --repo origin origin main`,
+      `git -C /r push origin main`,
+      `git -c x=y push origin main`,
+      `deno task check && sudo git push origin main`,
+    ]
+  ) expect(bashVerdict(command, WHERE).deny, command).toContain(`default branch`)
+})
+
+test(`allows a git push to a branch, a tag or with no refspec`, () => {
+  for (
+    const command of [
+      `git push`,
+      `git push origin`,
+      `git push origin HEAD`,
+      `git push origin feat/x`,
+      `git push -u origin feat/x`,
+      `git push origin v1.2.3`,
+      `git push --tags`,
+      `git push origin --tags`,
+      `git push origin refs/tags/main`,
+      `git push origin main-fix`,
+      `git push origin feat/main`,
+      `git push origin main:feat/x`,
+      `git push origin --delete feat/x`,
+      `git log main && git push origin HEAD`,
+    ]
+  ) expect(bashVerdict(command, WHERE).deny, command).toBeUndefined()
+})
+
+test(`allows a push to main from the ai-memory main checkout`, () => {
+  const memory = { cwd: `/home/u/sync/code/ai-memory`, home: `/home/u` }
+  expect(bashVerdict(`git push origin main`, memory).deny).toBeUndefined()
+  expect(
+    bashVerdict(`git push origin HEAD:main`, { ...memory, cwd: `${memory.cwd}/decisions` }).deny,
+  )
+    .toBeUndefined()
+  expect(bashVerdict(`git -C ~/sync/code/ai-memory push origin main`, WHERE).deny).toBeUndefined()
+  expect(
+    bashVerdict(`git -C ../ai-memory push origin main`, {
+      ...WHERE,
+      cwd: `/home/u/sync/code/dotfiles`,
+    })
+      .deny,
+  )
+    .toBeUndefined()
+  expect(bashVerdict(`cd ~/sync/code/ai-memory && git push origin main`, WHERE).deny)
+    .toBeUndefined()
+  // Lookalikes and other checkouts stay refused.
+  for (
+    const [command, where] of [
+      [`git push origin main`, { ...memory, cwd: `/home/u/sync/code/ai-memory-old` }],
+      [`git push origin main`, { ...memory, cwd: `/home/u/sync/code/worktrees/ai-memory/x` }],
+      [`git push origin main`, { cwd: memory.cwd }],
+      [`git -C /home/u/sync/code/dotfiles push origin main`, memory],
+      [`cd /tmp && git push origin main`, memory],
+      [`git -C ~/sync/code/ai-memory push origin main`, { cwd: `/x` }],
+    ] as const
+  ) expect(bashVerdict(command, where).deny, command).toContain(`default branch`)
+})
+
+test(`allows a push to main from the upwork-guide main checkout, whose rules ask for it`, () => {
+  const guide = { cwd: `/home/u/sync/code/upwork-guide`, home: `/home/u` }
+  expect(bashVerdict(`git push origin main`, guide).deny).toBeUndefined()
+  expect(bashVerdict(`git push origin main`, { ...guide, cwd: `${guide.cwd}-old` }).deny)
+    .toContain(`upwork-guide`)
+})
+
+test(`refuses a push to main through a backslash-escaped git`, () => {
+  expect(bashVerdict(`\\git push origin main`, WHERE).deny).toContain(`default branch`)
+})
+
 test(`refuses gh pr merge with --admin`, () => {
   expect(bashVerdict(`gh pr merge 5 --repo a/b --squash --admin`).deny).toContain(`--admin`)
 })
