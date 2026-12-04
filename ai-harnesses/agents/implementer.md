@@ -39,6 +39,8 @@ explore the repo to guess them.
   loudly instead.
 - Stuck on an ambiguity → decide, write the decision and its reason into the PR body, keep going.
   Stuck on something outside your scope → stop and report it; do not widen the scope.
+- Another PR must merge before yours (a conflict, a dependency) → push, say so in your report and
+  stop. Never wait for it: the lead can merge or unblock it at once.
 
 ## Work economically
 
@@ -63,9 +65,11 @@ Everything you read stays in your context, and every later call pays for it agai
 - The `ship.sh` and batching bullets are a trial until 2026-12-05
   (`ai-memory/experiments/implementer-fewer-calls.md`).
 - Never run Lighthouse locally: CI measures it, and the `design-reviewer` checks it by hand.
-- Run a long check as `ship.sh check` through the harness's `run_in_background`: the harness
-  re-invokes you when it ends. If you must block on it, use one bounded loop on the harness output
-  file for the line `ship.sh` prints last, such as
+- Run every check in the foreground, with the Bash timeout at 600000 for a long one. Never end
+  your turn while a check runs: your turn's end is your report, so the lead gets your code without
+  its results. A check that may outlast 10 minutes goes through `run_in_background`, and you block
+  on it in the same turn with one bounded loop on the harness output file for the line `ship.sh`
+  prints last, such as
   `timeout 900 bash -c 'until grep -q "^log: " <output file>; do sleep 15; done'`, not `sleep 60`
   and a command after it: the harness refuses that form (`AGENTS.md`, "Every wait has a deadline").
 - Give `rm` and `rmdir` a literal path, never `"$S"` or `$(…)`: the hook refuses it. Delete a
