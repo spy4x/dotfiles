@@ -24,7 +24,7 @@ Read each chosen repository's `AGENTS.md` first: it may rule out a milestone, a 
 
 Stop at the first step that yields a candidate. A candidate is an issue the `wave` skill's search
 returns, after its skips: `manual`, `needs-decision`, an open PR by `spy4x`, a claim by another
-session, an outside author, an agent-filed issue nobody asked for.
+session, an outside author.
 
 1. **The nearest milestone.** List the open ones, due first; one without a date comes last: `gh api
    --paginate --slurp 'repos/{owner}/{repo}/milestones?state=open' | jq -r 'add | sort_by(.due_on ==
