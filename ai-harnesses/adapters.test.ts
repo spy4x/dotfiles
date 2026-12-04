@@ -62,7 +62,7 @@ Deno.test(`codex makes only user-invoked skills explicit-only, through agents/op
   assertEquals(policies[0].content, `policy:\n  allow_implicit_invocation: false\n`)
 })
 
-Deno.test(`codex renders max effort as xhigh and keeps every other effort`, () => {
+Deno.test(`codex renders max effort as xhigh and passes high through`, () => {
   const efforts = Object.fromEntries(
     ADAPTERS.codex.render(source, config.harnesses.codex)
       .filter((file) => file.path.startsWith(`agents/`))
