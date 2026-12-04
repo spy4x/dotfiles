@@ -266,6 +266,20 @@
     "name": "Brave Browser",
     "flatpak": "com.brave.Browser"
   },
+  // ChatGPT desktop app (with Codex), Linux preview, Fedora only; see the script.
+  {
+    "name": "ChatGPT",
+    "postInstallCommands": ["bash tools/install-chatgpt.sh"],
+    "architectures": ["x86_64", "aarch64"]
+  },
+  // Codex CLI. npm globals go to ~/.npm-global, which .zshenv puts on PATH.
+  {
+    "name": "Codex CLI",
+    "postInstallCommands": [
+      "npm config set prefix $HOME/.npm-global",
+      "npm install -g @openai/codex"
+    ]
+  },
   // Built from source: Fedora's whisper-cpp ships only libraries, no whisper-cli, and
   // whisper.cpp publishes no Linux binary. dnf installs the build tools; see docs/apps.md.
   {
