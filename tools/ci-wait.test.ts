@@ -127,11 +127,13 @@ Deno.test(`waits through pending until green`, async () => {
 
 Deno.test(`returns 2 at the deadline while pending, without a poll past it`, async () => {
   const r = await wait([one(`pending`)], {
-    env: { CI_WAIT_INTERVAL: `1`, CI_WAIT_DEADLINE: `1` },
+    // A deadline of 0 with a 1-second interval leaves room for exactly one poll however slow the
+    // machine is, so the count below depends on the script, never on the clock.
+    env: { CI_WAIT_INTERVAL: `1`, CI_WAIT_DEADLINE: `0` },
   })
   assertEquals(r.code, 2, r.stderr)
-  assertStringIncludes(r.stderr, `still pending after 1s`)
-  assertEquals(r.ghArgs.match(/\/status/g)?.length, 2)
+  assertStringIncludes(r.stderr, `still pending after 0s`)
+  assertEquals(r.ghArgs.match(/\/status/g)?.length, 1)
 })
 
 Deno.test(`returns 2 when the head has no statuses`, async () => {
