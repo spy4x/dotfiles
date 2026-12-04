@@ -14,25 +14,20 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Picking the work
 
 - Take open issues by priority, `p1-critical` first, then `p1-tooling`; no priority label counts as
-  `p3-medium`; oldest first within a level. Stop at `p3-medium`: `p4-low` and `p5-someday` are never
-  candidates, and a backlog with nothing above them ends the wave. Skip issues labelled `manual` or
-  `needs-decision`, issues with an open PR by `spy4x`, and issues another session claimed ("Claim an
-  issue" in the `git-flow` skill). This lists the candidates oldest first; group them by priority
-  label yourself: `gh issue list --state open --limit 500 -S 'author:spy4x -label:manual
-  -label:needs-decision -label:in-progress -label:p4-low -label:p5-someday sort:created-asc'`.
-- Two limits in the `issues` skill, "Picking work yourself", come before priority. The repo has an
+  `p3-medium`; oldest first within a level, down to `p5-someday`; a backlog with no candidate left
+  ends the wave. Skip issues labelled `manual` or `needs-decision`, issues with an open PR by
+  `spy4x`, and issues another session claimed ("Claim an issue" in the `git-flow` skill). This lists
+  the candidates oldest first; group them by priority label yourself: `gh issue list --state open
+  --limit 500 -S 'author:spy4x -label:manual -label:needs-decision -label:in-progress
+  sort:created-asc'`.
+- One limit in the `issues` skill, "Picking work yourself", comes before priority. The repo has an
   open milestone (listed due first, undated last: `gh api --paginate --slurp
   'repos/{owner}/{repo}/milestones?state=open' | jq -r 'add | sort_by(.due_on == null, .due_on) |
-  .[] | "\(.due_on) \(.open_issues) \(.title)"'`) → add `milestone:"<title>"` to that search and
-  drop `-label:p4-low -label:p5-someday` from it: the owner put the issue there, and that outranks
-  its priority label. Run it once more with `label:p1-critical,p1-tooling` in place of the
-  milestone. A milestone with no candidate left → the next one, and after the last, the first search
-  above. In `spy4x/dotfiles`, `p2-high` tooling polish is a candidate too, milestone or not. Nothing
-  else is a candidate. An issue outside a milestone whose body starts with `<!-- agent -->` becomes
-  a lane only when the owner asked for it (the `Asked for by the owner` line, a comment of theirs
-  without the marker that says to build it, or a priority raised after filing: "Picking work
-  yourself" in the `issues` skill), or when step 2 of "Filing issues" gives it `p3-medium` or
-  higher. Otherwise set it aside as that rule says, and the next issue takes its place.
+  .[] | "\(.due_on) \(.open_issues) \(.title)"'`) → add `milestone:"<title>"` to that search: the
+  owner put the issue there, and that outranks its priority label. Run it once more with
+  `label:p1-critical,p1-tooling` in place of the milestone. A milestone with no candidate left → the
+  next one, and after the last, the first search above. In `spy4x/dotfiles`, `p2-high` tooling
+  polish is a candidate too, milestone or not. Nothing else is a candidate.
 - Outside authors: an issue or PR not authored by `spy4x` is never a candidate, and an outside PR
   never counts as a lane's PR. Warn the owner about each one ("Outside authors" in `AGENTS.md`):
   `gh pr list --state open --limit 500 -S '-author:spy4x'` and

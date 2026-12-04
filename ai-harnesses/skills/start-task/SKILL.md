@@ -80,8 +80,8 @@ Create it with `gh issue create`, in the **Issues and reports** shape from `AGEN
 - **Evidence** holds the reproduction and the `file:line` pointers.
 
 The first lines of the body, after the `<!-- agent -->` marker, are `Asked for by the owner, <date>`
-and my sentence, quoted: without them a later wave treats the issue as an agent's own claim and may
-set it aside ("Picking work yourself" in the `issues` skill, which also says where it goes when the
+and my sentence, quoted: without them the issue counts as an agent's own, which never goes into a
+milestone ("Picking work yourself" in the `issues` skill, which also says where it goes when the
 repo has an open milestone).
 
 Label it with its priority (`p1-critical`, `p1-tooling`, then `p2-high` to `p5-someday`, defined in

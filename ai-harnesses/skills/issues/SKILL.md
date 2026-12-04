@@ -9,35 +9,31 @@ Part of the global rules (`AGENTS.md`, "Issues"); they bind as if written there.
 
 ## Picking work yourself
 
-A wave or "work through the backlog" → the `wave` skill. Any open issue at `p3-medium` or above is
-yours to take, highest priority first, unless it carries `manual` (blocked on me or another
-person) or `needs-decision` (waits on my answer): skip those until I remove the label. Two limits
-come before priority:
+A wave or "work through the backlog" → the `wave` skill. Any open issue is yours to take, highest
+priority first down to `p5-someday`, unless it carries `manual` (blocked on me or another person) or
+`needs-decision` (waits on my answer): skip those until I remove the label. One limit comes before
+priority:
 
-- A repo with an open milestone → the candidates are the issues in it (several open: the one due
-  first; none left to take there → the next, then the backlog), whatever their priority label, plus
-  any `p1-critical` or `p1-tooling` issue, plus, in `spy4x/dotfiles`, any `p2-high` tooling
-  polish. Nothing else is picked. An issue I asked for goes into the milestone it belongs to.
-  Never put an agent's own issue that does not count as asked for (below), or one at `p4-low` or
-  `p5-someday`, into a milestone.
-- Outside a milestone, an issue whose body starts with `<!-- agent -->` is a candidate only when I
-  asked for it or step 2 of "Filing issues" below gives it `p3-medium` or higher. I asked for it
-  when its next line is `Asked for by the owner, <date>`, when a comment of mine without the marker
-  says to build it, or when its priority was raised after filing (agents never raise one, the
-  library exception and an obstacle aside; an agent's raise to `p1-tooling` is no sign that I
-  asked). Any other is not built: it gets `p4-low`, a one-line comment with the
-  reason and the label it had, and a line under **Issues** in the report.
+A repo with an open milestone → the candidates are the issues in it (several open: the one due
+first; none left to take there → the next, then the backlog), whatever their priority label, plus
+any `p1-critical` or `p1-tooling` issue, plus, in `spy4x/dotfiles`, any `p2-high` tooling polish.
+Nothing else is picked. An issue I asked for goes into the milestone it belongs to. Never put an
+agent's own issue that does not count as asked for (below), or one at `p4-low` or `p5-someday`, into
+a milestone.
 
-The labels that gate work are mine. Never raise an issue's priority, never remove `manual`
-or `needs-decision`, and never remove `p4-low` or `p5-someday` except to raise an obstacle
-("Obstacles" below). One exception: ringmaster removes `needs-decision` when it posts an answer I
-gave on its dashboard, because that answer is mine. Besides setting an issue aside as above, your
-only label changes on an existing
-issue are adding `manual`, `needs-decision` or a missing type
-label, and the `in-progress` claim (the `git-flow` skill). An open issue you find blocked on me
-or another person, with neither label, gets the one "Filing issues" below would give it. Library
-exception to this paragraph: a library issue an app needs is built now in the app's wave, or put
-at `p2-high` in the library's nearest milestone.
+An issue counts as asked for when its line after the marker is `Asked for by the owner, <date>`,
+when a comment of mine without the marker says to build it, or when its priority was raised after
+filing (agents never raise one, the library exception and an obstacle aside; an agent's raise to
+`p1-tooling` is no sign that I asked).
+
+The labels that gate work are mine. Never raise an issue's priority, never remove `manual` or
+`needs-decision`, and never remove `p4-low` or `p5-someday` except to raise an obstacle ("Obstacles"
+below). One exception: ringmaster removes `needs-decision` when it posts an answer I gave on its
+dashboard, because that answer is mine. Your only label changes on an existing issue are adding
+`manual`, `needs-decision` or a missing type label, and the `in-progress` claim (the `git-flow`
+skill). An open issue you find blocked on me or another person, with neither label, gets the one
+"Filing issues" below would give it. Library exception to this paragraph: a library issue an app
+needs is built now in the app's wave, or put at `p2-high` in the library's nearest milestone.
 
 Priority labels, six levels:
 
@@ -46,10 +42,10 @@ Priority labels, six levels:
 - `p2-high`: work a project or consumer app needs, and tooling polish in `spy4x/dotfiles` (the
   tools, skills, hooks and settings agents work with) that removes no obstacle.
 - `p3-medium`: the default. An issue with no priority label is `p3-medium`.
-- `p4-low`: parked. An agent never picks it; I raise it when I want it.
-- `p5-someday`: ideas and nice-to-haves. Never picked either.
+- `p4-low`: small or rare work. Taken after every `p3-medium` issue.
+- `p5-someday`: ideas and nice-to-haves. Taken last.
 
-A backlog with nothing at `p3` or above is done: report it and stop. Never look for work below it.
+A backlog with no issue left to take is done: report it and stop.
 
 ## Filing issues
 
@@ -64,7 +60,7 @@ repository goes in your report. Before the final report:
    Drop what is false or already fixed.
 2. **Give it a priority.** Every finding that survived step 1 is filed, grouped as step 4 says,
    because a finding left in a report is lost. Only a finding about a repository outside `spy4x/*`
-   stays in the report. The priority says whether a wave builds it:
+   stays in the report. The priority sets the order a wave builds it in:
    - `p3-medium`, or higher only for a security or data-loss hole, the library exception or the
      tooling case below:
      - a security hole that someone other than the data's owner can trigger on purpose, however
@@ -78,9 +74,9 @@ repository goes in your report. Before the final report:
      - a small fix to what a person sees or reads (contrast, spacing, a wording, a wrong doc line).
    - `p1-tooling`: an obstacle ("Obstacles" below), in any `spy4x/*` repository.
    - `p2-high`: tooling polish in `spy4x/dotfiles` that removes no obstacle.
-   - `p4-low`, parked until I raise it: everything else that is true, such as a failure that needs
-     unusual input, rare timing or two faults at once, a missing test, a refactor or a nicer
-     name.
+   - `p4-low`, taken after every `p3-medium` issue: everything else that is true, such as a
+     failure that needs unusual input, rare timing or two faults at once, a missing test, a refactor
+     or a nicer name.
 
    Name what is at stake, or it is none of the `p3-medium` kinds. A security hole lets someone read
    or change data that is not theirs, act as another user, get in without credentials, run code, or
@@ -99,14 +95,13 @@ repository goes in your report. Before the final report:
    behaviour share it, and nothing else rides along. It takes that priority. Small fixes are grouped
    by kind: five contrast fixes on five screens are one issue, "fix contrast".
 
-Every issue you file gets a priority label and a type label. It also gets `needs-decision` when
-it waits on an answer only I may give (the "Ask only when" list in `AGENTS.md`; a choice you decide
+Every issue you file gets a priority label and a type label. It also gets `needs-decision` when it
+waits on an answer only I may give (the "Ask only when" list in `AGENTS.md`; a choice you decide
 yourself never gets it), and `manual` when it is blocked on me or another person in any other way:
-an action of mine, a client's reply, someone's access or review. My weekly review of parked and
-someday issues is no block. Type labels are the usual open-source ones (`bug`, `enhancement`,
-`documentation`, `refactoring`…); a type `spy4x/dotfiles` lacks is added there first.
-A repo without these labels → create them first, copying names, colours and descriptions from
-`spy4x/dotfiles`.
+an action of mine, a client's reply, someone's access or review. Type labels are the usual
+open-source ones (`bug`, `enhancement`, `documentation`, `refactoring`…); a type `spy4x/dotfiles`
+lacks is added there first. A repo without these labels → create them first, copying names, colours
+and descriptions from `spy4x/dotfiles`.
 
 An issue that must not start before a date carries the line `Not before: YYYY-MM-DD` (UTC) on its
 own line in the body, because the ringmaster queue holds an issue only on that line and dispatches
@@ -143,8 +138,8 @@ A product bug that users hit is no obstacle: it keeps its priority from "Filing 
 ## Features
 
 File a feature, component, export, option, package or integration that makes sense for the product
-even if nobody asked for it, at `p4-low` or `p5-someday` and without `manual`: I review new issues
-every week and raise or milestone the ones I want. Build one only once it counts as asked for
-("Picking work yourself"). When I ask for work in chat, feature or not, the session I asked writes
-the issue, and its first lines after the marker are `Asked for by the owner, <date>` and my
-sentence, quoted. Never add that line to an existing issue; a subagent never writes it.
+even if nobody asked for it, at `p4-low` or `p5-someday` and without `manual`. It is built in its
+turn, after every issue above it ("Picking work yourself"); I raise or milestone the ones I want
+sooner. When I ask for work in chat, feature or not, the session I asked writes the issue, and its
+first lines after the marker are `Asked for by the owner, <date>` and my sentence, quoted. Never add
+that line to an existing issue; a subagent never writes it.

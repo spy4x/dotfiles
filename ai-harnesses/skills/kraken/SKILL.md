@@ -24,7 +24,7 @@ Read each chosen repository's `AGENTS.md` first: it may rule out a milestone, a 
 
 Stop at the first step that yields a candidate. A candidate is an issue the `wave` skill's search
 returns, after its skips: `manual`, `needs-decision`, an open PR by `spy4x`, a claim by another
-session, an outside author, an agent-filed issue nobody asked for.
+session, an outside author.
 
 1. **The nearest milestone.** List the open ones, due first; one without a date comes last: `gh api
    --paginate --slurp 'repos/{owner}/{repo}/milestones?state=open' | jq -r 'add | sort_by(.due_on ==
@@ -33,12 +33,11 @@ session, an outside author, an agent-filed issue nobody asked for.
 2. **The next milestone.** The nearest one has no candidate left, or the repository's `AGENTS.md`
    forbids it → take the next one in that list that the repository allows, the same way. Say in
    the report which milestones you passed and why.
-3. **The backlog.** No milestone, or none with a candidate → the open issues at `p3-medium` and
-   above, highest priority level first: the `wave` skill's search without its `milestone:` filter.
+3. **The backlog.** No milestone, or none with a candidate → every open issue, highest priority
+   level first down to `p5-someday`: the `wave` skill's search without its `milestone:` filter.
    When a milestone is open, say in the report that it had no candidate. Within a level, the ones
    that rank highest by `direction.md`, "What matters", come first, then the oldest.
-4. **Nothing.** No candidate anywhere → report that the backlog is done and stop. Never look below
-   `p3-medium`, and never pick `p4-low` or `p5-someday` outside a milestone.
+4. **Nothing.** No candidate anywhere → report that the backlog is done and stop.
 
 Never change a gating label to make room ("Picking work yourself").
 

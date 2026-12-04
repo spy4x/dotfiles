@@ -50,7 +50,8 @@ A routine fix, a refactor, a dependency update or anything that needs inside kno
 interesting is none of these. Most sessions suggest nothing.
 
 A suggestion is one comment on the repository's open issue titled `Content ideas` (labels
-`marketing` and `p5-someday`; create it when it is missing):
+`marketing`, `p5-someday` and `manual`, because the owner picks from it and no wave builds it;
+create it when it is missing):
 
 - the title, worded as the question a person would type or ask;
 - why a stranger cares, in one line;
