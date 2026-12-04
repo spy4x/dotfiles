@@ -1,0 +1,6 @@
+name = "deep-thinker"
+description = "Thinks as hard as the model allows."
+model = "vendor/big"
+model_reasoning_effort = "xhigh"
+developer_instructions = "You think \"deeply\".\n\nThen you answer.\n"
+nickname_candidates = ["Ada","Grace"]

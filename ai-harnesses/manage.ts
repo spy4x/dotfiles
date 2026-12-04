@@ -25,7 +25,7 @@ async function main(): Promise<void> {
   if (dotGit?.isFile && !check) throw new Error(`run from the main checkout, after the merge`)
 
   const found = await detect(await loadConfig(join(root, `config.jsonc`)), Deno.env)
-  console.log(`Harnesses: ${found.map((t) => `${t.name} (${t.home})`).join(`, `) || `none`}`)
+  console.log(`Harnesses: ${found.map((t) => `${t.label} (${t.home})`).join(`, `) || `none`}`)
   const pending = (await plan(await loadSource(root), found)).filter((op) => op.action !== `skip`)
   for (const op of pending) console.log(`[${op.action.toUpperCase()}] ${op.label} (${op.reason})`)
 

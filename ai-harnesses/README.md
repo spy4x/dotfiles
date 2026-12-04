@@ -1,10 +1,10 @@
 # AI harness config
 
-Claude Code, OpenCode and DSH (the DeepSeek harness) get their global rules, skills, agents and
-settings from this directory. Each skill and agent is written once, in a harness-neutral format.
-`deno task ai` converts it into the format each installed harness reads and copies it there. The
-rules file, `AGENTS.md`, is copied byte for byte to Claude Code's `~/.claude/CLAUDE.md` and to
-OpenCode's and DSH's `AGENTS.md`.
+Claude Code, OpenCode, DSH (the DeepSeek harness) and OpenAI Codex get their global rules, skills,
+agents and settings from this directory. Each skill and agent is written once, in a harness-neutral
+format. `deno task ai` converts it into the format each installed harness reads and copies it
+there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's `~/.claude/CLAUDE.md`
+and to the `AGENTS.md` of OpenCode, DSH and every Codex account.
 
 ```bash
 deno task ai           # apply: copy this directory into every installed harness
@@ -21,17 +21,22 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      |
+| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else each `~/.config/codex-*`) |
+| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                          |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                     |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                 |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | not rendered                                         |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | not rendered                                         |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
 neutral tier means.
+
+A `*` in the last segment of a home path makes every directory it matches a home of its own, with
+its own manifest, and labels name that folder: `codex[codex-work] AGENTS.md`. Codex uses it, since
+each account has its own `CODEX_HOME` folder. No match means no target, even when the binary is on
+`PATH`; a set `$CODEX_HOME` wins as the one home.
 
 | File            | Role                                                              |
 | --------------- | ----------------------------------------------------------------- |
@@ -60,7 +65,7 @@ harness: # optional frontmatter that only one harness understands
 # agents/<name>.md
 name: reviewer
 description: …
-mode: subagent # or primary (not rendered for Claude Code, which has none)
+mode: subagent # or primary (Claude Code and Codex have none: leave them out of its targets)
 tier: strong # cheap | standard | strong | strongest → a model per harness
 effort: high
 temperature: 0.1
@@ -77,11 +82,28 @@ Write tool names neutrally ("spawn a subagent", not "use the Task tool").
 
 How `invocation` renders:
 
-| `invocation` | Claude Code                           | OpenCode             | DSH                                   |
-| ------------ | ------------------------------------- | -------------------- | ------------------------------------- |
-| `model`      | skill                                 | skill                | skill                                 |
-| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` |
-| `both`       | skill                                 | skill and command    | skill                                 |
+| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   |
+| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- |
+| `model`      | skill                                 | skill                | skill                                 | skill                                   |
+| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) |
+| `both`       | skill                                 | skill and command    | skill                                 | skill                                   |
+
+## Codex
+
+Each Codex account folder gets `AGENTS.md`, `skills/` and `agents/`; no settings, MCP servers or
+hooks yet.
+
+- **Agents** become `agents/<name>.toml` with `name`, `description`, `model` (from the tier),
+  `model_reasoning_effort` and the body as `developer_instructions`, then `harness.codex` keys.
+  `effort: max` becomes `xhigh`: Codex accepts `max` only for a model that advertises it. Codex
+  has no tool list per agent, so `tools` is not rendered, and no primary agents, so one fails the
+  run unless its `targets` leave Codex out.
+- **User-invoked skills** get `agents/openai.yaml` with `policy.allow_implicit_invocation: false`:
+  Codex then keeps the skill out of the model's context, and `$<name>` still runs it.
+- **Skills go to `$CODEX_HOME/skills`**, which Codex still reads but calls a deprecated location
+  kept for backward compatibility; its current user skill root is `~/.agents/skills`. That keeps
+  each account under one manifest. If Codex drops the old path, skills stop loading there, and they
+  move to `~/.agents/skills` (spy4x/ringmaster#846 may need that folder for Antigravity too).
 
 ## MCP servers
 
@@ -240,4 +262,4 @@ Claude Code's built-in worktree features nest checkouts under `<repo>/.claude/wo
 repo tooling then walks. The `git-flow` skill tells the agent to create worktrees by hand instead;
 don't tick the worktree option when starting a desktop session.
 
-OpenCode and DSH pick up changes on the next session start.
+OpenCode, DSH and Codex pick up changes on the next session start.

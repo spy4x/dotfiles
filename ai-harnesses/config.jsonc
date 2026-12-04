@@ -27,6 +27,20 @@
       "home": "$DSH_HOME|~/.local/share/dsh",
       "bin": "dsh",
       "merge": ["settings.yaml"]
+    },
+    // One home per account (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own.
+    // The tiers match ringmaster's `CODEX_MODELS`.
+    "codex": {
+      "enabled": "auto",
+      "home": "$CODEX_HOME|~/.config/codex-*",
+      "bin": "codex",
+      "merge": [],
+      "tiers": {
+        "cheap": "gpt-6.1-terra",
+        "standard": "gpt-6.2-sol",
+        "strong": "gpt-6.2-sol",
+        "strongest": "gpt-6.2-sol"
+      }
     }
   }
 }

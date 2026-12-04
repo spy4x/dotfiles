@@ -2,7 +2,7 @@
 name: deploy
 description: "Deploy the current branch: build, push, verify."
 invocation: user
-targets: [claude, opencode, dsh]
+targets: [claude, opencode, dsh, codex]
 harness:
   opencode:
     subtask: true
