@@ -1161,3 +1161,25 @@ export function withGhShim(command: string, binDir: string): string {
   if (binDir.includes(`'`)) throw new Error(`The gh shim's directory holds a quote: ${binDir}`)
   return `export PATH='${binDir}':"$PATH"\n${command}`
 }
+
+/**
+ * A `.age` path segment: a folder named exactly `.age`, ended by `/`, a word's end or a glob.
+ * `.env.age`, `foo.age` and `--age` do not match.
+ */
+const AGE_SEGMENT = /(?:^|[\s/"'=<>:;(|&`{,])\.age(?=$|[\s/"';|&)<>`*?[,}])/
+
+/**
+ * Judges a shell command, or one path, against the age key rule: a `.age` folder holds the key
+ * that decrypts every env file, so no agent reads, copies or writes anything there. Claude Code's
+ * `Read(//**\/.age/**)` deny covers its Read tool; this covers the shell and Codex. Best effort:
+ * it reads the text, so a path built at run time (`"$A"age`) passes.
+ */
+export function ageVerdict(text: string): Verdict {
+  if (!AGE_SEGMENT.test(text)) return ALLOW
+  return {
+    deny: `Never read, copy or write a path inside a \`.age\` folder: it holds the age key. To ` +
+      `decrypt a worktree's env, run \`deno run --allow-read --allow-write --allow-run=git ` +
+      `~/sync/code/dotfiles/tools/env-key-copy.ts\`, then \`deno task env:decrypt\` (git-flow ` +
+      `skill, "Env setup").`,
+  }
+}

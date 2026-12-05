@@ -1,5 +1,6 @@
 import { expect, test } from "claude-code/testing"
 import {
+  ageVerdict,
   bashVerdict,
   bodyFilePath,
   directionBlock,
@@ -914,4 +915,25 @@ test(`puts the gh shim's directory first on PATH before the command`, () => {
 
 test(`refuses a gh shim directory with a single quote`, () => {
   expect(() => withGhShim(`ls`, `/home/o'brien/bin`)).toThrow(`quote`)
+})
+
+test(`refuses a command that names a path inside or at a .age folder`, () => {
+  for (const command of [`cat ~/x/.age/key.txt`, `ls .age`, `cp "$D/.age/k" /tmp`, `cat .age/`]) {
+    expect(ageVerdict(command).deny).toContain(`env-key-copy.ts`)
+  }
+})
+
+test(`lets .env.age, files ending in .age and the age tool through`, () => {
+  for (
+    const command of [
+      `deno task env:decrypt`,
+      `cat .env.age`,
+      `git add .env.age`,
+      `echo foo.age`,
+      `age --decrypt -i k f`,
+      `ls --age`,
+    ]
+  ) {
+    expect(ageVerdict(command).deny).toBeUndefined()
+  }
 })
