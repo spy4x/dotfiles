@@ -6,6 +6,7 @@ import { parse as parseJsonc } from "jsr:@std/jsonc@^1.0.0"
 import { parse as parseToml, stringify as stringifyToml } from "jsr:@std/toml@1.0.11"
 import { parse as parseYaml, stringify as stringifyYaml } from "jsr:@std/yaml@1.2.0"
 import type { Adapter, RenderedFile } from "./adapters/shared.ts"
+import { antigravity } from "./adapters/antigravity.ts"
 import { claude } from "./adapters/claude.ts"
 import { codex } from "./adapters/codex.ts"
 import { dsh } from "./adapters/dsh.ts"
@@ -21,7 +22,13 @@ import {
 } from "./schema.ts"
 import type { Source } from "./source.ts"
 
-export const ADAPTERS: Record<HarnessName, Adapter> = { claude, opencode, dsh, codex }
+export const ADAPTERS: Record<HarnessName, Adapter> = {
+  claude,
+  opencode,
+  dsh,
+  codex,
+  antigravity,
+}
 
 /** Lists what the engine wrote into a harness home, so only those files are ever removed. */
 export const MANIFEST = `.dotfiles-sync.json`

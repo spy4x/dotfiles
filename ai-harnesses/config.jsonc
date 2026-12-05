@@ -42,6 +42,15 @@
         "strong": "gpt-6.2-sol",
         "strongest": "gpt-6.2-sol"
       }
+    },
+    // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`. The tiers match
+    // ringmaster's: Claude's haiku runs on Flash, sonnet and opus on Pro.
+    "antigravity": {
+      "enabled": "auto",
+      "home": "~/.gemini/config",
+      "bin": "agy",
+      "merge": [],
+      "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }
 }

@@ -1,5 +1,6 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.19"
 import { dirname, join, relative } from "jsr:@std/path@^1.0.0"
+import { extract } from "jsr:@std/front-matter@1.0.9/yaml"
 import { parse as parseToml } from "jsr:@std/toml@1.0.11"
 import { ADAPTERS, loadConfig } from "./engine.ts"
 import { HARNESSES } from "./schema.ts"
@@ -55,6 +56,29 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
   assertEquals(kinds(`codex`), { "config.toml": `toml` })
+  assertEquals(kinds(`antigravity`), {})
+})
+
+/** Frontmatter of each agent Antigravity gets, by agent name. */
+const antigravityAgents = () =>
+  Object.fromEntries(
+    ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+      .filter((file) => file.path.startsWith(`agents/`))
+      .map((file) => {
+        const meta = extract<Record<string, unknown>>(file.content).attrs
+        return [meta.name, meta]
+      }),
+  )
+
+Deno.test(`antigravity makes a subagent invokable only and a primary agent selectable only`, () => {
+  const agents = antigravityAgents()
+  assertEquals([agents.checker.mainAgent, agents.checker.subagent], [false, true])
+  assertEquals([agents[`lead-dev`].mainAgent, agents[`lead-dev`].subagent], [true, false])
+})
+
+Deno.test(`antigravity runs the cheap tier on flash and the strong tier on pro`, () => {
+  const agents = antigravityAgents()
+  assertEquals([agents[`lead-dev`].model, agents.checker.model], [`flash`, `pro`])
 })
 
 Deno.test(`codex makes only user-invoked skills explicit-only, through agents/openai.yaml`, () => {

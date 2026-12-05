@@ -34,6 +34,13 @@
         "strong": "vendor/big",
         "strongest": "vendor/big"
       }
+    },
+    "antigravity": {
+      "enabled": true,
+      "home": "~/.gemini/config",
+      "bin": "agy",
+      "merge": [],
+      "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }
 }
