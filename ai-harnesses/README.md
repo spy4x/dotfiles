@@ -242,8 +242,8 @@ states, so the prose stays the source:
   instead tells the agent to retry with `find "<literal path>" -delete` or `rm` of a literal path;
 - `find /` and `ulimit -u` are refused, and so is `gh pr merge` with `--admin` or without `--repo`;
 - a Bash command that names a path inside a `.age` folder is refused, the shell's twin of the
-  `Read(//**/.age/**)` deny; Codex and Antigravity get this and the rules above through `hooks/guard.ts` ("Codex",
-  "Antigravity");
+  `Read(//**/.age/**)` deny; Codex and Antigravity get this and the rules above through
+  `hooks/guard.ts` ("Codex", "Antigravity");
 - a `Write` or `Edit` that adds a version 4 UUID call (`crypto.randomUUID`, `gen_random_uuid`,
   `uuid_generate_v4`, `uuidv4`) to a JavaScript, TypeScript or SQL file is refused; one that keeps
   the calls the file or the replaced text already had is not;
