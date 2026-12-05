@@ -1,10 +1,10 @@
 # AI harness config
 
-Claude Code, OpenCode, DSH (the DeepSeek harness) and OpenAI Codex get their global rules, skills,
-agents and settings from this directory. Each skill and agent is written once, in a harness-neutral
-format. `deno task ai` converts it into the format each installed harness reads and copies it
-there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's `~/.claude/CLAUDE.md`
-and to the `AGENTS.md` of OpenCode, DSH and every Codex account.
+Claude Code, OpenCode, DSH (the DeepSeek harness), OpenAI Codex and Google Antigravity get their
+global rules, skills, agents and settings from this directory. Each skill and agent is written once,
+in a harness-neutral format. `deno task ai` converts it into the format each installed harness
+reads and copies it there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's
+`~/.claude/CLAUDE.md` and to the `AGENTS.md` of OpenCode, DSH, every Codex account and Antigravity.
 
 ```bash
 deno task ai           # apply: copy this directory into every installed harness
@@ -21,13 +21,13 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged                                                |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              |
+| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`) |
+| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                      |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                 |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`               |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged                                                | not rendered                     |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                     |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
@@ -83,11 +83,11 @@ Write tool names neutrally ("spawn a subagent", not "use the Task tool").
 
 How `invocation` renders:
 
-| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   |
-| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- |
-| `model`      | skill                                 | skill                | skill                                 | skill                                   |
-| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) |
-| `both`       | skill                                 | skill and command    | skill                                 | skill                                   |
+| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   | Antigravity                      |
+| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
+| `model`      | skill                                 | skill                | skill                                 | skill                                   | skill                            |
+| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | skill, model may load it (below) |
+| `both`       | skill                                 | skill and command    | skill                                 | skill                                   | skill                            |
 
 ## Codex
 
@@ -109,7 +109,25 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/` and `config.toml`; no hoo
 - **Skills go to `$CODEX_HOME/skills`**, which Codex still reads but calls a deprecated location
   kept for backward compatibility; its current user skill root is `~/.agents/skills`. That keeps
   each account under one manifest. If Codex drops the old path, skills stop loading there, and they
-  move to `~/.agents/skills` (spy4x/ringmaster#846 may need that folder for Antigravity too).
+  move to `~/.agents/skills`. Antigravity does not read that folder.
+
+## Antigravity
+
+Google Antigravity's App and its `agy` CLI both read `~/.gemini/config`, the one home. It gets
+`AGENTS.md`, `skills/` and `agents/`; settings, MCP servers and hooks are not rendered yet.
+
+- **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
+  or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
+  `mainAgent: false, subagent: true`, a primary agent the reverse.
+- **Not rendered**: `effort` and `temperature`, which Antigravity has no key for, and `tools`. Its
+  tool names (`read_file`, `run_command`, …) are not all documented, and a misspelled one can hang
+  the agent, so the key is left out and Antigravity's default applies; `harness.antigravity.tools`
+  sets a list.
+- **User-invoked skills** render like any other skill: Antigravity has no switch that keeps a
+  skill out of the model's reach.
+
+Unconfirmed: whether an empty `tools` list means every tool or none, and how the 30,000-byte rules
+file fits the 20,000-token budget Antigravity shares across all customizations.
 
 ## MCP servers
 
