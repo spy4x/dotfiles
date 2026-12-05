@@ -30,12 +30,13 @@
     },
     // `~/.codex` for `codex login` in a shell, plus one home per ringmaster account
     // (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own. A set `$CODEX_HOME` is
-    // the one home. The tiers match ringmaster's `CODEX_MODELS`.
+    // the one home. The tiers match ringmaster's `CODEX_MODELS`. `hooks.json` is merged so a
+    // hook event the render does not name (`PostToolUse`) keeps what a person wrote there.
     "codex": {
       "enabled": "auto",
       "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": ["config.toml"],
+      "merge": ["config.toml", "hooks.json"],
       "tiers": {
         "cheap": "gpt-6.1-terra",
         "standard": "gpt-6.2-sol",

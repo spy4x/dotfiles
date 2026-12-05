@@ -27,7 +27,7 @@
       "enabled": true,
       "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": ["config.toml"],
+      "merge": ["config.toml", "hooks.json"],
       "tiers": {
         "cheap": "vendor/mini",
         "standard": null,
