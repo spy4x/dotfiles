@@ -1,8 +1,43 @@
 // Google Antigravity (App and the `agy` CLI): `AGENTS.md`, `skills/<name>/SKILL.md` and
-// `agents/<name>.md` in `~/.gemini/config`. No settings or MCP servers yet.
+// `agents/<name>.md` in `~/.gemini/config`, plus the Claude Code mod harness-rules' guard
+// (`hooks/harness-rules/`, copied from its source) wired as a PreToolUse hook in `hooks.json`.
+// No MCP servers yet.
 
-import { type Adapter, markdown, modelFor, type RenderedFile } from "./shared.ts"
-import { targets } from "../source.ts"
+import {
+  type Adapter,
+  GUARD_HOME,
+  guardCopies,
+  markdown,
+  modelFor,
+  type RenderedFile,
+  settingsFile,
+} from "./shared.ts"
+import { type Source, targets } from "../source.ts"
+import type { HarnessConfig } from "../schema.ts"
+
+/**
+ * The guard files and the `hooks.json` that runs the guard on every shell command and file read,
+ * write and edit. The file maps a hook name to its events, so the guard takes its own name,
+ * `harness-rules`, beside ringmaster's; the file is merged, so other names survive. The guard
+ * answers with a JSON `decision`, since Antigravity does not document an exit code that blocks.
+ */
+function guardFiles(source: Source, config: HarnessConfig): RenderedFile[] {
+  const command = `deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read ` +
+    `"$HOME/.gemini/config/${GUARD_HOME}/guard.ts" --antigravity`
+  const hooks = {
+    "harness-rules": {
+      PreToolUse: [{
+        matcher: `^(run_command|read_file|write_file|edit_file)$`,
+        hooks: [{ type: `command`, command, timeout: 30 }],
+      }],
+    },
+  }
+  const content = JSON.stringify(hooks, null, 2) + `\n`
+  return [
+    ...guardCopies(source, `Antigravity`),
+    settingsFile({ path: `hooks.json`, content }, config),
+  ]
+}
 
 export const antigravity: Adapter = {
   name: `antigravity`,
@@ -37,6 +72,7 @@ export const antigravity: Adapter = {
       }
       files.push({ path: `agents/${meta.name}.md`, content: markdown(frontmatter, body) })
     }
+    files.push(...guardFiles(source, config))
     return files
   },
 }
