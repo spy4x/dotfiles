@@ -215,7 +215,7 @@ before you build, change or review anything a person sees.
 
 Each project is `~/sync/code/<name>` and `github.com/spy4x/<name>`. Before working in one or
 answering about it, read its `AGENTS.md` at the root. The list of projects, the files in
-`~/sync/code/ai-memory/` (read on demand; every file, `personal.md` included, is open to agents),
+`~/sync/code/ai-memory/` (every file, `personal.md` included, is open to agents),
 the self-hosted services and the account-wide tokens: the `workspace` skill.
 
 Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
