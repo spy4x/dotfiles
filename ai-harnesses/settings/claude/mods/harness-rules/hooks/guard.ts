@@ -143,7 +143,9 @@ if (import.meta.main) {
   if (Deno.args.includes(`--antigravity`)) {
     const read: ReadText = (path) => Deno.readTextFile(path).catch(() => undefined)
     const verdict = await antigravityVerdict(stdin, home, read)
-    const decision = verdict.deny ? { decision: `deny`, reason: verdict.deny } : { decision: `allow` }
+    const decision = verdict.deny
+      ? { decision: `deny`, reason: verdict.deny }
+      : { decision: `allow` }
     console.log(JSON.stringify(decision))
   } else {
     const verdict = guardVerdict(stdin, home)
