@@ -6,6 +6,8 @@
 # Token: $WOODPECKER_CI_TOKEN, else the `WOODPECKER_CI_TOKEN=` line of
 # ${WOODPECKER_ENV_FILE:-$HOME/sync/code/homelab/.env.accounts}. Server: ${WOODPECKER_SERVER:-https://ci.antonshubin.com}.
 # The header reaches curl on stdin (`-H @-`), so `ps` never shows the token. Prints the body; exits with curl's code.
+# Agents paths (agents[/<id>], orgs/<id>/agents[/<id>]) print through jq with every `token` key removed;
+# a body jq cannot parse fails the call and prints nothing.
 set -euo pipefail
 
 if [ $# -eq 0 ]; then
@@ -38,4 +40,10 @@ unset WOODPECKER_CI_TOKEN
 server=${WOODPECKER_SERVER:-https://ci.antonshubin.com}
 server=${server%/}
 
-printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- "$@" "$server/api/$path"
+call() { printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- "$@" "$server/api/$path"; }
+# An agent's `token` is the server's agent secret: anyone holding it can join as a CI agent.
+case ${path%%\?*} in
+  agents | agents/* | orgs/*/agents | orgs/*/agents/*)
+    call "$@" | jq 'walk(if type == "object" then del(.token) else . end)' ;;
+  *) call "$@" ;;
+esac

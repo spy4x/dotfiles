@@ -212,7 +212,7 @@ Deno.test(`check prints exit 0 and the summary lines, with no added NO_COLOR, on
   }
 })
 
-Deno.test(`check prints only the failing lines and keeps the command's exit code`, async () => {
+Deno.test(`check prints the failing line count and the log's tail, keeping the exit code`, async () => {
   const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
   try {
     const log = join(dir, `check.log`)
@@ -222,7 +222,57 @@ Deno.test(`check prints only the failing lines and keeps the command's exit code
       `echo noise; echo "FAIL one"; echo noise; echo "error: two" >&2; echo noise; exit 3`,
     )
     assertEquals(r.code, 3)
-    assertEquals(r.stdout, `exit 3\nfailing lines: 2\n2:FAIL one\n4:error: two\nlog: ${log}\n`)
+    assertEquals(
+      r.stdout,
+      `exit 3\nfailing lines: 2\nlast 40 lines:\nnoise\nFAIL one\nnoise\nerror: two\nnoise\n` +
+        `log: ${log}\n`,
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`check shows the closing summary, not errors that passing tests logged early`, async () => {
+  const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
+  try {
+    const log = join(dir, `check.log`)
+    const r = await shipCheck(
+      dir,
+      log,
+      `for i in $(seq 100); do echo "error: logged by a passing test $i"; done
+       for i in $(seq 50); do echo "ok $i"; done
+       echo "FAIL real test"; echo "Push refused: check is red in: test."; exit 1`,
+    )
+    assertEquals(r.code, 1)
+    assertStringIncludes(r.stdout, `exit 1\nfailing lines: 101\nlast 40 lines:\n`)
+    assertStringIncludes(r.stdout, `\nFAIL real test\nPush refused: check is red in: test.\n`)
+    assert(!r.stdout.includes(`logged by a passing test`), r.stdout)
+    assert(r.stdout.endsWith(`\nlog: ${log}\n`), r.stdout)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`check adds the first 20 failing lines when none is in the log's tail`, async () => {
+  const dir = await Deno.makeTempDir({ prefix: `ship-check-` })
+  try {
+    const log = join(dir, `check.log`)
+    const r = await shipCheck(
+      dir,
+      log,
+      `for i in $(seq 30); do echo "error: early $i"; done
+       for i in $(seq 50); do echo "ok $i"; done; exit 1`,
+    )
+    assertEquals(r.code, 1)
+    const lines = r.stdout.split(`\n`)
+    assertEquals(lines.slice(0, 3), [`exit 1`, `failing lines: 30`, `last 40 lines:`])
+    assertEquals(lines.slice(3, 43), Array.from({ length: 40 }, (_, i) => `ok ${i + 11}`))
+    assertEquals(lines[43], `first failing lines:`)
+    assertEquals(
+      lines.slice(44, 64),
+      Array.from({ length: 20 }, (_, i) => `${i + 1}:error: early ${i + 1}`),
+    )
+    assertEquals(lines.slice(64), [`log: ${log}`, ``])
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
@@ -368,7 +418,7 @@ for (const state of [`MERGED`, `CLOSED`]) {
   })
 }
 
-Deno.test(`pr stops with the failing lines and no gh call when the pre-push hook fails`, async () => {
+Deno.test(`pr stops with the log's tail and no gh call when the pre-push hook fails`, async () => {
   await withRepo(async ({ root, work, ship, write, calls }) => {
     await hook(work, `echo noise; echo "FAIL: check broke"; exit 1\n`)
     await write(`a.txt`, `changed\n`)
@@ -385,7 +435,7 @@ Deno.test(`pr stops with the failing lines and no gh call when the pre-push hook
 
 Deno.test(`pr prints and logs a long coloured hook failure without colour codes`, async () => {
   await withRepo(async ({ work, ship, write, calls }) => {
-    // 5000 lines, so grep stops at 40 matches long before the end of the log.
+    // 5000 matching lines, so the output shows only the log's tail, never all of them.
     await hook(
       work,
       `for i in $(seq 5000); do printf '\\033[31mFAIL\\033[0m: noisy\\n'; done\nexit 1\n`,
@@ -394,13 +444,35 @@ Deno.test(`pr prints and logs a long coloured hook failure without colour codes`
     const r = await ship(`pr`, `feat: x`)
     assertEquals(r.code, 1, r.stdout + r.stderr)
     // 5000 hook lines plus git's own "error: failed to push some refs".
-    assertStringIncludes(r.stdout, `failing lines: 5001\n`)
-    assertEquals(r.stdout.split(`\n`).filter((l) => l.endsWith(`:FAIL: noisy`)).length, 40)
+    assertStringIncludes(r.stdout, `failing lines: 5001\nlast 40 lines:\n`)
+    const noisy = r.stdout.split(`\n`).filter((l) => l.endsWith(`FAIL: noisy`))
+    assert(noisy.length > 0 && noisy.length < 40, r.stdout)
+    assert(noisy.every((l) => l === `FAIL: noisy`), `the tail has no line numbers`)
     assert(!r.stdout.includes(`\x1b`), r.stdout)
     assert(r.stdout.endsWith(`\n`) && r.stdout.includes(`\nlog: `), r.stdout)
     const log = await Deno.readTextFile(r.stdout.match(/log: (.*)/)![1])
     assertStringIncludes(log, `\nFAIL: noisy\n`)
     assert(!log.includes(`\x1b[`), `the push log keeps colour codes`)
+    assertEquals(await calls(), [])
+  })
+})
+
+Deno.test(`pr shows the hook's closing summary after many early error lines`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    await hook(
+      work,
+      `for i in $(seq 100); do echo "error: noise $i"; done
+echo "Push refused: check is red in: test."
+exit 1
+`,
+    )
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `\nPush refused: check is red in: test.\n`)
+    // git's own "error: failed to push some refs" puts a match in the tail: no early-match block.
+    assert(!r.stdout.includes(`first failing lines:`), r.stdout)
+    assert(!r.stdout.includes(`error: noise 1\n`), r.stdout)
     assertEquals(await calls(), [])
   })
 })

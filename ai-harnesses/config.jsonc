@@ -28,19 +28,31 @@
       "bin": "dsh",
       "merge": ["settings.yaml"]
     },
-    // One home per account (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own.
-    // The tiers match ringmaster's `CODEX_MODELS`.
+    // `~/.codex` for `codex login` in a shell, plus one home per ringmaster account
+    // (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own. A set `$CODEX_HOME` is
+    // the one home. The tiers match ringmaster's `CODEX_MODELS`. `hooks.json` is merged so a
+    // hook event the render does not name (`PostToolUse`) keeps what a person wrote there.
     "codex": {
       "enabled": "auto",
-      "home": "$CODEX_HOME|~/.config/codex-*",
+      "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": [],
+      "merge": ["config.toml", "hooks.json"],
       "tiers": {
         "cheap": "gpt-6.1-terra",
         "standard": "gpt-6.2-sol",
         "strong": "gpt-6.2-sol",
         "strongest": "gpt-6.2-sol"
       }
+    },
+    // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`. The tiers match
+    // ringmaster's: Claude's haiku runs on Flash, sonnet and opus on Pro. `hooks.json` is merged
+    // so ringmaster's own hook entry there survives.
+    "antigravity": {
+      "enabled": "auto",
+      "home": "~/.gemini/config",
+      "bin": "agy",
+      "merge": ["hooks.json"],
+      "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }
 }

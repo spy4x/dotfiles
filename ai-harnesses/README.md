@@ -1,10 +1,10 @@
 # AI harness config
 
-Claude Code, OpenCode, DSH (the DeepSeek harness) and OpenAI Codex get their global rules, skills,
-agents and settings from this directory. Each skill and agent is written once, in a harness-neutral
-format. `deno task ai` converts it into the format each installed harness reads and copies it
-there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's `~/.claude/CLAUDE.md`
-and to the `AGENTS.md` of OpenCode, DSH and every Codex account.
+Claude Code, OpenCode, DSH (the DeepSeek harness), OpenAI Codex and Google Antigravity get their
+global rules, skills, agents and settings from this directory. Each skill and agent is written once,
+in a harness-neutral format. `deno task ai` converts it into the format each installed harness
+reads and copies it there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's
+`~/.claude/CLAUDE.md` and to the `AGENTS.md` of OpenCode, DSH, every Codex account and Antigravity.
 
 ```bash
 deno task ai           # apply: copy this directory into every installed harness
@@ -21,13 +21,13 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else each `~/.config/codex-*`) |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                          |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                     |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                 |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | not rendered                                         |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | not rendered                                         |
+| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`) |
+| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                      |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                 |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`               |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `hooks.json` + the mod's guard   |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                     |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
@@ -35,8 +35,9 @@ neutral tier means.
 
 A `*` in the last segment of a home path makes every directory it matches a home of its own, with
 its own manifest, and labels name that folder: `codex[codex-work] AGENTS.md`. Codex uses it, since
-each account has its own `CODEX_HOME` folder. No match means no target, even when the binary is on
-`PATH`; a set `$CODEX_HOME` wins as the one home.
+each ringmaster account has its own `CODEX_HOME` folder. No match means no target, even when the
+binary is on `PATH`. `home` may also be a list of specs, all rendered: Codex lists `~/.codex`, where
+`codex login` in a shell signs in, before the glob. A set `$CODEX_HOME` wins as the one home.
 
 | File            | Role                                                              |
 | --------------- | ----------------------------------------------------------------- |
@@ -82,16 +83,32 @@ Write tool names neutrally ("spawn a subagent", not "use the Task tool").
 
 How `invocation` renders:
 
-| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   |
-| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- |
-| `model`      | skill                                 | skill                | skill                                 | skill                                   |
-| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) |
-| `both`       | skill                                 | skill and command    | skill                                 | skill                                   |
+| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   | Antigravity                      |
+| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
+| `model`      | skill                                 | skill                | skill                                 | skill                                   | skill                            |
+| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | skill, model may load it (below) |
+| `both`       | skill                                 | skill and command    | skill                                 | skill                                   | skill                            |
 
 ## Codex
 
-Each Codex account folder gets `AGENTS.md`, `skills/` and `agents/`; no settings, MCP servers or
-hooks yet.
+Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.json` and
+`hooks/harness-rules/`.
+
+- **Guard**: `hooks.json` runs the `harness-rules` mod's `hooks/guard.ts` (copied with the
+  `rules.ts` it imports from `settings/claude/mods/harness-rules/`, never kept twice) before every
+  shell command and `apply_patch`. It refuses what the mod refuses for Claude Code: a path inside
+  a `.age` folder, `rm` of a variable or a critical path, `find /`, `gh pr merge --admin` and the
+  other Bash rules, and a patch that adds a version 4 UUID call to code. It refuses input it
+  cannot read, and `onFailure: "block"` refuses the call when the guard cannot run (no `deno` on
+  the login shell's `PATH`). `hooks.json` is merged: the render owns `hooks.PreToolUse`, and
+  another event a person adds there stays. Background runs pass `--dangerously-bypass-hook-trust`;
+  an interactive `codex` asks once to trust the hook.
+
+- **Settings**: `settings/codex/config.toml` is merged key by key, like Claude Code's
+  `settings.json`, and the `mcp.jsonc` servers are added to it as `mcp_servers`, so the tracked
+  file may not list its own. It sets the model, medium effort, no approvals and no sandbox (Claude
+  Code's bypassPermissions) and live web search. Codex rewrites the file itself (`projects`, `tui`),
+  and those keys stay. `codex doctor` names any key Codex ignores.
 
 - **Agents** become `agents/<name>.toml` with `name`, `description`, `model` (from the tier),
   `model_reasoning_effort` and the body as `developer_instructions`, then `harness.codex` keys.
@@ -103,12 +120,43 @@ hooks yet.
 - **Skills go to `$CODEX_HOME/skills`**, which Codex still reads but calls a deprecated location
   kept for backward compatibility; its current user skill root is `~/.agents/skills`. That keeps
   each account under one manifest. If Codex drops the old path, skills stop loading there, and they
-  move to `~/.agents/skills` (spy4x/ringmaster#846 may need that folder for Antigravity too).
+  move to `~/.agents/skills`. Antigravity does not read that folder.
+
+## Antigravity
+
+Google Antigravity's App and its `agy` CLI both read `~/.gemini/config`, the one home. It gets
+`AGENTS.md`, `skills/`, `agents/`, `hooks.json` and `hooks/harness-rules/`; MCP servers are not
+rendered yet.
+
+- **Guard**: `hooks.json` runs the same `hooks/guard.ts` as Codex, with `--antigravity`, before
+  every `run_command`, `read_file`, `write_file` and `edit_file`. It refuses a path inside a `.age`
+  folder in any of them, the Bash rules on `run_command`, and a write or edit that adds a version
+  4 UUID call to code (a write is judged against the file it replaces, read from disk). It
+  answers on stdout with `{"decision":"deny","reason":…}` or `{"decision":"allow"}` and refuses
+  input it cannot read. `hooks.json` maps a hook name to its events, so the guard takes the name
+  `harness-rules` and the file is merged: ringmaster's `ringmaster` entry stays.
+- **Open**: `agy` was not run here, so this follows the hooks documentation only. Undocumented:
+  whether a hook that crashes or times out blocks the call, whether `agy` runs the command through
+  a shell (the rendered command needs one for `$HOME`), and whether hooks run under
+  `--dangerously-skip-permissions`.
+
+- **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
+  or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
+  `mainAgent: false, subagent: true`, a primary agent the reverse.
+- **Not rendered**: `effort` and `temperature`, which Antigravity has no key for, and `tools`. Its
+  tool names (`read_file`, `run_command`, …) are not all documented, and a misspelled one can hang
+  the agent, so the key is left out and Antigravity's default applies; `harness.antigravity.tools`
+  sets a list.
+- **User-invoked skills** render like any other skill: Antigravity has no switch that keeps a
+  skill out of the model's reach.
+
+Unconfirmed: whether an empty `tools` list means every tool or none, and how the 30,000-byte rules
+file fits the 20,000-token budget Antigravity shares across all customizations.
 
 ## MCP servers
 
 `mcp.jsonc` lists every MCP server once, by lowercase name. `deno task ai` renders it into
-OpenCode's `mcp` block and into Claude Code's `mcpServers`.
+OpenCode's `mcp` block, Claude Code's `mcpServers` and Codex's `mcp_servers`.
 
 ```jsonc
 "caldav": {
@@ -121,7 +169,7 @@ OpenCode's `mcp` block and into Claude Code's `mcpServers`.
 }
 ```
 
-Neither harness runs the command through a shell, so write `~/` and let the renderer expand it; do
+No harness runs the command through a shell, so write `~/` and let the renderer expand it; do
 not use `$HOME`.
 
 Claude Code keeps user-scope servers in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`),
@@ -184,7 +232,7 @@ states, so the prose stays the source:
   `~/sync/code/ai-memory` has uncommitted changes or is behind `origin/main`. It gives counts only,
   never file names, and a failed git command only leaves out what it would have told;
 - with `RINGMASTER_CONTEXT_ARM=slim` in the environment (the slim arm of the trial in
-  spy4x/ringmaster#289), each role reads only its part of the global rules file, the
+  spy4x/issuemill#289), each role reads only its part of the global rules file, the
   direction and the skills listing: a headless lead (main loop with `AGENT_RUN_ID` set), an
   `implementer` or `implementer-xhigh`, a `reviewer` and a `design-reviewer`. Its `instructions`
   then start with `<!-- context-arm: slim -->`. The keep lists live in `hooks/context-arm.ts`; a
@@ -198,6 +246,9 @@ states, so the prose stays the source:
   on these paths, and on some substitutions (`rm -rf $(…)`), even in bypass mode; the refusal
   instead tells the agent to retry with `find "<literal path>" -delete` or `rm` of a literal path;
 - `find /` and `ulimit -u` are refused, and so is `gh pr merge` with `--admin` or without `--repo`;
+- a Bash command that names a path inside a `.age` folder is refused, the shell's twin of the
+  `Read(//**/.age/**)` deny; Codex and Antigravity get this and the rules above through
+  `hooks/guard.ts` ("Codex", "Antigravity");
 - a `Write` or `Edit` that adds a version 4 UUID call (`crypto.randomUUID`, `gen_random_uuid`,
   `uuid_generate_v4`, `uuidv4`) to a JavaScript, TypeScript or SQL file is refused; one that keeps
   the calls the file or the replaced text already had is not;

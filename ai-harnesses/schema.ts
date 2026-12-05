@@ -4,10 +4,16 @@
 import { type Type, type } from "arktype"
 import { validate as validateWithSchema } from "@spy4x/validation"
 
-export type HarnessName = `claude` | `opencode` | `dsh` | `codex`
-export const HARNESSES: readonly HarnessName[] = [`claude`, `opencode`, `dsh`, `codex`]
+export type HarnessName = `claude` | `opencode` | `dsh` | `codex` | `antigravity`
+export const HARNESSES: readonly HarnessName[] = [
+  `claude`,
+  `opencode`,
+  `dsh`,
+  `codex`,
+  `antigravity`,
+]
 
-const harnessName = type(`'claude' | 'opencode' | 'dsh' | 'codex'`)
+const harnessName = type(`'claude' | 'opencode' | 'dsh' | 'codex' | 'antigravity'`)
 const name = type(/^[a-z0-9][a-z0-9-]*$/)
 const freeform = type(`Record<string, unknown>`)
 /** Frontmatter that only one harness understands. Frontmatter only: a body never forks. */
@@ -16,6 +22,7 @@ const harnessBlock = type({
   "opencode?": freeform,
   "dsh?": freeform,
   "codex?": freeform,
+  "antigravity?": freeform,
   "+": `reject`,
 })
 
@@ -75,9 +82,10 @@ const HarnessConfig = type({
   enabled: `boolean | 'auto'`,
   /**
    * Alternatives separated by `|`, first that resolves wins: `$VAR` or a path (`~` = HOME). A `*`
-   * in a path's last segment makes every matching directory a home of its own.
+   * in a path's last segment makes every matching directory a home of its own. A list names
+   * several homes, all rendered; a `$VAR` set in any of them wins as the one home.
    */
-  home: `string > 0`,
+  home: `string > 0 | string[] > 0`,
   bin: `string > 0`,
   /**
    * Where the harness keeps user-scope MCP servers when that is outside `home`: same `$VAR|path`
@@ -98,6 +106,7 @@ export const Config = type({
     opencode: HarnessConfig,
     dsh: HarnessConfig,
     codex: HarnessConfig,
+    antigravity: HarnessConfig,
     "+": `reject`,
   },
   "+": `reject`,

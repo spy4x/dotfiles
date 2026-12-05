@@ -1,5 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 import {
+  ageVerdict,
   ALLOW,
   bashVerdict,
   bodyFilePath,
@@ -216,7 +217,7 @@ async function shimmed($: EngineInterface, command: string, post: boolean): Prom
 }
 
 export const register: Register = (on) => {
-  // The slim arm of the context trial (spy4x/ringmaster#289): each role reads only its part
+  // The slim arm of the context trial (spy4x/issuemill#289): each role reads only its part
   // of the rules, the direction and the skills listing. Fail-open: any error keeps the full text.
   on(`prompt.attachment`, async ($, e, next) => {
     const answer = await next(e)
@@ -264,7 +265,8 @@ export const register: Register = (on) => {
   })
 
   on(`tool.call`, { tool: `Bash` }, async ($, e, next) => {
-    const verdict = bashVerdict(e.command, await whereOf($))
+    const age = ageVerdict(e.command)
+    const verdict = age.deny ? age : bashVerdict(e.command, await whereOf($))
     if (!verdict.deny) return next(e)
     // The whole command, read on this machine to judge each refusal; none when it also posts,
     // since a post's body may hold a secret.

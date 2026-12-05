@@ -11,7 +11,7 @@ export interface RenderedFile {
   /** Relative to the harness home. */
   path: string
   content: string
-  merge?: `json` | `yaml`
+  merge?: `json` | `yaml` | `toml`
   /** Set when the file lives at the harness's `mcpFile`, outside its home; `path` is a label. */
   at?: `mcpFile`
 }
@@ -39,7 +39,30 @@ export function settingsFile(file: SourceFile, config: HarnessConfig): RenderedF
   const ext = extname(file.path)
   if (ext === `.json`) return { ...file, merge: `json` }
   if (ext === `.yaml` || ext === `.yml`) return { ...file, merge: `yaml` }
-  throw new Error(`settings ${file.path}: only JSON and YAML files can be merged`)
+  if (ext === `.toml`) return { ...file, merge: `toml` }
+  throw new Error(`settings ${file.path}: only JSON, YAML and TOML files can be merged`)
+}
+
+/** The Claude Code mod's guard and the one file it imports, under `settings/claude`. */
+const GUARD_DIR = `mods/harness-rules/hooks`
+const GUARD_FILES = [`guard.ts`, `rules.ts`]
+
+/** Where the guard lands in a Codex or Antigravity home. */
+export const GUARD_HOME = `hooks/harness-rules`
+
+/**
+ * The harness-rules mod's guard files, copied byte for byte to `GUARD_HOME` for a harness that
+ * runs them as a hook. `harness` names it in the error when the source lacks one.
+ */
+export function guardCopies(source: Source, harness: string): RenderedFile[] {
+  return GUARD_FILES.map((name) => {
+    const path = `${GUARD_DIR}/${name}`
+    const file = source.settings.claude.find((f) => f.path === path)
+    if (!file) {
+      throw new Error(`settings/claude/${path} is missing: ${harness} runs it as its guard`)
+    }
+    return { path: `${GUARD_HOME}/${name}`, content: file.content }
+  })
 }
 
 /** The model for a tier, or undefined when the item has no tier or the harness maps it to null. */

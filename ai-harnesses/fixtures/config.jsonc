@@ -25,15 +25,22 @@
     // One home per matching directory: none until a test makes one.
     "codex": {
       "enabled": true,
-      "home": "$CODEX_HOME|~/.config/codex-*",
+      "home": ["$CODEX_HOME|~/.codex", "~/.config/codex-*"],
       "bin": "codex",
-      "merge": [],
+      "merge": ["config.toml", "hooks.json"],
       "tiers": {
         "cheap": "vendor/mini",
         "standard": null,
         "strong": "vendor/big",
         "strongest": "vendor/big"
       }
+    },
+    "antigravity": {
+      "enabled": true,
+      "home": "~/.gemini/config",
+      "bin": "agy",
+      "merge": ["hooks.json"],
+      "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }
 }

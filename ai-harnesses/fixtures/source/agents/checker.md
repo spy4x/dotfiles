@@ -8,6 +8,8 @@ tools: [read, search, shell]
 harness:
   claude:
     color: red
+  antigravity:
+    tools: [read_file, run_command]
 ---
 
 You check things.

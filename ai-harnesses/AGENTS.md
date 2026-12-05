@@ -221,7 +221,7 @@ file, `personal.md` included, is open to agents), the self-hosted services and t
 tokens: the `workspace` skill.
 
 Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
-repo owns.
+repo owns. Work on an Epsilab clone or its epsilab-reports page → the `clones` skill.
 
 # Session bootstrap
 

@@ -166,6 +166,11 @@ test(`refuses a Bash call that deletes a variable path`, async ($) => {
   expect(ran.deny).toContain(`variable`)
 })
 
+test(`refuses a Bash call that reads a file inside a .age folder`, async ($) => {
+  const ran = await $.tool.call({ tool: `Bash`, command: `cat ~/x/.age/k` })
+  expect(ran.deny).toContain(`.age`)
+})
+
 test(`refuses a Bash call that deletes the session's directory or a parent`, async ($, on) => {
   on(`session.cwd`, () => ({ value: `/srv/app/web` }))
   expect((await $.tool.call({ tool: `Bash`, command: `rm -rf /srv/app/web` })).deny)

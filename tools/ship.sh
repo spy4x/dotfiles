@@ -29,7 +29,10 @@ to_log() {
     { grep --line-buffered '^heavy: ' || true; }
 }
 
-# Prints `exit <n>`, then the summary on success or the failing lines on failure, then the log path.
+# Prints `exit <n>`, then the log's last 3 lines on success, then the log path. On failure it
+# prints the count of failing lines and the last 40 lines, where a check's or hook's summary sits;
+# early matches are often errors passing tests log on purpose, so the first 20 are added only
+# when the tail has none.
 report() {
   local code=$1 log=$2 n
   echo "exit $code"
@@ -39,10 +42,14 @@ report() {
     n=$(grep -c -E "$FAIL" "$log" || true)
     if [ "$n" -gt 0 ]; then
       echo "failing lines: $n"
-      grep -n -m 40 -E "$FAIL" "$log" || true
+      echo "last 40 lines:"
     else
       echo "no failing line matched; last 40 lines:"
-      tail -n 40 "$log"
+    fi
+    tail -n 40 "$log"
+    if [ "$n" -gt 0 ] && ! grep -q -E "$FAIL" <(tail -n 40 "$log"); then
+      echo "first failing lines:"
+      grep -n -m 20 -E "$FAIL" "$log" || true
     fi
   fi
   echo "log: $log"

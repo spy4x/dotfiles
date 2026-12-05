@@ -16,8 +16,8 @@
 
 </div>
 
-I run several AI coding agents at once, in Claude Code, OpenCode, DSH (a DeepSeek harness) and
-Codex.
+I run several AI coding agents at once, in Claude Code, OpenCode, DSH (a DeepSeek harness),
+Codex and Antigravity.
 Their rules, skills, agents and settings are written once, in `ai-harnesses/`, and
 `deno task ai` renders them into the format each harness reads. `deno task ai --check` writes
 nothing: it compares what every harness on this machine reads with what is committed, and
@@ -32,7 +32,8 @@ is applied here.
 
 - **One rules file, every harness.** [`ai-harnesses/AGENTS.md`](ai-harnesses/AGENTS.md) holds
   the global rules: autonomy, Git flow, secrets, cleanup, subagent orchestration. It becomes
-  Claude Code's `CLAUDE.md` and the `AGENTS.md` of OpenCode, DSH and Codex, byte for byte.
+  Claude Code's `CLAUDE.md` and the `AGENTS.md` of OpenCode, DSH, Codex and Antigravity, byte
+  for byte.
 - **Agents and skills, written once.** [The agents](ai-harnesses/agents/) and
   [skills](ai-harnesses/skills/) in one harness-neutral format. Validated frontmatter picks a
   model tier and effort per agent; each adapter renders its harness's format, covered by golden
@@ -45,12 +46,13 @@ is applied here.
   volumes and networks no container uses, and stops exactly those on request. The rules cap the
   processes and memory of anything that spawns processes, and give every wait a deadline.
 - **Fewer calls per change.** [`tools/ship.sh`](tools/ship.sh) runs a check into a log and
-  prints only its exit code and failing lines, and commits, pushes and opens the `[WIP]` PR in
-  one call, so an implementer's context stays small.
+  prints only its exit code, the count of failing lines and the log's tail, and commits, pushes
+  and opens the `[WIP]` PR in one call, so an implementer's context stays small.
 - **Secrets stay local.** Committed env files are age-encrypted one value per line, and
   [`tools/env-key-copy.ts`](tools/env-key-copy.ts) gives a worktree its key without the key
   ever being printed. [`tools/woodpecker-api.sh`](tools/woodpecker-api.sh) calls the
-  Woodpecker CI API with the token on curl's stdin, so `ps` never shows it.
+  Woodpecker CI API with the token on curl's stdin, so `ps` never shows it, and removes the
+  agent tokens from agents answers.
 
 How the rendering works, the file layout per harness and how to write a skill or an agent:
 [ai-harnesses/README.md](ai-harnesses/README.md).

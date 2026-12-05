@@ -1,5 +1,6 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.19"
 import { dirname, join, relative } from "jsr:@std/path@^1.0.0"
+import { extract } from "jsr:@std/front-matter@1.0.9/yaml"
 import { parse as parseToml } from "jsr:@std/toml@1.0.11"
 import { ADAPTERS, loadConfig } from "./engine.ts"
 import { HARNESSES } from "./schema.ts"
@@ -43,7 +44,9 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   const kinds = (harness: typeof HARNESSES[number]) =>
     Object.fromEntries(
       ADAPTERS[harness].render(source, config.harnesses[harness])
-        .filter((file) => file.path.includes(`.json`) || file.path.includes(`.y`))
+        .filter((file) =>
+          file.path.includes(`.json`) || file.path.includes(`.y`) || file.path === `config.toml`
+        )
         .filter((file) =>
           !file.path.startsWith(`.agent-presets/`) && !file.path.startsWith(`skills/`)
         )
@@ -52,7 +55,30 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`claude`), { "settings.json": `json`, ".claude.json": `json` })
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
-  assertEquals(kinds(`codex`), {})
+  assertEquals(kinds(`codex`), { "config.toml": `toml`, "hooks.json": `json` })
+  assertEquals(kinds(`antigravity`), { "hooks.json": `json` })
+})
+
+/** Frontmatter of each agent Antigravity gets, by agent name. */
+const antigravityAgents = () =>
+  Object.fromEntries(
+    ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+      .filter((file) => file.path.startsWith(`agents/`))
+      .map((file) => {
+        const meta = extract<Record<string, unknown>>(file.content).attrs
+        return [meta.name, meta]
+      }),
+  )
+
+Deno.test(`antigravity makes a subagent invokable only and a primary agent selectable only`, () => {
+  const agents = antigravityAgents()
+  assertEquals([agents.checker.mainAgent, agents.checker.subagent], [false, true])
+  assertEquals([agents[`lead-dev`].mainAgent, agents[`lead-dev`].subagent], [true, false])
+})
+
+Deno.test(`antigravity runs the cheap tier on flash and the strong tier on pro`, () => {
+  const agents = antigravityAgents()
+  assertEquals([agents[`lead-dev`].model, agents.checker.model], [`flash`, `pro`])
 })
 
 Deno.test(`codex makes only user-invoked skills explicit-only, through agents/openai.yaml`, () => {
@@ -98,4 +124,83 @@ Deno.test(`hook scripts ship only while the tracked Claude settings wire them up
     ).map((file) => file.path)
   assertEquals(paths(`{}`).includes(`hooks/guard.ts`), false)
   assertEquals(paths(`{"hooks":{"PreToolUse":[]}}`).includes(`hooks/guard.ts`), true)
+})
+
+Deno.test(`codex ships the harness-rules guard byte for byte, wired as a PreToolUse hook`, async () => {
+  const root = import.meta.dirname!
+  const real = await loadSource(root)
+  const rendered = ADAPTERS.codex.render(real, config.harnesses.codex)
+  const mod = join(root, `settings/claude/mods/harness-rules/hooks`)
+  for (const name of [`guard.ts`, `rules.ts`]) {
+    const file = rendered.find((f) => f.path === `hooks/harness-rules/${name}`)
+    assertEquals(file?.content, await Deno.readTextFile(join(mod, name)), name)
+  }
+  const hooks = JSON.parse(rendered.find((f) => f.path === `hooks.json`)!.content)
+  assertEquals(
+    hooks.hooks.PreToolUse[0].hooks[0].command,
+    `deno run --quiet --no-prompt --no-config --allow-env=HOME ` +
+      `"\${CODEX_HOME:-$HOME/.codex}/hooks/harness-rules/guard.ts"`,
+  )
+})
+
+Deno.test(`antigravity ships the harness-rules guard byte for byte, wired as a PreToolUse hook`, async () => {
+  const root = import.meta.dirname!
+  const real = await loadSource(root)
+  const rendered = ADAPTERS.antigravity.render(real, config.harnesses.antigravity)
+  const mod = join(root, `settings/claude/mods/harness-rules/hooks`)
+  for (const name of [`guard.ts`, `rules.ts`]) {
+    const file = rendered.find((f) => f.path === `hooks/harness-rules/${name}`)
+    assertEquals(file?.content, await Deno.readTextFile(join(mod, name)), name)
+  }
+  const hooks = JSON.parse(rendered.find((f) => f.path === `hooks.json`)!.content)
+  assertEquals(
+    hooks[`harness-rules`].PreToolUse[0].hooks[0].command,
+    `deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read ` +
+      `"$HOME/.gemini/config/hooks/harness-rules/guard.ts" --antigravity`,
+  )
+})
+
+Deno.test(`antigravity refuses to render without the harness-rules guard it ships`, () => {
+  const claude = source.settings.claude.filter((f) => !f.path.endsWith(`/rules.ts`))
+  assertThrows(
+    () =>
+      ADAPTERS.antigravity.render(
+        { ...source, settings: { ...source.settings, claude } },
+        config.harnesses.antigravity,
+      ),
+    Error,
+    `mods/harness-rules/hooks/rules.ts is missing: Antigravity`,
+  )
+})
+
+Deno.test(`codex refuses to render without the harness-rules guard it ships`, () => {
+  const claude = source.settings.claude.filter((f) => !f.path.endsWith(`/guard.ts`))
+  assertThrows(
+    () =>
+      ADAPTERS.codex.render(
+        { ...source, settings: { ...source.settings, claude } },
+        config.harnesses.codex,
+      ),
+    Error,
+    `mods/harness-rules/hooks/guard.ts`,
+  )
+})
+
+Deno.test(`codex puts mcp.jsonc servers into config.toml, and the tracked file may not list its own`, () => {
+  const config_ = config.harnesses.codex
+  const rendered = ADAPTERS.codex.render(source, config_).find((file) =>
+    file.path === `config.toml`
+  )
+  assertEquals(Object.keys(parseToml(rendered!.content).mcp_servers as object), [
+    `lookup`,
+    `paused`,
+  ])
+  const own = {
+    ...source,
+    settings: {
+      ...source.settings,
+      codex: [{ path: `config.toml`, content: `[mcp_servers.x]\ncommand = "x"\n` }],
+    },
+  }
+  assertThrows(() => ADAPTERS.codex.render(own, config_), Error, `list servers in mcp.jsonc`)
 })
