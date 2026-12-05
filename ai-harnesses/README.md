@@ -26,7 +26,7 @@ reviewed. `--check` works anywhere.
 | `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                      |
 | `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                 |
 | `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`               |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged                                                | not rendered                     |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | not rendered                     |
 | `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                     |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
@@ -91,7 +91,18 @@ How `invocation` renders:
 
 ## Codex
 
-Each Codex home gets `AGENTS.md`, `skills/`, `agents/` and `config.toml`; no hooks yet.
+Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.json` and
+`hooks/harness-rules/`.
+
+- **Guard**: `hooks.json` runs the `harness-rules` mod's `hooks/guard.ts` (copied with the
+  `rules.ts` it imports from `settings/claude/mods/harness-rules/`, never kept twice) before every
+  shell command and `apply_patch`. It refuses what the mod refuses for Claude Code: a path inside
+  a `.age` folder, `rm` of a variable or a critical path, `find /`, `gh pr merge --admin` and the
+  other Bash rules, and a patch that adds a version 4 UUID call to code. It refuses input it
+  cannot read, and `onFailure: "block"` refuses the call when the guard cannot run (no `deno` on
+  the login shell's `PATH`). `hooks.json` is merged: the render owns `hooks.PreToolUse`, and
+  another event a person adds there stays. Background runs pass `--dangerously-bypass-hook-trust`;
+  an interactive `codex` asks once to trust the hook.
 
 - **Settings**: `settings/codex/config.toml` is merged key by key, like Claude Code's
   `settings.json`, and the `mcp.jsonc` servers are added to it as `mcp_servers`, so the tracked
@@ -217,6 +228,8 @@ states, so the prose stays the source:
   on these paths, and on some substitutions (`rm -rf $(…)`), even in bypass mode; the refusal
   instead tells the agent to retry with `find "<literal path>" -delete` or `rm` of a literal path;
 - `find /` and `ulimit -u` are refused, and so is `gh pr merge` with `--admin` or without `--repo`;
+- a Bash command that names a path inside a `.age` folder is refused, the shell's twin of the
+  `Read(//**/.age/**)` deny; Codex gets this and the rules above through `hooks/guard.ts` ("Codex");
 - a `Write` or `Edit` that adds a version 4 UUID call (`crypto.randomUUID`, `gen_random_uuid`,
   `uuid_generate_v4`, `uuidv4`) to a JavaScript, TypeScript or SQL file is refused; one that keeps
   the calls the file or the replaced text already had is not;

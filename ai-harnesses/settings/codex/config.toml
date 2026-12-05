@@ -7,9 +7,9 @@ model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 review_model = "gpt-6.2-sol"
 
-# Like Claude Code's bypassPermissions: no approval prompts and no sandbox, so the global rules
-# are the only guard. Codex enforces deny-read rules only in its sandbox, so Claude Code's
-# `Read(//**/.age/**)` has no twin here.
+# Like Claude Code's bypassPermissions: no approval prompts and no sandbox. Codex enforces
+# deny-read rules only in its sandbox, so the twin of Claude Code's `Read(//**/.age/**)` is the
+# harness-rules guard in the rendered hooks.json, which also refuses the mod's Bash and id rules.
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 web_search = "live"
