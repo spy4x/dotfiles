@@ -55,7 +55,7 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`claude`), { "settings.json": `json`, ".claude.json": `json` })
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
-  assertEquals(kinds(`codex`), { "config.toml": `toml` })
+  assertEquals(kinds(`codex`), { "config.toml": `toml`, "hooks.json": `json` })
   assertEquals(kinds(`antigravity`), {})
 })
 
@@ -124,6 +124,36 @@ Deno.test(`hook scripts ship only while the tracked Claude settings wire them up
     ).map((file) => file.path)
   assertEquals(paths(`{}`).includes(`hooks/guard.ts`), false)
   assertEquals(paths(`{"hooks":{"PreToolUse":[]}}`).includes(`hooks/guard.ts`), true)
+})
+
+Deno.test(`codex ships the harness-rules guard byte for byte, wired as a PreToolUse hook`, async () => {
+  const root = import.meta.dirname!
+  const real = await loadSource(root)
+  const rendered = ADAPTERS.codex.render(real, config.harnesses.codex)
+  const mod = join(root, `settings/claude/mods/harness-rules/hooks`)
+  for (const name of [`guard.ts`, `rules.ts`]) {
+    const file = rendered.find((f) => f.path === `hooks/harness-rules/${name}`)
+    assertEquals(file?.content, await Deno.readTextFile(join(mod, name)), name)
+  }
+  const hooks = JSON.parse(rendered.find((f) => f.path === `hooks.json`)!.content)
+  assertEquals(
+    hooks.hooks.PreToolUse[0].hooks[0].command,
+    `deno run --quiet --no-prompt --no-config --allow-env=HOME ` +
+      `"\${CODEX_HOME:-$HOME/.codex}/hooks/harness-rules/guard.ts"`,
+  )
+})
+
+Deno.test(`codex refuses to render without the harness-rules guard it ships`, () => {
+  const claude = source.settings.claude.filter((f) => !f.path.endsWith(`/guard.ts`))
+  assertThrows(
+    () =>
+      ADAPTERS.codex.render(
+        { ...source, settings: { ...source.settings, claude } },
+        config.harnesses.codex,
+      ),
+    Error,
+    `mods/harness-rules/hooks/guard.ts`,
+  )
 })
 
 Deno.test(`codex puts mcp.jsonc servers into config.toml, and the tracked file may not list its own`, () => {
