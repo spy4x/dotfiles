@@ -29,9 +29,11 @@ Work and production:
 - `pursekin`: self-hosted finance tracker for a person or a family (called Financy until
   2026-12-01), being rebuilt on `seed` (Seed). Its `AGENTS.md` says what goes to Seed or the
   libraries first.
-- `ringmaster`: the background lead, rebuilt on `seed`: headless Claude Code runs on GitHub issues
-  and a realtime panel over them, a product I sell (AGPL-3.0, private repository for now). Its
-  engine runs this machine's lead, deployed from the main checkout to `~/apps/ringmaster-next`.
+- `issuemill` (GitHub `spy4x/issuemill`, being renamed from Ringmaster): the background lead,
+  rebuilt on `seed`: headless Claude Code runs on GitHub issues and a realtime panel over them, a
+  product I sell (AGPL-3.0, private repository for now). Its checkout is still
+  `~/sync/code/ringmaster`. Its engine runs this machine's lead, deployed from the main checkout to
+  `~/apps/issuemill` and run by the `issuemill-*` user units.
 - `ringmaster-prototype`: the first Ringmaster, archived on GitHub. Its `src/agent-run.ts` still
   starts headless runs, and its `docs/headless-runs.md` describes them.
 - `antonshubin.com`: my freelance site and my blog.
