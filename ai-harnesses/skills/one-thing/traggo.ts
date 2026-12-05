@@ -7,7 +7,7 @@
 //
 // Usage: deno run --allow-run=ssh traggo.ts <from YYYY-MM-DD> <to YYYY-MM-DD, inclusive>
 
-const HOST = `homelab`
+const HOST = `tower`
 const DB = `/home/spy4x/ssd-2tb/rostok/volumes/traggo/data/traggo.db`
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
