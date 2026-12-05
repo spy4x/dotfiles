@@ -1,0 +1,16 @@
+{
+  "harness-rules": {
+    "PreToolUse": [
+      {
+        "matcher": "^(run_command|read_file|write_file|edit_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read \"$HOME/.gemini/config/hooks/harness-rules/guard.ts\" --antigravity",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

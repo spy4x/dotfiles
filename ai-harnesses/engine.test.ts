@@ -446,6 +446,26 @@ Deno.test(`a list of homes adds ~/.codex to the per-account folders`, async () =
   }
 })
 
+Deno.test(`antigravity hooks.json adds the guard and keeps ringmaster's hook entry`, async () => {
+  const { home, source, targets, cleanup } = await fixture()
+  try {
+    const agyHome = join(home, `.gemini`, `config`)
+    const ringmaster = {
+      PreInvocation: [{ hooks: [{ type: `command`, command: `ringmaster-hook` }] }],
+    }
+    await write(join(agyHome, `hooks.json`), JSON.stringify({ ringmaster }))
+    const mine = targets.filter((target) => target.home === agyHome)
+    assertEquals(mine.length, 1)
+    await apply(await plan(source, mine))
+    const live = JSON.parse(await Deno.readTextFile(join(agyHome, `hooks.json`)))
+    assertEquals(live.ringmaster, ringmaster)
+    assertEquals(Object.keys(live).sort(), [`harness-rules`, `ringmaster`])
+    assertEquals(pending(await plan(source, mine)), [])
+  } finally {
+    await cleanup()
+  }
+})
+
 Deno.test(`config.toml merges tracked keys and keeps what Codex saved itself`, async () => {
   const { home, source, cleanup } = await fixture()
   try {

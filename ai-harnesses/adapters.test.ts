@@ -56,7 +56,7 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
   assertEquals(kinds(`codex`), { "config.toml": `toml`, "hooks.json": `json` })
-  assertEquals(kinds(`antigravity`), {})
+  assertEquals(kinds(`antigravity`), { "hooks.json": `json` })
 })
 
 /** Frontmatter of each agent Antigravity gets, by agent name. */
@@ -140,6 +140,36 @@ Deno.test(`codex ships the harness-rules guard byte for byte, wired as a PreTool
     hooks.hooks.PreToolUse[0].hooks[0].command,
     `deno run --quiet --no-prompt --no-config --allow-env=HOME ` +
       `"\${CODEX_HOME:-$HOME/.codex}/hooks/harness-rules/guard.ts"`,
+  )
+})
+
+Deno.test(`antigravity ships the harness-rules guard byte for byte, wired as a PreToolUse hook`, async () => {
+  const root = import.meta.dirname!
+  const real = await loadSource(root)
+  const rendered = ADAPTERS.antigravity.render(real, config.harnesses.antigravity)
+  const mod = join(root, `settings/claude/mods/harness-rules/hooks`)
+  for (const name of [`guard.ts`, `rules.ts`]) {
+    const file = rendered.find((f) => f.path === `hooks/harness-rules/${name}`)
+    assertEquals(file?.content, await Deno.readTextFile(join(mod, name)), name)
+  }
+  const hooks = JSON.parse(rendered.find((f) => f.path === `hooks.json`)!.content)
+  assertEquals(
+    hooks[`harness-rules`].PreToolUse[0].hooks[0].command,
+    `deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read ` +
+      `"$HOME/.gemini/config/hooks/harness-rules/guard.ts" --antigravity`,
+  )
+})
+
+Deno.test(`antigravity refuses to render without the harness-rules guard it ships`, () => {
+  const claude = source.settings.claude.filter((f) => !f.path.endsWith(`/rules.ts`))
+  assertThrows(
+    () =>
+      ADAPTERS.antigravity.render(
+        { ...source, settings: { ...source.settings, claude } },
+        config.harnesses.antigravity,
+      ),
+    Error,
+    `mods/harness-rules/hooks/rules.ts is missing: Antigravity`,
   )
 })
 
