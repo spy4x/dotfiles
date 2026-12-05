@@ -26,7 +26,7 @@ reviewed. `--check` works anywhere.
 | `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                      |
 | `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                 |
 | `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`               |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | not rendered                     |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `hooks.json` + the mod's guard   |
 | `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                     |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
@@ -125,7 +125,20 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
 ## Antigravity
 
 Google Antigravity's App and its `agy` CLI both read `~/.gemini/config`, the one home. It gets
-`AGENTS.md`, `skills/` and `agents/`; settings, MCP servers and hooks are not rendered yet.
+`AGENTS.md`, `skills/`, `agents/`, `hooks.json` and `hooks/harness-rules/`; MCP servers are not
+rendered yet.
+
+- **Guard**: `hooks.json` runs the same `hooks/guard.ts` as Codex, with `--antigravity`, before
+  every `run_command`, `read_file`, `write_file` and `edit_file`. It refuses a path inside a `.age`
+  folder in any of them, the Bash rules on `run_command`, and a write or edit that adds a version
+  4 UUID call to code (a write is judged against the file it replaces, read from disk). It
+  answers on stdout with `{"decision":"deny","reason":…}` or `{"decision":"allow"}` and refuses
+  input it cannot read. `hooks.json` maps a hook name to its events, so the guard takes the name
+  `harness-rules` and the file is merged: ringmaster's `ringmaster` entry stays.
+- **Open**: `agy` was not run here, so this follows the hooks documentation only. Undocumented:
+  whether a hook that crashes or times out blocks the call, whether `agy` runs the command through
+  a shell (the rendered command needs one for `$HOME`), and whether hooks run under
+  `--dangerously-skip-permissions`.
 
 - **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
   or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
@@ -229,7 +242,8 @@ states, so the prose stays the source:
   instead tells the agent to retry with `find "<literal path>" -delete` or `rm` of a literal path;
 - `find /` and `ulimit -u` are refused, and so is `gh pr merge` with `--admin` or without `--repo`;
 - a Bash command that names a path inside a `.age` folder is refused, the shell's twin of the
-  `Read(//**/.age/**)` deny; Codex gets this and the rules above through `hooks/guard.ts` ("Codex");
+  `Read(//**/.age/**)` deny; Codex and Antigravity get this and the rules above through `hooks/guard.ts` ("Codex",
+  "Antigravity");
 - a `Write` or `Edit` that adds a version 4 UUID call (`crypto.randomUUID`, `gen_random_uuid`,
   `uuid_generate_v4`, `uuidv4`) to a JavaScript, TypeScript or SQL file is refused; one that keeps
   the calls the file or the replaced text already had is not;
