@@ -45,7 +45,7 @@ never guessed.
 1. **Tracked time.** `deno run --allow-run=ssh
    ~/sync/code/dotfiles/ai-harnesses/skills/one-thing/traggo.ts <from> <to>` prints hours per
    `area`, per day, and the paid/product/video split. It reads the homelab
-   database read-only over `ssh homelab`. A working day with no entries is a finding in itself: the
+   database read-only over `ssh tower`. A working day with no entries is a finding in itself: the
    analysis is blind there.
 2. **What shipped.** `gh search prs --owner spy4x --merged --merged-at <from>..<to> --json
    repository,title,url --limit 1000`. GitHub search returns at most 1,000 results, and a week has
