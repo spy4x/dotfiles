@@ -16,8 +16,7 @@ if they were written here.
 `~/sync/code/ai-memory/direction.md` is my current direction: the business, the product approach,
 the stack, marketing, UI and UX, how I work, and what matters now. Claude Code loads it into every
 session (the `harness-rules` mod), OpenCode through its `instructions` setting; in DSH, a lead reads
-it first. `directions/` beside it holds a private file per product and client: the `direction`
-skill.
+it first. `directions/` holds one per product and client: the `direction` skill.
 
 A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
 matters. Only I change one: an agent edits it only after I approve it in chat. The decision log
@@ -216,9 +215,8 @@ before you build, change or review anything a person sees.
 
 Each project is `~/sync/code/<name>` and `github.com/spy4x/<name>`. Before working in one or
 answering about it, read its `AGENTS.md` at the root. The list of projects, the files in
-`~/sync/code/ai-memory/` (read on demand, except `direction.md` and your `directions/` file; every
-file, `personal.md` included, is open to agents), the self-hosted services and the account-wide
-tokens: the `workspace` skill.
+`~/sync/code/ai-memory/` (read on demand; every file, `personal.md` included, is open to agents),
+the self-hosted services and the account-wide tokens: the `workspace` skill.
 
 Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
 repo owns. Work on an Epsilab clone or its epsilab-reports page → the `clones` skill.
