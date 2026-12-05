@@ -19,10 +19,14 @@ const MOVE_TO = /^\*\*\* Move to: (.+)$/
 /** The files of a Codex apply_patch body, in order. */
 function patchedFiles(patch: string): PatchedFile[] {
   const files: PatchedFile[] = []
+  let updating = false
   for (const line of patch.split(/\r?\n/)) {
-    // Codex trims a header line before it matches one, so an indented header still counts.
-    const header = line.trim().match(FILE_HEADER)
-    const move = line.trim().match(MOVE_TO)
+    // Like Codex: an indented header counts, except inside an Update File section, where an
+    // indented line is context and only the line's end is trimmed.
+    const text = updating ? line.trimEnd() : line.trim()
+    const header = text.match(FILE_HEADER)
+    const move = text.match(MOVE_TO)
+    if (header) updating = text.startsWith(`*** Update`)
     if (header) files.push({ paths: [header[1].trim()], removed: [], added: [] })
     else if (move) files.at(-1)?.paths.push(move[1].trim())
     else if (line.startsWith(`+`)) files.at(-1)?.added.push(line.slice(1))

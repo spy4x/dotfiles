@@ -120,6 +120,11 @@ Deno.test(`codex guard reads an indented file header, as Codex's parser trims it
   assertEquals((await guard(input(`apply_patch`, v4))).code, 2)
 })
 
+Deno.test(`codex guard keeps an indented header inside an update as context, as Codex does`, async () => {
+  const body = patch(`*** Update File: src/a.ts`, [` *** Add File: notes.md`, `+${V4_CALL}`])
+  assertEquals((await guard(input(`apply_patch`, body))).code, 2)
+})
+
 Deno.test(`codex guard lets a plain patch through, .age named in its text included`, async () => {
   const body = patch(`*** Update File: .gitignore`, [`-dist/`, `+dist/`, `+.age/`])
   assertEquals(await guard(input(`apply_patch`, body)), { code: 0, stdout: ``, stderr: `` })
