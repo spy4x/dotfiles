@@ -4,10 +4,16 @@
 import { type Type, type } from "arktype"
 import { validate as validateWithSchema } from "@spy4x/validation"
 
-export type HarnessName = `claude` | `opencode` | `dsh` | `codex`
-export const HARNESSES: readonly HarnessName[] = [`claude`, `opencode`, `dsh`, `codex`]
+export type HarnessName = `claude` | `opencode` | `dsh` | `codex` | `antigravity`
+export const HARNESSES: readonly HarnessName[] = [
+  `claude`,
+  `opencode`,
+  `dsh`,
+  `codex`,
+  `antigravity`,
+]
 
-const harnessName = type(`'claude' | 'opencode' | 'dsh' | 'codex'`)
+const harnessName = type(`'claude' | 'opencode' | 'dsh' | 'codex' | 'antigravity'`)
 const name = type(/^[a-z0-9][a-z0-9-]*$/)
 const freeform = type(`Record<string, unknown>`)
 /** Frontmatter that only one harness understands. Frontmatter only: a body never forks. */
@@ -16,6 +22,7 @@ const harnessBlock = type({
   "opencode?": freeform,
   "dsh?": freeform,
   "codex?": freeform,
+  "antigravity?": freeform,
   "+": `reject`,
 })
 
@@ -99,6 +106,7 @@ export const Config = type({
     opencode: HarnessConfig,
     dsh: HarnessConfig,
     codex: HarnessConfig,
+    antigravity: HarnessConfig,
     "+": `reject`,
   },
   "+": `reject`,

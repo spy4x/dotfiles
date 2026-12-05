@@ -141,6 +141,7 @@ Deno.test(`a file removed from the source is removed from the home; foreign file
       `opencode skills/lookup/SKILL.md`,
       `dsh skills/lookup/SKILL.md`,
       `codex[.codex] skills/lookup/SKILL.md`,
+      `antigravity skills/lookup/SKILL.md`,
     ])
     await apply(ops)
     assertEquals(
