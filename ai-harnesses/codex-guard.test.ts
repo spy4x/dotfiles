@@ -113,6 +113,13 @@ Deno.test(`codex guard refuses a patch that touches a file inside a .age folder`
   assertStringIncludes(ran.stderr, `.age`)
 })
 
+Deno.test(`codex guard reads an indented file header, as Codex's parser trims it`, async () => {
+  const age = patch(`  *** Add File: .age/key.txt`, [`+x`])
+  assertEquals((await guard(input(`apply_patch`, age))).code, 2)
+  const v4 = patch(`\t*** Add File: src/d.ts`, [`+${V4_CALL}`])
+  assertEquals((await guard(input(`apply_patch`, v4))).code, 2)
+})
+
 Deno.test(`codex guard lets a plain patch through, .age named in its text included`, async () => {
   const body = patch(`*** Update File: .gitignore`, [`-dist/`, `+dist/`, `+.age/`])
   assertEquals(await guard(input(`apply_patch`, body)), { code: 0, stdout: ``, stderr: `` })

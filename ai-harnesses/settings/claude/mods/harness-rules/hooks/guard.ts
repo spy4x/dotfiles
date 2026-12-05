@@ -20,8 +20,9 @@ const MOVE_TO = /^\*\*\* Move to: (.+)$/
 function patchedFiles(patch: string): PatchedFile[] {
   const files: PatchedFile[] = []
   for (const line of patch.split(/\r?\n/)) {
-    const header = line.match(FILE_HEADER)
-    const move = line.match(MOVE_TO)
+    // Codex trims a header line before it matches one, so an indented header still counts.
+    const header = line.trim().match(FILE_HEADER)
+    const move = line.trim().match(MOVE_TO)
     if (header) files.push({ paths: [header[1].trim()], removed: [], added: [] })
     else if (move) files.at(-1)?.paths.push(move[1].trim())
     else if (line.startsWith(`+`)) files.at(-1)?.added.push(line.slice(1))
