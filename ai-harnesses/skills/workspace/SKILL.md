@@ -89,9 +89,12 @@ A new self-hosted service goes into homelab as a rostok stack: into the rostok c
 
 ## Memory
 
-`~/sync/code/ai-memory/`, on demand only, except `direction.md`:
+`~/sync/code/ai-memory/`, on demand only, except `direction.md` and the session's file in
+`directions/`:
 
 - `direction.md` — my current direction, loaded at session start ("Direction" in `AGENTS.md`).
+- `directions/` — one file per product and per client: where it is going. The one that names the
+  session's repository is loaded at session start (the `direction` skill).
 - `decisions/` — one file per direction-level decision of mine, dated.
 - `profile.md` — who I am, how to work with me, how I sell, goals. Read first in any non-coding
   session: planning, writing, marketing, reviewing my work.

@@ -9,11 +9,17 @@ import {
   DIRECTION_FILE,
   DIRECTION_PATH,
   directionBlock,
+  directionFiles,
+  directionListBlock,
+  DIRECTIONS_DIR,
   GH_SHIM_DIR,
   ghPost,
   leakVerdict,
   markerVerdict,
   memoryCheckoutBlock,
+  namesRepo,
+  projectDirectionBlock,
+  repoOf,
   spawnVerdict,
   unplacedVerdict,
   uuidVerdict,
@@ -97,13 +103,35 @@ async function gitRead($: EngineInterface, argv: string[]) {
 }
 
 /**
- * The context blocks read from the memory checkout: the owner's direction, then a line when the
- * checkout is dirty or behind. The direction is the text merged on `origin/main`, else the working
- * file on a machine where git cannot show it. The fetch finishes first, so "behind" is measured
- * on fresh refs; a failed fetch leaves the last fetched ones. Only `fetch`, `show`, `status` and
- * `rev-list` run, so uncommitted edits stay untouched, and `--no-optional-locks` keeps `status`
- * from taking the index lock from a running agent. Fail-open: an unknown home or a failed command
- * only leaves out what it would have told.
+ * The project direction for a session: the files under `directions/` on `origin/main` whose
+ * `repos:` line names the repository of the session's `origin` remote, or the list of the files
+ * when none does (another repository, or no repository at all). Undefined when there are no
+ * direction files, or the matching ones cannot be shown.
+ */
+async function projectBlock($: EngineInterface, git: string[], grep: string | undefined) {
+  const files = directionFiles(grep)
+  if (!files.length) return undefined
+  const cwd = await $.session.cwd().catch(() => undefined)
+  const remote = cwd && await gitRead($, [`git`, `-C`, cwd, `remote`, `get-url`, `origin`])
+  const repo = repoOf(remote || undefined)
+  const mine = repo ? files.filter((file) => namesRepo(file, repo)) : []
+  if (!mine.length) return directionListBlock(files)
+  return projectDirectionBlock(
+    await Promise.all(mine.map(async ({ path }) => ({
+      path,
+      text: await gitRead($, [...git, `show`, `origin/main:${path}`]),
+    }))),
+  )
+}
+
+/**
+ * The context blocks read from the memory checkout: the owner's direction, the project direction
+ * (`projectBlock`), then a line when the checkout is dirty or behind. The direction is the text
+ * merged on `origin/main`, else the working file on a machine where git cannot show it. The fetch
+ * finishes first, so "behind" is measured on fresh refs; a failed fetch leaves the last fetched
+ * ones. Only `fetch`, `show`, `status`, `rev-list` and `grep` run there, so uncommitted edits stay
+ * untouched, and `--no-optional-locks` keeps `status` from taking the index lock from a running
+ * agent. Fail-open: an unknown home or a failed command only leaves out what it would have told.
  */
 async function memoryBlocks($: EngineInterface) {
   try {
@@ -113,13 +141,15 @@ async function memoryBlocks($: EngineInterface) {
     await $.process.run([...git, `fetch`, `--quiet`, `origin`, `main`], {
       timeoutMs: DIRECTION_FETCH_MS,
     }).catch(() => undefined)
-    const [merged, status, behind] = await Promise.all([
+    const [merged, status, behind, grep] = await Promise.all([
       gitRead($, [...git, `show`, `origin/main:${DIRECTION_FILE}`]),
       gitRead($, [...git, `--no-optional-locks`, `status`, `--porcelain`, `--untracked-files=all`]),
       gitRead($, [...git, `rev-list`, `--count`, `HEAD..origin/main`]),
+      gitRead($, [...git, `grep`, `-n`, `^repos:`, `origin/main`, `--`, DIRECTIONS_DIR]),
     ])
     return [
       directionBlock(merged ?? await readable($, `${home}/${DIRECTION_PATH}`)),
+      await projectBlock($, git, grep).catch(() => undefined),
       memoryCheckoutBlock(status, behind),
     ].filter((block) => block !== undefined)
   } catch {
@@ -200,7 +230,8 @@ export const register: Register = (on) => {
     }
   })
 
-  // The conversation's first message carries direction.md, as it carries CLAUDE.md.
+  // The conversation's first message carries direction.md and the session's project direction,
+  // as it carries CLAUDE.md.
   on(`prompt.context`, async ($, e, next) => {
     const context = await next(e)
     return { ...context, blocks: [...context.blocks, ...await memoryBlocks($)] }
