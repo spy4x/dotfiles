@@ -20,9 +20,15 @@ rule and a fact are, and who may change them, is in that section.
   behind it (an incident, an experiment and its numbers, "was X until Y") lives in
   `~/sync/code/ai-memory/incidents/` or `experiments/`, linked from the rule. A repo's lesson (a
   browser quirk) goes in the doc of the tool it is about, linked from its `AGENTS.md` when needed.
+- **Decision file and notice.** Every change to a rule or a check adds a file to
+  `~/sync/code/ai-memory/decisions/` by PR in the same session (`workspace` skill, "Memory"), in
+  its format: old and new rule, why, PR link, agent and session under "Decided by". After the
+  change merges, notify me: publish to ntfy (the `workspace` skill, "Account tokens") with the
+  title `Rule changed: <decision title>` and, as the body, the change in one or two sentences, the
+  PR link and the decision file.
 - **Trials.** A rule on trial names its review date and its experiment file. Moving the date is a
   rule change.
-- **Size.** The global `AGENTS.md` stays within 475 lines and 30,000 bytes (a test checks it; every
+- **Size.** The global `AGENTS.md` stays within 460 lines and 29,000 bytes (a test checks it; every
   turn of every session pays for it, and DSH reads at most 64 KiB of rules, a repo's included). A
   job-specific procedure goes in a skill, and `AGENTS.md` keeps a pointer that says when to load
   it. A repo's `AGENTS.md` stays under about 200 lines and `direction.md` under about 150. A change

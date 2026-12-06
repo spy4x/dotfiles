@@ -98,7 +98,11 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
 - Every implementer lane runs on `opus` (the global `AGENTS.md`, "Implementers and reviewers stay
-  on `opus`"), and so do its fix rounds and its reviewers.
+  on `opus`"), and so do its fix rounds and its reviewers. The trials behind that:
+  `~/sync/code/ai-memory/experiments/` (`model-comparison/`, `sonnet55-*.md`).
+- A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
+  tokens a Haiku 5.5 call costs five times as much
+  (`~/sync/code/ai-memory/experiments/haiku55-and-mods.md`).
 - Escalate once. When a PR's second `needs-fix` verdict, whatever the first was about, names a
   behaviour defect (the code does the wrong thing, not a false claim or a failing check),
   and the fix is bigger than the ones you apply yourself, send that one fix round one step up, to a
