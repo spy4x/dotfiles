@@ -9,6 +9,7 @@
   "autoContinueAtUsageLimit": true,
   "bashOutputMaxChars": 12000,
   "effortLevel": "medium",
+  "enableArtifact": false,
   "skillOverrides": {
     "anthropic-skills:chrome-browser": "off",
     "anthropic-skills:computer-use": "off",
