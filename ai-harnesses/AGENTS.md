@@ -152,8 +152,9 @@ Shared: Traefik, VictoriaMetrics, Woodpecker CI, Watchtower, Syncthing, NTFY, Ga
 Cost-aware: fixed price per month (Hetzner BM/VM) or usage-based with hard or prepaid caps (DeepSeek
 API). No wallet-attack risk like serverless functions.
 
-Rust or Go may speed up one CPU-heavy part (image processing, parsing). A Go service (zond, oko)
-follows the Go rules in its own `AGENTS.md`.
+Rust or Go may speed up one CPU-heavy part (image processing, parsing). Go code: `gofmt`-clean,
+standard library first, errors wrapped with `%w`, `log/slog`, no package globals or `init()` side
+effects (wire config through `main()`), a distroless nonroot image.
 
 **Web standards only.** New code, and old code you change anyway, must run unchanged in any modern
 web-standards-compatible environment. Use web standards (`fetch`, `Request`/`Response`, `URL`, Web
@@ -367,9 +368,9 @@ is easier to guess, so it may need `randomBase64Url()` from `@spy4x/platform/tok
 choice is mine, never yours: before implementing, ask me in chat, naming the value and what a
 guess would give; until I answer, leave that value as it is and do the rest. A subagent reports
 the question to its lead. This question is allowed besides the "Ask only when" list. Code that
-already makes a value that is no id (a password hash, a salt, a nonce, a key, a code, a token)
-stays as it is, without a question. A validator accepts any UUID version, and stored ids are
-never rewritten.
+already makes a value that is no id (a password hash, a salt, a nonce, a key, a code, a
+`randomBase64Url()` token) stays as it is, without a question. A validator accepts any UUID
+version, and stored ids are never rewritten.
 
 **Local green is not CI evidence**: it hides `$HOME`, `DENO_DIR` and cache assumptions. Before you
 call a check green, run it as CI would: the command is in the `tests` skill, "CI evidence".
