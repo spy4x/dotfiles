@@ -8,6 +8,7 @@
   "autoCompactWindow": 180000,
   "autoContinueAtUsageLimit": true,
   "bashOutputMaxChars": 12000,
+  "disableArtifact": true,
   "effortLevel": "medium",
   "skillOverrides": {
     "anthropic-skills:chrome-browser": "off",
