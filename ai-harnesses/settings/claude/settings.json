@@ -5,11 +5,16 @@
     "pr": "",
     "sessionUrl": false
   },
-  "autoCompactWindow": 250000,
+  "autoCompactWindow": 180000,
   "autoContinueAtUsageLimit": true,
   "bashOutputMaxChars": 12000,
   "effortLevel": "medium",
   "skillOverrides": {
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off",
     "chrome-browser": "off",
     "computer-use": "off",
     "docx": "off",
@@ -21,7 +26,8 @@
   },
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/harness-rules"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/harness-rules",
+    "RINGMASTER_CONTEXT_ARM": "slim"
   },
   "permissions": {
     "defaultMode": "bypassPermissions",

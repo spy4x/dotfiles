@@ -206,6 +206,21 @@ test(`keeps the skills listing's header and footer`, () => {
   expect(slim).not.toContain(`TRIGGER`)
 })
 
+test(`keeps the writing skills an implementer loads`, () => {
+  const listing = [
+    `Skills:`,
+    ``,
+    `- owner-voice: Voice.`,
+    `- blog-post: Posts.`,
+    `- one-thing: Plans.`,
+    `- demo-video: Clips.`,
+    ``,
+    `Footer.`,
+  ].join(`\n`)
+  expect(skillNames(slimSkillListing(listing, `implementer`)))
+    .toEqual([`owner-voice`, `blog-post`, `demo-video`])
+})
+
 // The hook, through the engine: one test per row of the table in spy4x/dotfiles#371.
 
 /** Agents the engine lists: the subagent `a1` of this type. */

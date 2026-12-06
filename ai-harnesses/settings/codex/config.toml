@@ -17,8 +17,9 @@ web_search = "live"
 # Repository AGENTS.md files run long; Codex cuts them at 32 KiB by default.
 project_doc_max_bytes = 65536
 
-# Compact at 250k tokens, like Claude Code's `autoCompactWindow`: every turn re-reads the whole
-# context, so a window filled toward its 475k limit spends the weekly quota fastest.
+# Compact at 250k tokens (Claude Code's `autoCompactWindow` does the same job): every turn
+# re-reads the whole context, so a window filled toward its 475k limit spends the weekly quota
+# fastest.
 model_auto_compact_token_limit = 250000
 
 [notice]
