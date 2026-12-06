@@ -854,7 +854,8 @@ test(`frames direction.md as a context block and skips a missing or empty one`, 
 
 test(`leaves direction.md's HTML comments out of the block an agent reads`, () => {
   const block = directionBlock(
-    `# Direction\n\nShip often.\n\n<!-- Sources: decisions/a,\ndecisions/b. -->\n\n## Next\n\nMore.\n`,
+    `# Direction\n\nShip often.\n\n<!-- Sources: decisions/a,\ndecisions/b. -->\n\n## Next\n\nMore.\n` +
+      `\n<!-- Sources: decisions/c. -->\n`,
   )
   expect(block?.text).toContain(`Ship often.\n\n## Next\n\nMore.`)
   expect(block?.text).not.toContain(`Sources`)
