@@ -105,8 +105,14 @@ const LEAD_DROPS = new Set([
   `workflow-authoring`,
 ])
 
-/** The only skills an implementer's listing keeps. */
+/**
+ * The only skills an implementer's listing keeps: the ones for code, and the three for writing
+ * that implementers loaded in the week before the slim context covered every session.
+ */
 const IMPLEMENTER_SKILLS = new Set([
+  `owner-voice`,
+  `blog-post`,
+  `demo-video`,
   `git-flow`,
   `tests`,
   `shared-libs`,
