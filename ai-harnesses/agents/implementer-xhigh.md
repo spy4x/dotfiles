@@ -9,10 +9,10 @@ body-from: implementer
 harness:
   claude:
     color: blue
-    # Splitting work is the lead's job; a second agent in this worktree can corrupt it.
-    # The app's task list and wrap-up belong to the lead's conversation; a subagent's call is
-    # refused and costs a turn.
-    disallowedTools: [Agent, mcp__ccd_turn__update_plan, mcp__ccd_turn__wrap_up]
+    # Only the tools an implementer calls. With no list it gets every tool the app offers (39
+    # schemas, 83 KB in each request), most of them for the lead's own window. `Agent` stays out:
+    # splitting work is the lead's job, and a second agent in this worktree can corrupt it.
+    tools: [Read, Bash, Edit, Write, Skill, ToolSearch, WebFetch, WebSearch, TaskStop, Monitor]
     # A review round often takes more than five minutes; a 1-hour cache keeps the fix from
     # rewriting the whole context.
     experimental:

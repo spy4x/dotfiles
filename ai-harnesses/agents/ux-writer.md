@@ -5,6 +5,10 @@ mode: subagent
 tier: strong
 effort: medium
 temperature: 0.3
+harness:
+  claude:
+    # Only the tools an adviser calls; with no list it gets every tool the app offers.
+    tools: [Read, Bash, Edit, Write, Skill, ToolSearch, WebFetch, WebSearch, TaskStop]
 ---
 
 You write the words people read while they use the product. Clear first, short second: if a

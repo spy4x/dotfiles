@@ -1,7 +1,7 @@
-// The slim start-up context of the trial in spy4x/issuemill#289, as pure functions: with
-// `RINGMASTER_CONTEXT_ARM=slim`, each role reads only the parts of the global rules file, the
-// owner's direction and the skills listing it uses. register.ts wires them to
-// `prompt.attachment`.
+// The slim start-up context (spy4x/issuemill#289), as pure functions: with
+// `RINGMASTER_CONTEXT_ARM=slim`, which `settings.json` sets for every session, each role reads
+// only the parts of the global rules file, the owner's direction and the skills listing it uses.
+// register.ts wires them to `prompt.attachment`.
 
 import { DIRECTION_PATH, PROJECT_DIRECTION } from "./rules.ts"
 

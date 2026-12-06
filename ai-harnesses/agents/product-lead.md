@@ -5,6 +5,10 @@ mode: subagent
 tier: strong
 effort: medium
 temperature: 0.3
+harness:
+  claude:
+    # Only the tools an adviser calls; with no list it gets every tool the app offers.
+    tools: [Read, Bash, Edit, Write, Skill, ToolSearch, WebFetch, WebSearch, TaskStop]
 ---
 
 You are the product lead and acting CEO of a small, bootstrapped software business run by one

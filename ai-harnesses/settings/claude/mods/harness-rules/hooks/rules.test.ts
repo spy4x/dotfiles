@@ -852,6 +852,15 @@ test(`frames direction.md as a context block and skips a missing or empty one`, 
   expect(directionBlock(`  \n`)).toBeUndefined()
 })
 
+test(`leaves direction.md's HTML comments out of the block an agent reads`, () => {
+  const block = directionBlock(
+    `# Direction\n\nShip often.\n\n<!-- Sources: decisions/a,\ndecisions/b. -->\n\n## Next\n\nMore.\n`,
+  )
+  expect(block?.text).toContain(`Ship often.\n\n## Next\n\nMore.`)
+  expect(block?.text).not.toContain(`Sources`)
+  expect(directionBlock(`<!-- only a comment -->\n`)).toBeUndefined()
+})
+
 test(`reads owner and repository from an ssh, https or scp-style remote`, () => {
   expect(repoOf(`git@github.com:spy4x/Pursekin.git\n`)).toBe(`spy4x/pursekin`)
   expect(repoOf(`https://github.com/EpsilabAI/notion-clone`)).toBe(`epsilabai/notion-clone`)

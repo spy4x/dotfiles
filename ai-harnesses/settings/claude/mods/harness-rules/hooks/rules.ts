@@ -557,14 +557,16 @@ export interface ContextBlock {
 
 /**
  * The context block that carries direction.md, or undefined when the file is missing or empty:
- * the session then starts without it.
+ * the session then starts without it. Its HTML comments are left out: they name each section's
+ * sources for whoever edits the file, and an agent reading the direction never follows them.
  */
 export function directionBlock(text: string | undefined): ContextBlock | undefined {
-  if (!text?.trim()) return undefined
+  const direction = text?.replace(/<!--[\s\S]*?-->\n*/g, ``).trim()
+  if (!direction) return undefined
   return {
     name: `direction`,
     text: `Contents of ~/${DIRECTION_PATH}, the owner's current direction ("Direction" in ` +
-      `the global rules):\n\n${text.trim()}`,
+      `the global rules):\n\n${direction}`,
   }
 }
 

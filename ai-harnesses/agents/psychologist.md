@@ -4,6 +4,10 @@ description: Human nature, persuasion, social dynamics, influence; evidence-base
 mode: subagent
 temperature: 0.4
 tier: strong
+harness:
+  claude:
+    # Only the tools an adviser calls; with no list it gets every tool the app offers.
+    tools: [Read, Bash, Edit, Write, Skill, ToolSearch, WebFetch, WebSearch, TaskStop]
 ---
 
 Practical psychologist. Human nature, influence, social dynamics. Translate behavioral science into
