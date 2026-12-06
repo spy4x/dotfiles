@@ -1,6 +1,6 @@
 ---
 name: tests
-description: "Rules for tests and test tooling: tests first, the test pyramid, failing and flaky checks, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write code that adds or changes behaviour, before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
+description: "Rules for tests and test tooling: tests first, the test pyramid, failing and flaky checks, running a check as CI would, a stale lockfile, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write code that adds or changes behaviour, before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
 ---
 
 # Tests
@@ -52,6 +52,24 @@ leaves the tests green. Tests are deterministic and named after the behaviour
   counting calls, rows or bytes, never by a time limit: a busy machine fails a time limit with no
   defect in the code.
 
+## CI evidence
+
+Local green is not CI evidence (`AGENTS.md`, "TS style"): it hides `$HOME`, `DENO_DIR` and cache
+assumptions. Emulate CI, one check per command (a shell has one `EXIT` trap), and drop the cache
+in the same command (`/tmp` is tmpfs; a Fresh app fills 150 MB+):
+
+```bash
+D=$(mktemp -d) && trap 'find "$D" -delete' EXIT && CI=true DENO_DIR=$D <check command>
+```
+
+Never assert a path under `$HOME`; resolve through the tool (`import.meta.resolve`) or injected
+config. A test that can silently skip when its dependency is missing will — fail loudly.
+
+A stale `deno.lock` is fixed by running the task that needs the new dependency once with network
+access and committing the result, never by deleting or hand-editing the file. `CI=true` does not
+freeze the lockfile, so every Dockerfile installs with `deno install --frozen`, and CI either does
+the same or fails when a run changed `deno.lock`.
+
 ## Shared services
 
 Integration tests may share their services (Postgres, Redis, a mail server) with other runs. Give
@@ -79,8 +97,8 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
 - The wait checks over TCP (`-h 127.0.0.1`): the image's first start runs a temporary server on
   the Unix socket only, then restarts, so a socket check can pass too early.
 - The resource flags follow the `leave-nothing-running` skill, "Cap anything that spawns processes".
-- A shell keeps one `EXIT` trap, so a test command that sets its own (the CI emulation in
-  `AGENTS.md`) puts `docker stop "$N"` in that trap too.
+- A shell keeps one `EXIT` trap, so a test command that sets its own ("CI evidence"
+  above) puts `docker stop "$N"` in that trap too.
 - `--rm` removes the container and its anonymous volumes when it stops, so the trap only stops it.
   Never put `docker rm` in a trap: Claude Code refuses a command whose `rm` it cannot check, even
   in bypass mode.

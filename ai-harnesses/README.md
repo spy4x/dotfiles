@@ -150,7 +150,7 @@ rendered yet.
 - **User-invoked skills** render like any other skill: Antigravity has no switch that keeps a
   skill out of the model's reach.
 
-Unconfirmed: whether an empty `tools` list means every tool or none, and how the 30,000-byte rules
+Unconfirmed: whether an empty `tools` list means every tool or none, and how the 29,000-byte rules
 file fits the 20,000-token budget Antigravity shares across all customizations.
 
 ## MCP servers
