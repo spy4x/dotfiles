@@ -92,6 +92,11 @@ const HarnessConfig = type({
    * syntax, and `$VAR/rest` appends `rest` to the variable's value. Merged key by key.
    */
   "mcpFile?": `string > 0`,
+  /**
+   * Where the harness keeps its settings file when that is outside `home`: same `$VAR|path`
+   * syntax. Merged key by key.
+   */
+  "settingsFile?": `string > 0`,
   /** Settings files merged key by key into the live file instead of copied over it. */
   merge: `string[]`,
   /** Model per tier; null leaves the choice to the harness default. */

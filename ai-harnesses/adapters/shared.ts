@@ -12,8 +12,11 @@ export interface RenderedFile {
   path: string
   content: string
   merge?: `json` | `yaml` | `toml`
-  /** Set when the file lives at the harness's `mcpFile`, outside its home; `path` is a label. */
-  at?: `mcpFile`
+  /**
+   * Set when the file lives outside the harness home (`mcpFile` or `settingsFile`); `path` is a
+   * label.
+   */
+  at?: `mcpFile` | `settingsFile`
 }
 
 export interface Adapter {

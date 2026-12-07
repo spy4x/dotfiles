@@ -44,6 +44,8 @@ export interface Target {
   home: string
   /** Where the harness keeps user-scope MCP servers, when it has a file for them. */
   mcpFile?: string
+  /** Where the harness keeps its settings file, when that lives outside `home`. */
+  settingsFile?: string
   /** The user's `$HOME`, to expand `~` in MCP server commands. */
   userHome: string
   config: HarnessConfig
@@ -154,8 +156,9 @@ export async function detect(config: Config, env: Env): Promise<Target[]> {
       if (!enabled) continue
       const userHome = env.get(`HOME`) ?? ``
       const mcpFile = harness.mcpFile ? resolveHome(harness.mcpFile, env) : undefined
+      const settingsFile = harness.settingsFile ? resolveHome(harness.settingsFile, env) : undefined
       const label = perAccount ? `${name}[${basename(home)}]` : name
-      found.push({ name, label, home, mcpFile, userHome, config: harness })
+      found.push({ name, label, home, mcpFile, settingsFile, userHome, config: harness })
     }
   }
   return found
@@ -283,10 +286,10 @@ export async function planTarget(target: Target, rendered: RenderedFile[]): Prom
   for (const file of rendered) {
     if (seen.has(file.path)) throw new Error(`${target.label}: two items render ${file.path}`)
     seen.add(file.path)
-    if (file.at === `mcpFile` && !target.mcpFile) {
-      throw new Error(`${target.label}: config has no mcpFile for the MCP servers`)
+    if (file.at && !target[file.at]) {
+      throw new Error(`${target.label}: config has no ${file.at} for ${file.path}`)
     }
-    const path = file.at === `mcpFile` ? target.mcpFile! : join(target.home, file.path)
+    const path = file.at ? target[file.at]! : join(target.home, file.path)
     const label = `${target.label} ${file.path}`
     if (file.merge) {
       ops.push(await planMerge(`${label} (merge of tracked keys)`, path, file))

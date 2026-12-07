@@ -466,6 +466,28 @@ Deno.test(`antigravity hooks.json adds the guard and keeps ringmaster's hook ent
   }
 })
 
+Deno.test(`antigravity settings.json merges into ~/.gemini/antigravity-cli and keeps live keys`, async () => {
+  const { home, source, targets, cleanup } = await fixture()
+  try {
+    const agyHome = join(home, `.gemini`, `config`)
+    const cliSettings = join(home, `.gemini`, `antigravity-cli`, `settings.json`)
+    await write(
+      cliSettings,
+      JSON.stringify({ trustedWorkspaces: [`/work`], model: `Gemini 4 Pro` }),
+    )
+    const mine = targets.filter((target) => target.home === agyHome)
+    await apply(await plan(source, mine))
+    const live = JSON.parse(await Deno.readTextFile(cliSettings))
+    assertEquals(live.toolPermission, `always-proceed`)
+    assertEquals(live.trustedWorkspaces, [`/work`])
+    assertEquals(live.model, `Gemini 4 Pro`)
+    assertEquals(await Deno.lstat(join(agyHome, `settings.json`)).catch(() => null), null)
+    assertEquals(pending(await plan(source, mine)), [])
+  } finally {
+    await cleanup()
+  }
+})
+
 Deno.test(`config.toml merges tracked keys and keeps what Codex saved itself`, async () => {
   const { home, source, cleanup } = await fixture()
   try {
