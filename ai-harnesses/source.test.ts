@@ -269,19 +269,15 @@ Deno.test(`the real mcp.jsonc renders playwright's OpenCode entry with a pinned 
     enabled: true,
     timeout: 300000,
   })
-  assertEquals(JSON.parse(file.content).mcp.caldav.enabled, true)
+  assertEquals(JSON.parse(file.content).mcp.caldav.enabled, false)
 })
 
-Deno.test(`the real mcp.jsonc registers only caldav in Claude Code, as a stdio server`, async () => {
+Deno.test(`the real mcp.jsonc registers no MCP server in Claude Code`, async () => {
   const source = await loadSource(ROOT)
   const config = await loadConfig(join(ROOT, `config.jsonc`))
   const rendered = ADAPTERS.claude.render(source, config.harnesses.claude)
     .filter((file) => file.at === `mcpFile`)
-  assertEquals(rendered.length, 1)
-  const servers = JSON.parse(rendered[0].content).mcpServers
-  assertEquals(Object.keys(servers), [`caldav`])
-  assertEquals(servers.caldav.type, `stdio`)
-  assertEquals(servers.caldav.command.endsWith(`/sync/code/mcps/caldav/start.sh`), true)
+  assertEquals(rendered.length, 0)
 })
 
 Deno.test(`the real Antigravity settings render at settingsFile as a merged JSON file`, async () => {
