@@ -218,7 +218,7 @@ outside its home, and a running session rewrites that file. The engine reads the
 before writing, changes only the `mcpServers.<name>` keys listed here, and swaps it in with an
 atomic rename that keeps the file's permissions. Servers you added with `claude mcp add` stay.
 
-`enabled: false` becomes `enabled: false` in OpenCode. Claude Code has no off switch for a
+`enabled: false` becomes `enabled: false` in OpenCode and Codex. Claude Code has no off switch for a
 user-scope server, so a disabled server is not rendered there. As with all merged settings, removing
 a server from `mcp.jsonc` does not remove it from the live files; run `claude mcp remove <name>` and
 delete it from `opencode.json` by hand.
