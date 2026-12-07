@@ -54,8 +54,9 @@ Open-source self-hosted tools, each a stack in the rostok catalog:
 
 - `zond`: health checks for services behind the SSO proxy. Deployed in `homelab`.
 - `oko`: one page for every service, with its Gatus uptime. Deployed in `homelab`.
-- `caldav-mcp`: MCP server for a CalDAV server; off in every harness by default (`ai-harnesses/mcp.jsonc`); turn it on there when a task needs my calendar or tasks.
-  Deployed in `homelab`.
+- `caldav-mcp`: MCP server for a CalDAV server; off in every harness by default
+  (`ai-harnesses/mcp.jsonc`); turn it on there when a task needs my calendar or tasks. Deployed in
+  `homelab`.
 - `caldav-tasks-web`: web companion to Tasks.org for a CalDAV server.
 - `mig`: meeting scheduler.
 
