@@ -39,7 +39,8 @@
       "enabled": true,
       "home": "~/.gemini/config",
       "bin": "agy",
-      "merge": ["hooks.json"],
+      "merge": ["hooks.json", "settings.json"],
+      "settingsFile": "~/.gemini/antigravity-cli/settings.json",
       "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }

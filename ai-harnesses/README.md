@@ -21,13 +21,13 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`) |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                      |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                 |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`               |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `hooks.json` + the mod's guard   |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                     |
+| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`)                                                                      |
+| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                                                                                           |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                                                                                      |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`                                                                                    |
+| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `settings.json` merged into `~/.gemini/antigravity-cli/settings.json`; `hooks.json` + the mod's guard |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                                                                                          |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
@@ -124,9 +124,36 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
 
 ## Antigravity
 
-Google Antigravity's App and its `agy` CLI both read `~/.gemini/config`, the one home. It gets
-`AGENTS.md`, `skills/`, `agents/`, `hooks.json` and `hooks/harness-rules/`; MCP servers are not
-rendered yet.
+Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for global customizations:
+`AGENTS.md`, `skills/` (`~/.gemini/config/skills/`, as documented by the built-in
+`agy-customizations` skill — not `~/.gemini/antigravity-cli/skills/`), `agents/`, `hooks.json` and
+`hooks/harness-rules/`. MCP servers are not rendered yet.
+
+- **Settings (`agy` CLI)**: `settings/antigravity/settings.json` (plain JSON, schema at
+  `https://antigravity.google/schemas/v1/settings.json`) is merged key by key into
+  `~/.gemini/antigravity-cli/settings.json`, outside the home, so CLI-managed keys such as
+  `trustedWorkspaces` and `model` survive. `agy` drops keys equal to their defaults when it saves
+  the file, so the tracked file sets only non-default keys (the defaults `agentMode: "auto"` and
+  `enableTerminalSandbox: false` already match Claude Code and Codex). Tracked keys:
+  - `$schema`: schema URL for editor validation and autocomplete (ignored and kept by `agy`).
+  - `toolPermission: "always-proceed"`: run commands, web requests and MCP tools without prompting
+    (twin of Claude Code's `bypassPermissions` and Codex's `approval_policy = "never"`).
+  - `allowNonWorkspaceAccess: true`: read and edit files outside the workspace without prompting.
+  - `artifactReviewPolicy: "always-proceed"`: never pause for review on artifacts such as plans.
+  - `showFeedbackSurvey: false` and `showTips: false`: hide feedback prompts and tips (like Codex's
+    `hide_full_access_warning`).
+  - No `permissions.deny` twin of Claude Code's `Read(//**/.age/**)`: Antigravity's `read_file(...)`
+    rules match literal paths or global `*` only (no `**/.age/**` glob), so the `harness-rules`
+    PreToolUse guard in `hooks.json` covers `.age` paths instead.
+
+- **Antigravity App**: the desktop App (`~/.local/opt/antigravity-app/`) does not read
+  `~/.gemini/antigravity-cli/settings.json`. (`~/.config/Antigravity/` is the older VS Code-based
+  Antigravity IDE; the Antigravity 2.0 App keeps Electron UI state in
+  `~/.config/antigravity/app_storage.json` and stores agent settings in
+  `~/.gemini/config/config.json`, managed internally by its language server and warned against
+  hand-editing.) There is no documented settings file for the App's permission preset, so choose
+  **Turbo** (or **Auto**) in the App UI (**Settings > General > Global Permissions > Permission
+  Preset**, or the message-box preset picker).
 
 - **Guard**: `hooks.json` runs the same `hooks/guard.ts` as Codex, with `--antigravity`, before
   every `run_command`, `read_file`, `write_file` and `edit_file`. It refuses a path inside a `.age`
@@ -135,20 +162,34 @@ rendered yet.
   answers on stdout with `{"decision":"deny","reason":…}` or `{"decision":"allow"}` and refuses
   input it cannot read. `hooks.json` maps a hook name to its events, so the guard takes the name
   `harness-rules` and the file is merged: ringmaster's `ringmaster` entry stays.
-- **Open**: `agy` was not run here, so this follows the hooks documentation only. Undocumented:
-  whether a hook that crashes or times out blocks the call, whether `agy` runs the command through
-  a shell (the rendered command needs one for `$HOME`), and whether hooks run under
-  `--dangerously-skip-permissions`.
+- **Open**: undocumented in hooks — whether a hook that crashes or times out blocks the call,
+  whether `agy` runs the command through a shell (the rendered command needs one for `$HOME`), and
+  whether hooks run under `--dangerously-skip-permissions`.
 
 - **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
   or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
   `mainAgent: false, subagent: true`, a primary agent the reverse.
-- **Not rendered**: `effort` and `temperature`, which Antigravity has no key for, and `tools`. Its
-  tool names (`read_file`, `run_command`, …) are not all documented, and a misspelled one can hang
-  the agent, so the key is left out and Antigravity's default applies; `harness.antigravity.tools`
-  sets a list.
 - **User-invoked skills** render like any other skill: Antigravity has no switch that keeps a
   skill out of the model's reach.
+
+- **Antigravity cannot match**:
+  - compaction threshold (no schema key; Claude Code's `autoCompactWindow`, Codex's
+    `model_auto_compact_token_limit`);
+  - persistent `effortLevel` (no schema key; only interactive `/effort`, which switches the saved
+    model variant, or the per-run `--effort <level>` flag);
+  - `autoContinueAtUsageLimit` (no wait-and-resume on quota reset; `useG1Credits` bills paid AI
+    credits instead);
+  - `skillOverrides` (no switch to disable built-in skills);
+  - subagent `tools` lists (tool names such as `read_file` and `run_command` are not all
+    documented, and a misspelled one can hang the agent, so `tools` is left out unless set in
+    `harness.antigravity.tools`);
+  - per-agent `effort` and `temperature`, explicit-only (`user`) skills, `attribution`,
+    `bashOutputMaxChars`, `project_doc_max_bytes` and `env` overrides.
+
+- **Headless use**: `agy -p "<prompt>" --dangerously-skip-permissions` prints the reply on stdout
+  when piped (diagnostics go to stderr). `--output-format json` prints one JSON object
+  (`conversation_id`, `status`, `response`, `usage`) on stdout. `--continue` or
+  `--conversation <id>` resumes a conversation.
 
 Unconfirmed: whether an empty `tools` list means every tool or none, and how the 29,000-byte rules
 file fits the 20,000-token budget Antigravity shares across all customizations.

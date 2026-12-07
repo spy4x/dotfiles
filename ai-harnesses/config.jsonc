@@ -44,14 +44,17 @@
         "strongest": "gpt-6.2-sol"
       }
     },
-    // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`. The tiers match
-    // ringmaster's: Claude's haiku runs on Flash, sonnet and opus on Pro. `hooks.json` is merged
-    // so ringmaster's own hook entry there survives.
+    // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`, while `agy`'s
+    // own settings live in `~/.gemini/antigravity-cli/settings.json`. The tiers match ringmaster's:
+    // Claude's haiku runs on Flash, sonnet and opus on Pro. `hooks.json` is merged so ringmaster's
+    // own hook entry there survives, and `settings.json` is merged so CLI-managed keys
+    // (`trustedWorkspaces`, `model`) survive.
     "antigravity": {
       "enabled": "auto",
       "home": "~/.gemini/config",
       "bin": "agy",
-      "merge": ["hooks.json"],
+      "merge": ["hooks.json", "settings.json"],
+      "settingsFile": "~/.gemini/antigravity-cli/settings.json",
       "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
     }
   }

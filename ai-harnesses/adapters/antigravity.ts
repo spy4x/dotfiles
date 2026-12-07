@@ -1,7 +1,8 @@
 // Google Antigravity (App and the `agy` CLI): `AGENTS.md`, `skills/<name>/SKILL.md` and
-// `agents/<name>.md` in `~/.gemini/config`, plus the Claude Code mod harness-rules' guard
-// (`hooks/harness-rules/`, copied from its source) wired as a PreToolUse hook in `hooks.json`.
-// No MCP servers yet.
+// `agents/<name>.md` in `~/.gemini/config`, `settings.json` merged into
+// `~/.gemini/antigravity-cli/settings.json` (`agy` CLI only), plus the Claude Code mod
+// harness-rules' guard (`hooks/harness-rules/`, copied from its source) wired as a PreToolUse hook
+// in `hooks.json`. No MCP servers yet.
 
 import {
   type Adapter,
@@ -71,6 +72,13 @@ export const antigravity: Adapter = {
         ...meta.harness?.antigravity,
       }
       files.push({ path: `agents/${meta.name}.md`, content: markdown(frontmatter, body) })
+    }
+    // CLI settings live outside `~/.gemini/config` (at `config.settingsFile`). Antigravity's
+    // `permissions.deny` `read_file` rules match literal paths or `*` (no `**/.age/**` glob), so
+    // the `harness-rules` PreToolUse guard in `hooks.json` covers `.age` paths instead.
+    for (const file of source.settings.antigravity) {
+      const rendered = settingsFile(file, config)
+      files.push(file.path === `settings.json` ? { ...rendered, at: `settingsFile` } : rendered)
     }
     files.push(...guardFiles(source, config))
     return files

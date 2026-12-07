@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "allowNonWorkspaceAccess": true,
+  "artifactReviewPolicy": "always-proceed",
+  "showFeedbackSurvey": false,
+  "showTips": false,
+  "toolPermission": "always-proceed"
+}

@@ -283,3 +283,21 @@ Deno.test(`the real mcp.jsonc registers only caldav in Claude Code, as a stdio s
   assertEquals(servers.caldav.type, `stdio`)
   assertEquals(servers.caldav.command.endsWith(`/sync/code/mcps/caldav/start.sh`), true)
 })
+
+Deno.test(`the real Antigravity settings render at settingsFile as a merged JSON file`, async () => {
+  const source = await loadSource(ROOT)
+  const config = await loadConfig(join(ROOT, `config.jsonc`))
+  const rendered = ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+    .filter((file) => file.at === `settingsFile`)
+  assertEquals(rendered.length, 1)
+  assertEquals(rendered[0].path, `settings.json`)
+  assertEquals(rendered[0].merge, `json`)
+  assertEquals(JSON.parse(rendered[0].content), {
+    $schema: `https://antigravity.google/schemas/v1/settings.json`,
+    allowNonWorkspaceAccess: true,
+    artifactReviewPolicy: `always-proceed`,
+    showFeedbackSurvey: false,
+    showTips: false,
+    toolPermission: `always-proceed`,
+  })
+})

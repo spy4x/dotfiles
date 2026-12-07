@@ -56,7 +56,7 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   assertEquals(kinds(`opencode`), { "opencode.json": `json` })
   assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
   assertEquals(kinds(`codex`), { "config.toml": `toml`, "hooks.json": `json` })
-  assertEquals(kinds(`antigravity`), { "hooks.json": `json` })
+  assertEquals(kinds(`antigravity`), { "settings.json": `json`, "hooks.json": `json` })
 })
 
 /** Frontmatter of each agent Antigravity gets, by agent name. */
