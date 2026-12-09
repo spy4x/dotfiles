@@ -46,7 +46,10 @@ echo "head $sha"
 # then one line per entry. Each is one line, so a logged gh call stays on one line.
 status_jq='(if .statuses == [] then "none" elif .state == "error" then "failure" else .state end),'
 status_jq+=' (.statuses[] | "\(.context) \(.state) \(.target_url // "")")'
-checks_jq='(if .check_runs == [] then "none"'
+# A run that a newer run of the same name replaced, such as one a concurrency group cancelled, is
+# ignored: only the newest run of each name counts.
+checks_jq='.check_runs |= (group_by(.name) | map(max_by(.id))) |'
+checks_jq+=' (if .check_runs == [] then "none"'
 checks_jq+=' elif any(.check_runs[]; .conclusion |'
 checks_jq+=' IN("failure", "cancelled", "timed_out", "action_required")) then "failure"'
 checks_jq+=' elif all(.check_runs[]; .status == "completed" and'

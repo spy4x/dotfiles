@@ -24,6 +24,7 @@ function one(state: Combined[`state`]): Combined {
 
 /** A GitHub Actions check run, as `repos/<repo>/commits/<sha>/check-runs` lists it. */
 interface CheckRun {
+  id: number
   name: string
   status: string
   conclusion: string | null
@@ -32,9 +33,11 @@ interface CheckRun {
 
 const URL_RUN = `https://github.com/o/r/actions/runs/9/job/9`
 
-/** A check run named `check` in `status`, ended with `conclusion` once completed. */
-function run(status: string, conclusion: string | null = null): CheckRun {
-  return { name: `check`, status, conclusion, html_url: URL_RUN }
+let runId = 0
+
+/** A check run named `name` in `status`, ended with `conclusion` once completed; each is newer. */
+function run(status: string, conclusion: string | null = null, name = `check`): CheckRun {
+  return { id: ++runId, name, status, conclusion, html_url: URL_RUN }
 }
 
 /** No statuses: the head of a repository whose only CI is GitHub Actions. */
@@ -176,11 +179,23 @@ Deno.test(`returns 0 when the only CI is a green check run and prints its URL`, 
 Deno.test(`returns 1 when a check run ends red, even beside a green status`, async () => {
   for (const conclusion of [`failure`, `cancelled`, `timed_out`, `action_required`]) {
     const r = await wait([one(`success`)], {
-      checks: [[run(`completed`, `success`), run(`completed`, conclusion)]],
+      checks: [[run(`completed`, `success`, `lint`), run(`completed`, conclusion)]],
     })
     assertEquals(r.code, 1, `${conclusion}: ${r.stderr}`)
     assertStringIncludes(r.stdout, `check ${conclusion} ${URL_RUN}`)
   }
+})
+
+Deno.test(`ignores a red check run that a newer run of the same name replaced`, async () => {
+  const cancelled = run(`completed`, `cancelled`)
+  const r = await wait([NONE], { checks: [[run(`completed`, `success`), cancelled]] })
+  assertEquals(r.code, 0, r.stderr)
+  const pending = await wait([NONE], {
+    checks: [[cancelled, run(`in_progress`)], [cancelled, run(`completed`, `success`)]],
+    env: { CI_WAIT_DEADLINE: `60` },
+  })
+  assertEquals(pending.code, 0, pending.stderr)
+  assertEquals(pending.ghArgs.match(/\/check-runs/g)?.length, 2)
 })
 
 Deno.test(`returns 1 on a red status while a check run still runs`, async () => {
