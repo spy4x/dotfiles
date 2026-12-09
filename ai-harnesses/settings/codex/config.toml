@@ -24,3 +24,23 @@ model_auto_compact_token_limit = 250000
 
 [notice]
 hide_full_access_warning = true
+
+# App plugins no session here calls; each one's skills and tools cost context in every session.
+# The app switches them on, and a merge never removes a key, so each needs its `false` here.
+[plugins."browser@openai-bundled"]
+enabled = false
+
+[plugins."visualize@openai-bundled"]
+enabled = false
+
+[plugins."documents@openai-primary-runtime"]
+enabled = false
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = false
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = false
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = false

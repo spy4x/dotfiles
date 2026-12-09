@@ -210,3 +210,51 @@ Deno.test(`with no MCP servers, claude writes no .claude.json and codex keeps co
   const tracked = source.settings.codex.find((file) => file.path === `config.toml`)
   assertEquals(toml?.content, tracked?.content)
 })
+
+/** The real source and config, as `deno task ai` renders them. */
+const ROOT = import.meta.dirname!
+const real = await loadSource(ROOT)
+const realConfig = await loadConfig(join(ROOT, `config.jsonc`))
+
+Deno.test(`codex replaces its built-in explorer with one on the cheap tier, for codex only`, () => {
+  const rendered = ADAPTERS.codex.render(real, realConfig.harnesses.codex)
+  const explorer = parseToml(rendered.find((f) => f.path === `agents/explorer.toml`)!.content)
+  assertEquals(explorer.name, `explorer`)
+  assertEquals(explorer.model, realConfig.harnesses.codex.tiers.cheap)
+  assertEquals(explorer.model_reasoning_effort, `low`)
+  for (const harness of [`claude`, `antigravity`] as const) {
+    const paths = ADAPTERS[harness].render(real, realConfig.harnesses[harness]).map((f) => f.path)
+    assertEquals(paths.some((path) => path.includes(`explorer`)), false, harness)
+  }
+})
+
+Deno.test(`codex switches off the app plugins no session called and leaves the used ones alone`, () => {
+  const rendered = ADAPTERS.codex.render(real, realConfig.harnesses.codex)
+  const toml = parseToml(rendered.find((f) => f.path === `config.toml`)!.content)
+  assertEquals(toml.plugins, {
+    "browser@openai-bundled": { enabled: false },
+    "visualize@openai-bundled": { enabled: false },
+    "documents@openai-primary-runtime": { enabled: false },
+    "spreadsheets@openai-primary-runtime": { enabled: false },
+    "presentations@openai-primary-runtime": { enabled: false },
+    "template-creator@openai-primary-runtime": { enabled: false },
+  })
+})
+
+Deno.test(`codex and antigravity refuse to render without the hooks they run`, () => {
+  for (const path of [`hooks/spawn.ts`, `hooks/direction.ts`]) {
+    const codex = source.settings.codex.filter((f) => f.path !== path)
+    const without = { ...source, settings: { ...source.settings, codex } }
+    assertThrows(
+      () => ADAPTERS.codex.render(without, config.harnesses.codex),
+      Error,
+      `settings/codex/${path} is missing: Codex`,
+    )
+    if (path !== `hooks/direction.ts`) continue
+    assertThrows(
+      () => ADAPTERS.antigravity.render(without, config.harnesses.antigravity),
+      Error,
+      `settings/codex/${path} is missing: Antigravity`,
+    )
+  }
+})

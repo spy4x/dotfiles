@@ -12,6 +12,31 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "(spawn_agent|^Agent)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "deno run --quiet --no-prompt --no-config \"${CODEX_HOME:-$HOME/.codex}/hooks/spawn.ts\"",
+            "timeout": 30,
+            "statusMessage": "spawn guard",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^(startup|clear|compact)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read=\"$HOME/sync/code/ai-memory/direction.md,${CODEX_HOME:-$HOME/.codex}/sessions\" \"${CODEX_HOME:-$HOME/.codex}/hooks/direction.ts\"",
+            "timeout": 10,
+            "additionalContextLimit": 8000
+          }
+        ]
       }
     ]
   }
