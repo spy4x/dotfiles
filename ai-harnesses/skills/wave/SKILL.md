@@ -115,7 +115,7 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   past about 200K tokens: read the "PEAK CTX" column of its row in
   `deno run -A ~/sync/code/ringmaster-prototype/src/session-cost.ts <your session id>`. Its brief is
   the same as the escalation brief above. When the escalation applies too, `implementer-xhigh` takes
-  the round. Reviewers are resumed as usual: their context stays small. Trial until 2026-11-28
+  the round. Reviewers are resumed as usual: their context stays small
   (`~/sync/code/ai-memory/experiments/fresh-lanes.md`).
 - Reviewers stay at `medium`: `xhigh` and `max` rounds cost 5–9 times as much and did not cut
   review rounds (2026-09-25..26, `~/sync/code/ai-memory/experiments/model-comparison/`).

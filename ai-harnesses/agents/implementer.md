@@ -66,8 +66,7 @@ Everything you read stays in your context, and every later call pays for it agai
   of them answer. Everything the brief names goes into the first batch, and one
   `grep -rn -e A -e B` replaces a grep per name. Grep before reading a file longer than about 300
   lines.
-- The `ship.sh` and batching bullets are a trial until 2026-12-05
-  (`ai-memory/experiments/implementer-fewer-calls.md`).
+- The `ship.sh` and batching bullets come from `ai-memory/experiments/implementer-fewer-calls.md`.
 - Never run Lighthouse locally: CI measures it, and the `design-reviewer` checks it by hand.
 - Run every check in the foreground, with the Bash timeout at 600000 for a long one. Never end
   your turn while a check runs: your turn's end is your report, so the lead gets your code without
