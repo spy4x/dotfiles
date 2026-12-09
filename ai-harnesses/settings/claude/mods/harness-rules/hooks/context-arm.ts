@@ -12,7 +12,7 @@ export const SLIM_ARM = `slim`
 export const ARM_MARKER = `<!-- context-arm: slim -->`
 
 /** A role whose context the slim arm cuts. Any other agent keeps the full context. */
-export type Role = `lead` | `implementer` | `reviewer` | `design-reviewer`
+export type Role = `lead` | `implementer` | `reviewer` | `design-reviewer` | `adviser`
 
 /** The attachment types the slim arm rewrites; every other type passes unchanged. */
 export const SLIM_TYPES = new Set([`instructions`, `context_sections`, `skill_listing`])
@@ -23,6 +23,11 @@ const ROLES: Record<string, Role> = {
   "implementer-xhigh": `implementer`,
   "reviewer": `reviewer`,
   "design-reviewer": `design-reviewer`,
+  "product-designer": `adviser`,
+  "product-lead": `adviser`,
+  "ux-writer": `adviser`,
+  "marketing-seo": `adviser`,
+  "psychologist": `adviser`,
 }
 
 /**
@@ -47,8 +52,11 @@ interface Keep {
   readonly blocks?: readonly string[]
   /** Blocks of Autonomy dropped when the role keeps every block. */
   readonly dropBlocks?: readonly string[]
-  /** How much of the direction the role reads. */
-  readonly direction: `whole` | `none` | `bank-level` | `ui`
+  /**
+   * How much of the direction the role reads: `whole` with the project direction, `global` the
+   * whole direction without it.
+   */
+  readonly direction: `whole` | `global` | `none` | `bank-level` | `ui`
   /** Which skills the listing keeps for the role. */
   readonly skills: (name: string) => boolean
 }
@@ -124,7 +132,13 @@ const IMPLEMENTER_SKILLS = new Set([
   `workspace`,
 ])
 
-/** What each role keeps (spy4x/dotfiles#371, the table). */
+/**
+ * The only skills an adviser's listing keeps: the two advisers loaded in the 30 days before
+ * spy4x/dotfiles#528, and `blog-post`, which the marketing-seo agent points to.
+ */
+const ADVISER_SKILLS = new Set([`design`, `owner-voice`, `blog-post`])
+
+/** What each role keeps (spy4x/dotfiles#371 and #528, the tables). */
 const KEEP: Record<Role, Keep> = {
   lead: {
     headings: new Set([...KNOWN].filter((heading) => heading !== `Marketing`)),
@@ -184,6 +198,22 @@ const KEEP: Record<Role, Keep> = {
     blocks: [TOOL_OUTPUT],
     direction: `ui`,
     skills: () => true,
+  },
+  adviser: {
+    headings: new Set([
+      `Layering`,
+      `Direction`,
+      `Autonomy`,
+      `Design`,
+      SECRETS,
+      `Leave nothing running`,
+      `Language style`,
+      `Marketing`,
+      `Issues and reports`,
+    ]),
+    blocks: [`Outside authors`, TOOL_OUTPUT],
+    direction: `global`,
+    skills: (name) => ADVISER_SKILLS.has(name),
   },
 }
 
@@ -311,7 +341,7 @@ export function slimContextSections(text: string, role: Role): string {
   const start = lines.findIndex((line, i) =>
     line === `# direction` && lines[i + 1]?.startsWith(`Contents of ~/${DIRECTION_PATH}`)
   )
-  if (start < 0) return lines.join(`\n`)
+  if (start < 0 || keep === `global`) return lines.join(`\n`)
   const end = blockEnd(lines, start + 2)
   const body = lines.slice(start + 2, end).join(`\n`)
   const part = keep === `none`
