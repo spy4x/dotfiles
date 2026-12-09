@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "The owner's repositories and what may be hosted where, the self-hosted services agents may use, the ai-memory files, and the account-wide API tokens. Load before you look for or choose a project, read or write ai-memory, decide where something is hosted or deployed, use or add a self-hosted service (notify the owner, send mail, check uptime, metrics or logs, debug a service on a homelab host, search the web, push an image), or need, add or rotate an account-wide token."
+description: "Load before you choose a project or where it is hosted, read or write ai-memory, use, add or debug a self-hosted service (notify, mail, uptime, metrics, logs, web search), or need an account token."
 ---
 
 # Workspace

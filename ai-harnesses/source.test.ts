@@ -147,6 +147,33 @@ Deno.test(`every prose line of the harness Markdown fits in ${PROSE_MAX_COLUMNS}
   assertEquals(long, [], `prose lines past ${PROSE_MAX_COLUMNS} columns:\n${long.join(`\n`)}`)
 })
 
+/** The skill listing is read on every turn, so each description is one sentence saying when. */
+const DESCRIPTION_MAX_CHARS = 200
+
+/** Why a skill description breaks the listing budget, or `undefined` when it fits. */
+function descriptionProblem(description: string): string | undefined {
+  const length = [...description].length
+  if (length > DESCRIPTION_MAX_CHARS) return `${length} characters`
+  if (!/^[^.!?]*(?:[.!?](?!\s)[^.!?]*)*\.$/.test(description)) return `not one sentence`
+}
+
+Deno.test(`descriptionProblem passes one sentence at the limit and flags a longer or second one`, () => {
+  assertEquals(descriptionProblem(`${`a`.repeat(DESCRIPTION_MAX_CHARS - 1)}.`), undefined)
+  assertEquals(descriptionProblem(`Load for ai-memory/x.md, v1.2 or more.`), undefined)
+  assertEquals(descriptionProblem(`${`a`.repeat(DESCRIPTION_MAX_CHARS)}.`), `201 characters`)
+  assertEquals(descriptionProblem(`Does X. Load it for Y.`), `not one sentence`)
+  assertEquals(descriptionProblem(`Load it for Y`), `not one sentence`)
+})
+
+Deno.test(`every skill description is one sentence of at most ${DESCRIPTION_MAX_CHARS} characters`, async () => {
+  const problems: string[] = []
+  for (const skill of (await loadSource(ROOT)).skills) {
+    const problem = descriptionProblem(String(skill.meta.description))
+    if (problem) problems.push(`${skill.meta.name}: ${problem}`)
+  }
+  assertEquals(problems, [])
+})
+
 /** A copy of the fixture source with one file replaced. */
 async function brokenSource(path: string, text: string): Promise<string> {
   const dir = await Deno.makeTempDir({ prefix: `ai-source-` })

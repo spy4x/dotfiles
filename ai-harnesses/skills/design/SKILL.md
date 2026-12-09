@@ -1,6 +1,6 @@
 ---
 name: design
-description: "The owner's UI rules and how to design UI before building it: the quality bar, one house style, expert roles in parallel, one merged spec with wireframes, a screenshot-and-revise loop, and the design gate with its Lighthouse budget. Load before any new screen, page, flow or redesign in any app, SPA, admin panel or website, before you build, change or review anything a person sees, and whenever asked to make a UI look or work better."
+description: "Load before you design, build, change or review anything a person sees (a screen, page, flow or redesign in any app, SPA, admin panel or website), and when asked to make a UI look or work better."
 invocation: both
 argument-hint: "<screen, page or flow>"
 ---

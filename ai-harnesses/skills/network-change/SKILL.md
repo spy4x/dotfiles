@@ -1,6 +1,6 @@
 ---
 name: network-change
-description: "How to change a machine's network without cutting it off: a second way in, a rollback timer armed before the change, checks, then persisting. Load before you change a VPN or tunnel, routes, DNS, a firewall, an interface, a NetworkManager connection, or SSH or proxy settings, on any of the owner's machines or servers."
+description: "Load before you change a VPN or tunnel, routes, DNS, a firewall, an interface, a NetworkManager connection, or SSH or proxy settings on any of the owner's machines or servers."
 ---
 
 # Network changes

@@ -1,6 +1,7 @@
 ---
 name: talking-video
-description: "Turn the owner's own recording (his voice, his screen or his face) into the finished weekly video and its Short: transcript with word times, the cut of silences, filler and retakes, level audio, captions, title, description, chapters, thumbnail candidates, his one review, and the page he uploads from. Load when asked to cut, edit, finish, package or publish a video the owner recorded, or to make its Short. A product or tool clip made without him is the `demo-video` skill."
+description: "Load when asked to cut, edit, finish, package or publish a video the owner recorded himself, or to make its Short."
+invocation: user
 ---
 
 # The owner's recorded video

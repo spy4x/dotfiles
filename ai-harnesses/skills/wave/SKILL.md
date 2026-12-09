@@ -1,6 +1,6 @@
 ---
 name: wave
-description: "How a lead runs a wave: parallel subagents on a fixed list of GitHub issues, one worktree each, reviewed and merged, ending with a handoff for the next wave. Load before spawning parallel implementers, and whenever asked to run a wave, work through the backlog, or resume or hand off a wave."
+description: "Load before you spawn parallel implementers, and when asked to run a wave, work through the backlog, or resume or hand off a wave."
 invocation: both
 argument-hint: "[issues or wave prompt]"
 ---

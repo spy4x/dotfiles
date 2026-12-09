@@ -1,6 +1,7 @@
 ---
 name: direction
-description: "The direction files per product and per client in ai-memory: how a session finds and follows its own, their privacy, who may edit them, and the review that files what a project lacks against its direction. Load before you write or change a direction file, before you review a product or a client against its direction, and before work for a product or client in a session whose first message shows no direction for it."
+description: "Load before you write or change a direction file, review a product or client against its direction, or work for a product or client whose direction the session did not show at its start."
+invocation: user
 ---
 
 # Direction

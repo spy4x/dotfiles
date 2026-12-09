@@ -1,6 +1,6 @@
 ---
 name: blog-post
-description: 'How to propose, brief, write, translate and publish a blog post, changelog post, article or question page ("Alternatives to X") on any of the owner''s sites — antonshubin.com, seedsaas.com, a product''s site. Propose in chat first, then a four-lens brief, an answer-first draft in the owner''s voice, real proof only, interactive parts, search and answer-engine checks, every language, the newsletter and channel texts. Load whenever writing, outlining, translating or proposing one, and when a merged change looks worth a post.'
+description: "Load before you propose, outline, write, translate or publish a blog post, changelog post, article or question page on any of the owner's sites, and when a merged change looks worth a post."
 ---
 
 # Blog post

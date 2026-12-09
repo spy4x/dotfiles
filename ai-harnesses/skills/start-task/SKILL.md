@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: "How to take on new work that has no GitHub issue yet — a feature, bug, task or idea: understand it, write the spec, design it, file the issue, then implement autonomously unless only the spec, issue or design was asked for. Load whenever asked to start, build, add, fix or plan something that has no issue written down."
+description: "Load when asked to start, build, add, fix or plan something (a feature, bug, task or idea) that has no GitHub issue written down yet."
 invocation: both
 argument-hint: "<what to build or fix>"
 ---
