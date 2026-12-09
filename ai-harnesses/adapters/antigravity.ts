@@ -77,9 +77,10 @@ export const antigravity: Adapter = {
   render(source, config) {
     const files = rulesFiles(source.rules)
 
-    // Antigravity has no switch for an explicit-only skill, so a user-invoked one renders the same.
+    // Antigravity has no switch for an explicit-only skill, so a user-invoked one is not rendered;
+    // a session reads it from its source file ("Layering" in the rules).
     for (const { meta, body, files: extra } of source.skills) {
-      if (!targets(meta, `antigravity`)) continue
+      if (!targets(meta, `antigravity`) || meta.invocation === `user`) continue
       const dir = `skills/${meta.name}`
       const frontmatter = {
         name: meta.name,
