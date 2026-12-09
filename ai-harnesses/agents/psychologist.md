@@ -4,6 +4,7 @@ description: Human nature, persuasion, social dynamics, influence; evidence-base
 mode: subagent
 temperature: 0.4
 tier: strong
+effort: medium
 harness:
   claude:
     # Only the tools an adviser calls; with no list it gets every tool the app offers.
