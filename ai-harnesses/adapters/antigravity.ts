@@ -6,6 +6,8 @@
 
 import {
   type Adapter,
+  codexHook,
+  DIRECTION_HOOK,
   GUARD_HOME,
   guardCopies,
   markdown,
@@ -15,16 +17,20 @@ import {
 } from "./shared.ts"
 import { type Source, targets } from "../source.ts"
 import type { HarnessConfig } from "../schema.ts"
+import { DIRECTION_PATH } from "../settings/codex/hooks/direction.ts"
 
 /**
  * The guard files and the `hooks.json` that runs the guard on every shell command and file read,
  * write and edit. The file maps a hook name to its events, so the guard takes its own name,
  * `harness-rules`, beside ringmaster's; the file is merged, so other names survive. The guard
  * answers with a JSON `decision`, since Antigravity does not document an exit code that blocks.
+ * Under the name `direction`, Codex's direction hook gives each new session the owner's direction.
  */
 function guardFiles(source: Source, config: HarnessConfig): RenderedFile[] {
   const command = `deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read ` +
     `"$HOME/.gemini/config/${GUARD_HOME}/guard.ts" --antigravity`
+  const direction = `deno run --quiet --no-prompt --no-config --allow-env=HOME ` +
+    `--allow-read="$HOME/${DIRECTION_PATH}" "$HOME/.gemini/config/${DIRECTION_HOOK}" --antigravity`
   const hooks = {
     "harness-rules": {
       PreToolUse: [{
@@ -32,10 +38,12 @@ function guardFiles(source: Source, config: HarnessConfig): RenderedFile[] {
         hooks: [{ type: `command`, command, timeout: 30 }],
       }],
     },
+    direction: { SessionStart: [{ type: `command`, command: direction, timeout: 10 }] },
   }
   const content = JSON.stringify(hooks, null, 2) + `\n`
   return [
     ...guardCopies(source, `Antigravity`),
+    codexHook(source, DIRECTION_HOOK, `Antigravity`),
     settingsFile({ path: `hooks.json`, content }, config),
   ]
 }

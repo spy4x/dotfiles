@@ -90,7 +90,7 @@ How `invocation` renders:
 ## Codex
 
 Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.json` and
-`hooks/harness-rules/`.
+`hooks/` (`harness-rules/`, `spawn.ts`, `direction.ts`).
 
 - **Guard**: `hooks.json` runs the `harness-rules` mod's `hooks/guard.ts` (copied with the
   `rules.ts` it imports from `settings/claude/mods/harness-rules/`, never kept twice) before every
@@ -101,6 +101,18 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
   the login shell's `PATH`). `hooks.json` is merged: the render owns `hooks.PreToolUse`, and
   another event a person adds there stays. Background runs pass `--dangerously-bypass-hook-trust`;
   an interactive `codex` asks once to trust the hook.
+- **Spawn guard**: `settings/codex/hooks/spawn.ts` runs before every `spawn_agent`. It refuses a
+  spawn without `fork_turns: "none"`, since Codex's default (`"all"`) copies the lead's whole
+  conversation into the agent, and a spawn of the built-in `worker`, which skips the
+  implementer's procedure. It fails closed like the guard.
+- **Direction**: `settings/codex/hooks/direction.ts` runs at `SessionStart` (startup, clear,
+  compact) and prints `~/sync/code/ai-memory/direction.md` without its HTML comments, which Codex
+  adds as developer context. It skips a subagent (its transcript's first line names a spawn) and
+  adds nothing when the file is missing. `additionalContextLimit` lifts Codex's 2,500-token cap on
+  hook output. Antigravity runs the same file.
+- **Plugins**: the app switches its plugins on in `config.toml`, so the tracked file sets
+  `enabled = false` for each one no session here calls. `codex-app-tools`,
+  `unified-computer-use`, `pdf` and the `node_repl` server stay as the app set them.
 
 - **Settings**: `settings/codex/config.toml` is merged key by key, like Claude Code's
   `settings.json`, and the `mcp.jsonc` servers are added to it as `mcp_servers`, so the tracked
@@ -112,7 +124,8 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
   `model_reasoning_effort` and the body as `developer_instructions`, then `harness.codex` keys.
   `effort: max` becomes `xhigh`: Codex accepts `max` only for a model that advertises it. Codex
   has no tool list per agent, so `tools` is not rendered, and no primary agents, so one fails the
-  run unless its `targets` leave Codex out.
+  run unless its `targets` leave Codex out. A custom agent named like a built-in one replaces it:
+  `agents/explorer.md` (Codex only) puts search on the cheap tier instead of the lead's model.
 - **User-invoked skills** get `agents/openai.yaml` with `policy.allow_implicit_invocation: false`:
   Codex then keeps the skill out of the model's context, and `$<name>` still runs it.
 - **Skills go to `$CODEX_HOME/skills`**, which Codex still reads but calls a deprecated location
@@ -124,8 +137,8 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
 
 Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for global customizations:
 `AGENTS.md`, `skills/` (`~/.gemini/config/skills/`, as documented by the built-in
-`agy-customizations` skill — not `~/.gemini/antigravity-cli/skills/`), `agents/`, `hooks.json` and
-`hooks/harness-rules/`. MCP servers are not rendered yet.
+`agy-customizations` skill — not `~/.gemini/antigravity-cli/skills/`), `agents/`, `hooks.json`,
+`hooks/harness-rules/` and `hooks/direction.ts`. MCP servers are not rendered yet.
 
 - **Settings (`agy` CLI)**: `settings/antigravity/settings.json` (plain JSON, schema at
   `https://antigravity.google/schemas/v1/settings.json`) is merged key by key into
@@ -160,6 +173,8 @@ Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for glob
   answers on stdout with `{"decision":"deny","reason":…}` or `{"decision":"allow"}` and refuses
   input it cannot read. `hooks.json` maps a hook name to its events, so the guard takes the name
   `harness-rules` and the file is merged: ringmaster's `ringmaster` entry stays.
+- **Direction**: under the name `direction`, Codex's `hooks/direction.ts` runs at `SessionStart`
+  with `--antigravity` and injects the owner's direction as a system message step.
 - **Open**: undocumented in hooks — whether a hook that crashes or times out blocks the call,
   whether `agy` runs the command through a shell (the rendered command needs one for `$HOME`), and
   whether hooks run under `--dangerously-skip-permissions`.

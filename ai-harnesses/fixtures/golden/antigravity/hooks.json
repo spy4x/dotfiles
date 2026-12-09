@@ -12,5 +12,14 @@
         ]
       }
     ]
+  },
+  "direction": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "deno run --quiet --no-prompt --no-config --allow-env=HOME --allow-read=\"$HOME/sync/code/ai-memory/direction.md\" \"$HOME/.gemini/config/hooks/direction.ts\" --antigravity",
+        "timeout": 10
+      }
+    ]
   }
 }

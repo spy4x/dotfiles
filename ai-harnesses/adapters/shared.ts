@@ -67,6 +67,16 @@ export function guardCopies(source: Source, harness: string): RenderedFile[] {
   })
 }
 
+/** The session-start hook that gives a lead the owner's direction, kept under `settings/codex`. */
+export const DIRECTION_HOOK = `hooks/direction.ts`
+
+/** A hook script from `settings/codex`; `harness` names it in the error when the source lacks it. */
+export function codexHook(source: Source, path: string, harness: string): RenderedFile {
+  const file = source.settings.codex.find((f) => f.path === path)
+  if (!file) throw new Error(`settings/codex/${path} is missing: ${harness} runs it as a hook`)
+  return { path, content: file.content }
+}
+
 /** The model for a tier, or undefined when the item has no tier or the harness maps it to null. */
 export function modelFor(config: HarnessConfig, tier: string | undefined): string | undefined {
   if (!tier) return undefined
