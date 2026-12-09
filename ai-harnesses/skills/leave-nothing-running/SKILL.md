@@ -39,8 +39,8 @@ instead of filling the machine's memory:
 systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 120 <cmd>
 ```
 
-4,000 is a trial, due for review on 2026-10-28 (`ai-memory/experiments/tasksmax-4000.md`). A run
-the cap stopped, or a runaway it caught, gets a row in that file.
+The 4,000 cap is recorded in `ai-memory/experiments/tasksmax-4000.md`. A run the cap stopped, or a
+runaway it caught, gets a row in that file.
 
 Never `ulimit -u`: it counts every thread the user owns (over 3,000 here), so the first fork fails.
 Containers: `--pids-limit=500 --memory=8g`, and `--security-opt label=disable` when one mounts a

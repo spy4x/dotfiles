@@ -3,6 +3,7 @@ import { dirname, join, relative } from "jsr:@std/path@^1.0.0"
 import { extract } from "jsr:@std/front-matter@1.0.9/yaml"
 import { parse as parseToml } from "jsr:@std/toml@1.0.11"
 import { ADAPTERS, loadConfig } from "./engine.ts"
+import { rulesFiles } from "./adapters/antigravity.ts"
 import { HARNESSES } from "./schema.ts"
 import { listFiles, loadSource } from "./source.ts"
 
@@ -71,6 +72,21 @@ Deno.test(`antigravity makes a subagent invokable only and a primary agent selec
   const agents = antigravityAgents()
   assertEquals([agents.checker.mainAgent, agents.checker.subagent], [false, true])
   assertEquals([agents[`lead-dev`].mainAgent, agents[`lead-dev`].subagent], [true, false])
+})
+
+Deno.test(`antigravity cuts rules over the cap at the last heading that fits, else refuses`, () => {
+  const section = (title: string, bytes: number) => `# ${title}\n${`x`.repeat(bytes)}\n`
+  const rules = section(`A`, 10_000) + section(`B`, 10_000) + section(`C`, 10_000)
+  assertEquals(rulesFiles(rules).map((file) => [file.path, file.content]), [
+    [`AGENTS.md`, section(`A`, 10_000) + section(`B`, 10_000)],
+    [`GEMINI.md`, section(`C`, 10_000)],
+  ])
+  assertEquals(rulesFiles(section(`A`, 100)).map((file) => file.path), [`AGENTS.md`])
+  assertThrows(
+    () => rulesFiles(section(`A`, 10_000) + section(`B`, 30_000)),
+    Error,
+    `the rules do not fit two Antigravity files`,
+  )
 })
 
 Deno.test(`antigravity runs the cheap tier on flash and the strong tier on pro`, () => {

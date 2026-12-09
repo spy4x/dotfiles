@@ -79,8 +79,8 @@ check, or code these rules forbid outright (the `reviewer` agent lists which). I
 (another risk, a missing test, a nit, a question) come under **Not blocking** and never block the
 PR; neither does a rare case, listed under **Rare cases, not blocking**, nor a finding about code
 the diff did not change, listed under **Outside this diff**. The lead files all three lists by the
-`issues` skill, "Filing issues", and answers the questions. This bar is a trial from 2026-10-13,
-due for review on 2026-10-20; its baseline is in `ai-memory/experiments/reviewer-value/`.
+`issues` skill, "Filing issues", and answers the questions. This bar's baseline is in
+`ai-memory/experiments/reviewer-value/`.
 
 What the `design-reviewer` checks, and how its verdicts count: the `design` skill, "Design gate".
 

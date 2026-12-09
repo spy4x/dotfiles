@@ -1,4 +1,5 @@
-// Google Antigravity (App and the `agy` CLI): `AGENTS.md`, `skills/<name>/SKILL.md` and
+// Google Antigravity (App and the `agy` CLI): `AGENTS.md` (and `GEMINI.md` when the rules pass
+// one file's cap), `skills/<name>/SKILL.md` and
 // `agents/<name>.md` in `~/.gemini/config`, `settings.json` merged into
 // `~/.gemini/antigravity-cli/settings.json` (`agy` CLI only), plus the Claude Code mod
 // harness-rules' guard (`hooks/harness-rules/`, copied from its source) wired as a PreToolUse hook
@@ -48,14 +49,38 @@ function guardFiles(source: Source, config: HarnessConfig): RenderedFile[] {
   ]
 }
 
+/** Antigravity cuts each rules file after this many bytes, on a line boundary, and says nothing. */
+export const RULES_FILE_MAX_BYTES = 24_000
+
+/**
+ * The rules as the two files Antigravity loads from one directory, `AGENTS.md` and `GEMINI.md`:
+ * whole in `AGENTS.md` when they fit, else cut at the last top-level heading that keeps
+ * `AGENTS.md` within the cap. Throws when no such cut fits both files.
+ */
+export function rulesFiles(rules: string): RenderedFile[] {
+  const bytes = (text: string) => new TextEncoder().encode(text).byteLength
+  if (bytes(rules) <= RULES_FILE_MAX_BYTES) return [{ path: `AGENTS.md`, content: rules }]
+  const cut = [...rules.matchAll(/^# /gm)].map((match) => match.index)
+    .filter((index) => index > 0 && bytes(rules.slice(0, index)) <= RULES_FILE_MAX_BYTES)
+    .at(-1)
+  if (cut === undefined || bytes(rules.slice(cut)) > RULES_FILE_MAX_BYTES) {
+    throw new Error(`the rules do not fit two Antigravity files of ${RULES_FILE_MAX_BYTES} bytes`)
+  }
+  return [
+    { path: `AGENTS.md`, content: rules.slice(0, cut) },
+    { path: `GEMINI.md`, content: rules.slice(cut) },
+  ]
+}
+
 export const antigravity: Adapter = {
   name: `antigravity`,
   render(source, config) {
-    const files: RenderedFile[] = [{ path: `AGENTS.md`, content: source.rules }]
+    const files = rulesFiles(source.rules)
 
-    // Antigravity has no switch for an explicit-only skill, so a user-invoked one renders the same.
+    // Antigravity has no switch for an explicit-only skill, so a user-invoked one is not rendered;
+    // a session reads it from its source file ("Layering" in the rules).
     for (const { meta, body, files: extra } of source.skills) {
-      if (!targets(meta, `antigravity`)) continue
+      if (!targets(meta, `antigravity`) || meta.invocation === `user`) continue
       const dir = `skills/${meta.name}`
       const frontmatter = {
         name: meta.name,
