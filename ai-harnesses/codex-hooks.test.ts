@@ -55,9 +55,12 @@ async function run(command: string, stdin: string, env: Record<string, string>):
   return { code, stdout: decode(stdout), stderr: decode(stderr) }
 }
 
+/** What Codex 0.174 calls `spawn_agent` in a hook: the `collaboration` namespace, then the tool. */
+const SPAWN_TOOL = `collaborationspawn_agent`
+
 /** A PreToolUse input for `spawn_agent` with these arguments. */
 const spawn = (args: Record<string, unknown>) =>
-  JSON.stringify({ hook_event_name: `PreToolUse`, tool_name: `spawn_agent`, tool_input: args })
+  JSON.stringify({ hook_event_name: `PreToolUse`, tool_name: SPAWN_TOOL, tool_input: args })
 
 interface Group {
   matcher: string
@@ -68,7 +71,7 @@ interface Group {
 function spawnGuard(stdins: string[], check: (ran: Ran[]) => void) {
   return withHomes(`codex`, async ({ harness, hooks }) => {
     const groups = (hooks.hooks as { PreToolUse: Group[] }).PreToolUse
-    const group = groups.find((g) => new RegExp(g.matcher).test(`spawn_agent`))!
+    const group = groups.find((g) => new RegExp(g.matcher).test(SPAWN_TOOL))!
     assertEquals(group.hooks[0].onFailure, `block`)
     const ran = []
     for (const stdin of stdins) {
@@ -78,12 +81,13 @@ function spawnGuard(stdins: string[], check: (ran: Ran[]) => void) {
   })
 }
 
-Deno.test(`the spawn guard matches spawn_agent and its Agent alias, and no shell command`, async () => {
+Deno.test(`the spawn guard matches spawn_agent, namespaced or bare, and no shell command`, async () => {
   await withHomes(`codex`, ({ hooks }) => {
     const groups = (hooks.hooks as { PreToolUse: Group[] }).PreToolUse
     const matching = (tool: string) => groups.filter((g) => new RegExp(g.matcher).test(tool))
-    const spawnGroup = matching(`spawn_agent`)
+    const spawnGroup = matching(SPAWN_TOOL)
     assertEquals(spawnGroup.length, 1)
+    assertEquals(matching(`spawn_agent`), spawnGroup)
     assertEquals(matching(`Agent`), spawnGroup)
     assertEquals(matching(`Bash`).includes(spawnGroup[0]), false)
     return Promise.resolve()

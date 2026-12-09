@@ -14,7 +14,7 @@
         ]
       },
       {
-        "matcher": "^(spawn_agent|Agent)$",
+        "matcher": "(spawn_agent|^Agent)$",
         "hooks": [
           {
             "type": "command",
