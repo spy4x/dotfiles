@@ -26,6 +26,10 @@ Write scratch files (a test helper, a mutation) with the Write or Edit tool, onl
 follows the `tests` skill, "Test services": `docker run --rm` and `trap 'docker stop "$N"' EXIT`,
 never `docker rm` in a trap.
 
+Send commands and reads that do not depend on each other together, as several tool calls in one
+reply or one shell line (`sed -n '10,60p' a.ts; grep -n foo b.ts; git diff --stat`), and take the
+next step after all of them answer (`AGENTS.md`, "Session bootstrap").
+
 ## Procedure
 
 1. **Scope.** `git diff <base>...HEAD --stat`. Every changed file must serve the stated issue.
