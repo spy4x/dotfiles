@@ -556,12 +556,19 @@ export interface ContextBlock {
 }
 
 /**
- * The context block that carries direction.md, or undefined when the file is missing or empty:
- * the session then starts without it. Its HTML comments are left out: they name each section's
+ * A direction file's text without its HTML comments, trimmed. The comments name each section's
  * sources for whoever edits the file, and an agent reading the direction never follows them.
  */
+function withoutComments(text: string | undefined): string | undefined {
+  return text?.replace(/<!--[\s\S]*?-->\n*/g, ``).trim()
+}
+
+/**
+ * The context block that carries direction.md, without its HTML comments, or undefined when the
+ * file is missing or empty: the session then starts without it.
+ */
 export function directionBlock(text: string | undefined): ContextBlock | undefined {
-  const direction = text?.replace(/<!--[\s\S]*?-->\n*/g, ``).trim()
+  const direction = withoutComments(text)
   if (!direction) return undefined
   return {
     name: `direction`,
@@ -618,18 +625,19 @@ export function namesRepo(file: DirectionFile, repo: string): boolean {
 }
 
 /**
- * The context block that carries the direction files naming the session's repository, or
- * undefined when none could be read. It says the text is private, because the session may write
- * to a repository other people read.
+ * The context block that carries the direction files naming the session's repository, without
+ * their HTML comments, or undefined when none could be read. It says the text is private, because
+ * the session may write to a repository other people read.
  */
 export function projectDirectionBlock(
   shown: readonly { path: string; text: string | undefined }[],
 ): ContextBlock | undefined {
-  const parts = shown.filter(({ text }) => text?.trim()).map(({ path, text }) =>
-    `Contents of ~/${DIRECTION_CHECKOUT}/${path}, the owner's direction for this session's ` +
-    `repository ("Direction" in the global rules). It is private: never quote it outside this ` +
-    `chat and that checkout.\n\n${text?.trim()}`
-  )
+  const parts = shown.map(({ path, text }) => ({ path, text: withoutComments(text) }))
+    .filter(({ text }) => text).map(({ path, text }) =>
+      `Contents of ~/${DIRECTION_CHECKOUT}/${path}, the owner's direction for this session's ` +
+      `repository ("Direction" in the global rules). It is private: never quote it outside this ` +
+      `chat and that checkout.\n\n${text}`
+    )
   return parts.length ? { name: PROJECT_DIRECTION, text: parts.join(`\n\n`) } : undefined
 }
 

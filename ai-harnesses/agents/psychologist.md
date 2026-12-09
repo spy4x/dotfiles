@@ -3,6 +3,7 @@ name: psychologist
 description: Human nature, persuasion, social dynamics, influence; evidence-based + ethical guardrails.
 mode: subagent
 tier: strong
+effort: medium
 harness:
   claude:
     # Only the tools an adviser calls; with no list it gets every tool the app offers.
