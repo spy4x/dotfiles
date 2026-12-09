@@ -278,6 +278,24 @@ Deno.test(`the real mcp.jsonc lists no MCP server`, async () => {
   assertEquals((await loadSource(ROOT)).mcp, {})
 })
 
+/** Antigravity cuts each rules file after this many bytes, on a line boundary, and says nothing. */
+const ANTIGRAVITY_RULES_FILE_MAX_BYTES = 24_000
+
+Deno.test(`every rules file Antigravity gets fits its cap and together they hold the whole rules`, async () => {
+  const source = await loadSource(ROOT)
+  const config = await loadConfig(join(ROOT, `config.jsonc`))
+  const rules = ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+    .filter((file) => !file.path.includes(`/`) && file.path.endsWith(`.md`))
+  for (const file of rules) {
+    const bytes = new TextEncoder().encode(file.content).byteLength
+    assert(
+      bytes <= ANTIGRAVITY_RULES_FILE_MAX_BYTES,
+      `${file.path} has ${bytes} bytes; Antigravity cuts after ${ANTIGRAVITY_RULES_FILE_MAX_BYTES}`,
+    )
+  }
+  assertEquals(rules.map((file) => file.content).join(``), source.rules)
+})
+
 Deno.test(`the real Antigravity settings render at settingsFile as a merged JSON file`, async () => {
   const source = await loadSource(ROOT)
   const config = await loadConfig(join(ROOT, `config.jsonc`))
