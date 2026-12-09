@@ -43,8 +43,8 @@ const SPAWN_HOOK = `hooks/spawn.ts`
 /**
  * The Claude Code mod's guard files for a Codex home, and the `hooks.json` that runs the guard on
  * every shell command and patch, the spawn guard on every `spawn_agent` (hooks see it as
- * `collaborationspawn_agent`), and the direction hook when a lead's session starts, clears or compacts (it reads the session's
- * transcript to skip subagents). Codex runs a hook's command
+ * `collaborationspawn_agent`), and the direction hook when a lead's session starts, clears or
+ * compacts (it reads the session's transcript to skip subagents). Codex runs a hook's command
  * with the user's shell and `-lc`; a guard that fails or times out blocks the call, since both
  * guards fail closed. The direction is about 3,500 tokens, over Codex's default 2,500-token cap
  * on hook output.

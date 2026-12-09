@@ -101,10 +101,10 @@ Each Codex home gets `AGENTS.md`, `skills/`, `agents/`, `config.toml`, `hooks.js
   the login shell's `PATH`). `hooks.json` is merged: the render owns `hooks.PreToolUse`, and
   another event a person adds there stays. Background runs pass `--dangerously-bypass-hook-trust`;
   an interactive `codex` asks once to trust the hook.
-- **Spawn guard**: `settings/codex/hooks/spawn.ts` runs before every `spawn_agent` (Codex 0.174 names it
-  `collaborationspawn_agent` for hooks, so the matcher ends with the tool's name). It refuses a
-  spawn without `fork_turns: "none"`, since Codex's default (`"all"`) copies the lead's whole
-  conversation into the agent, and a spawn of the built-in `worker`, which skips the
+- **Spawn guard**: `settings/codex/hooks/spawn.ts` runs before every `spawn_agent` (Codex 0.174
+  names it `collaborationspawn_agent` for hooks, so the matcher ends with the tool's name). It
+  refuses a spawn without `fork_turns: "none"`, since Codex's default (`"all"`) copies the lead's
+  whole conversation into the agent, and a spawn of the built-in `worker`, which skips the
   implementer's procedure. It fails closed like the guard.
 - **Direction**: `settings/codex/hooks/direction.ts` runs at `SessionStart` (startup, clear,
   compact) and prints `~/sync/code/ai-memory/direction.md` without its HTML comments, which Codex
