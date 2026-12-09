@@ -26,6 +26,7 @@ function one(state: Combined[`state`]): Combined {
 interface CheckRun {
   id: number
   name: string
+  check_suite: { id: number }
   status: string
   conclusion: string | null
   html_url: string
@@ -35,9 +36,21 @@ const URL_RUN = `https://github.com/o/r/actions/runs/9/job/9`
 
 let runId = 0
 
-/** A check run named `name` in `status`, ended with `conclusion` once completed; each is newer. */
-function run(status: string, conclusion: string | null = null, name = `check`): CheckRun {
-  return { id: ++runId, name, status, conclusion, html_url: URL_RUN }
+/** A check run named `name` in `status`, ended with `conclusion` once completed, in check suite `suite`. */
+function run(
+  status: string,
+  conclusion: string | null = null,
+  name = `check`,
+  suite = 1,
+): CheckRun {
+  return { id: ++runId, name, status, conclusion, html_url: URL_RUN, check_suite: { id: suite } }
+}
+
+/** A GitHub Actions workflow run, as `repos/<repo>/actions/runs` lists it. */
+interface WorkflowRun {
+  id: number
+  workflow_id: number
+  check_suite_id: number
 }
 
 /** No statuses: the head of a repository whose only CI is GitHub Actions. */
@@ -46,14 +59,15 @@ const NONE: Combined = { state: `pending`, statuses: [] }
 /**
  * Runs the script for PR 5 of o/r. The fake `gh` logs its arguments, prints SHA for the PR read,
  * and answers the n-th status read with `polls[n]` and the n-th check-runs read with `checks[n]`
- * (the last one of each repeats) through the real `jq` and the script's own `--jq`. `broken`
- * makes every gh call fail.
+ * (the last one of each repeats) through the real `jq` and the script's own `--jq`. Every
+ * workflow-runs read answers `workflowRuns`. `broken` makes every gh call fail.
  */
 async function wait(
   polls: Combined[],
-  { args = [`o/r`, `5`], env = {}, broken = false, checks = [[]] }: {
+  { args = [`o/r`, `5`], env = {}, broken = false, checks = [[]], workflowRuns = [] }: {
     args?: string[]
     checks?: CheckRun[][]
+    workflowRuns?: WorkflowRun[]
     env?: Record<string, string>
     broken?: boolean
   } = {},
@@ -67,6 +81,10 @@ async function wait(
   for (const [i, runs] of checks.entries()) {
     await Deno.writeTextFile(join(dir, `checks.${i}.json`), JSON.stringify({ check_runs: runs }))
   }
+  await Deno.writeTextFile(
+    join(dir, `runs.json`),
+    JSON.stringify({ workflow_runs: workflowRuns }),
+  )
   // Without jq the status read exits non-zero, so every test that reaches it fails loudly.
   await Deno.writeTextFile(
     join(bin, `gh`),
@@ -79,6 +97,7 @@ async function wait(
       `  n=$(cat "${dir}/n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/n"\n` +
       `  f="${dir}/poll.$n.json"; [ -f "$f" ] || f="${dir}/poll.${polls.length - 1}.json"\n` +
       `  exec jq -r "$4" "$f" ;;\n` +
+      `repos/o/r/actions/runs?head_sha=${SHA}*) exec jq -r "$4" "${dir}/runs.json" ;;\n` +
       `repos/o/r/commits/${SHA}/check-runs*)\n` +
       `  n=$(cat "${dir}/c" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/c"\n` +
       `  f="${dir}/checks.$n.json"; [ -f "$f" ] || f="${dir}/checks.${checks.length - 1}.json"\n` +
@@ -179,23 +198,44 @@ Deno.test(`returns 0 when the only CI is a green check run and prints its URL`, 
 Deno.test(`returns 1 when a check run ends red, even beside a green status`, async () => {
   for (const conclusion of [`failure`, `cancelled`, `timed_out`, `action_required`]) {
     const r = await wait([one(`success`)], {
-      checks: [[run(`completed`, `success`, `lint`), run(`completed`, conclusion)]],
+      checks: [[run(`completed`, conclusion), run(`completed`, `success`, `lint`)]],
     })
     assertEquals(r.code, 1, `${conclusion}: ${r.stderr}`)
     assertStringIncludes(r.stdout, `check ${conclusion} ${URL_RUN}`)
   }
 })
 
-Deno.test(`ignores a red check run that a newer run of the same name replaced`, async () => {
-  const cancelled = run(`completed`, `cancelled`)
-  const r = await wait([NONE], { checks: [[run(`completed`, `success`), cancelled]] })
+Deno.test(`ignores the check runs of a workflow run that a newer run replaced`, async () => {
+  const workflowRuns = [
+    { id: 10, workflow_id: 7, check_suite_id: 100 },
+    { id: 11, workflow_id: 7, check_suite_id: 101 },
+    { id: 12, workflow_id: 8, check_suite_id: 102 },
+  ]
+  const template = run(`completed`, `cancelled`, `shard \${{ matrix.shard }}`, 100)
+  const r = await wait([NONE], {
+    workflowRuns,
+    checks: [[template, run(`completed`, `success`, `shard 1`, 101)]],
+  })
   assertEquals(r.code, 0, r.stderr)
+  assertEquals(r.stdout.includes(`matrix`), false, r.stdout)
   const pending = await wait([NONE], {
-    checks: [[cancelled, run(`in_progress`)], [cancelled, run(`completed`, `success`)]],
+    workflowRuns,
+    checks: [[template, run(`in_progress`, null, `shard 1`, 101)], [
+      template,
+      run(`completed`, `success`, `shard 1`, 101),
+    ]],
     env: { CI_WAIT_DEADLINE: `60` },
   })
   assertEquals(pending.code, 0, pending.stderr)
   assertEquals(pending.ghArgs.match(/\/check-runs/g)?.length, 2)
+  const other = await wait([NONE], {
+    workflowRuns,
+    checks: [[
+      run(`completed`, `failure`, `lint`, 102),
+      run(`completed`, `success`, `shard 1`, 101),
+    ]],
+  })
+  assertEquals(other.code, 1, `another workflow's red run still counts: ${other.stderr}`)
 })
 
 Deno.test(`returns 1 on a red status while a check run still runs`, async () => {
