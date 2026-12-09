@@ -1,6 +1,7 @@
 ---
 name: weekly-content
-description: "The weekly unit every project of the owner publishes in public: one post, one 5–10 minute video and one Short, from that week's real work. Whose turn it is, how agents suggest a topic when work turns up something worth sharing, the recording kit, what the owner does and what agents do, the line on AI, formats, search and answer engines, channels and what is automated. Load when planning or preparing a week's content or a recording, when work turns up something worth sharing (a real measurement, a mistake with a lesson, a technique, a feature worth showing), and before building anything that publishes or shares a post or a video."
+description: "Load when planning or preparing a week's post, video, Short or recording, when work turns up something worth sharing, and before building anything that publishes or shares a post or a video."
+invocation: user
 ---
 
 # Weekly content

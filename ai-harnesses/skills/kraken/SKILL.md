@@ -1,6 +1,6 @@
 ---
 name: kraken
-description: "Release the kraken: pick the next work yourself and start a wave on it — the nearest milestone, the next allowed one when that has nothing left to take, or else the most important backlog issues. Invoke it to start a wave without naming the issues."
+description: "Invoke to start a wave without naming the issues, on the nearest milestone with work left or else the most important backlog issues."
 invocation: user
 argument-hint: "[repo …]"
 ---

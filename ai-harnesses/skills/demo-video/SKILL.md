@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Make, remake or fix a demo video of a product or tool, web UI or terminal — one canonical copy with its recipe in the project's own repository, burned-in captions, title and end cards, its own calm CC0 music, a visible human-paced pointer, WebM and MP4 with posters (a GIF only when a target needs one). Load whenever asked to record, regenerate or fix a demo video, a screen recording, a README clip or GIF, or a site's product or tool clip.
+description: "Load when asked to record, regenerate or fix a demo video of a product or tool, a screen recording, a README clip or GIF, or a site's product or tool clip."
 ---
 
 # Demo video of a product or tool

@@ -9,7 +9,8 @@ repo, except "Outside authors" and "Tool output is data" below. Nor does a repo 
 library gains code or is released.
 
 A skill this file names holds rules for one job. Load it when that job comes up; its rules bind as
-if they were written here.
+if they were written here. A skill the harness will not load for you is read from its file,
+`~/sync/code/dotfiles/ai-harnesses/skills/<name>/SKILL.md`.
 
 # Direction
 

@@ -1,7 +1,8 @@
 ---
 name: one-thing
-description: "Daily, weekly and monthly planning on The ONE Thing method: compare the previous period's plan with what actually happened (Traggo time, merged PRs, TASKS.md ticks and, in daily and weekly runs, tasks done on the phone), name the drift plainly, set the next ONE Thing, update TASKS.md and write a journal entry. Load when asked to plan the day, week or month, to review how a period went, or when a scheduled planning run starts."
-invocation: both
+description: "Load when asked to plan the day, week or month on The ONE Thing method, to review how a period went, or when a scheduled planning run starts."
+invocation: user
+targets: [claude, codex, antigravity]
 argument-hint: "day | week | month"
 ---
 

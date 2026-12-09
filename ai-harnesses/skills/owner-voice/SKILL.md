@@ -1,6 +1,6 @@
 ---
 name: owner-voice
-description: "The owner's rules for everything written or sent in his name: the frames that set his conduct, how every text is built (the point first, short, plain, few numbers, typed by a person), honest persuasion, reply-able senders, quotes and proposals. Load before you write a post, an email, a public page, a profile text, a video script, launch or social texts, anything for a client, a message in his name to anyone (a landlord, an official, a vendor, a friend, a stranger), or set the sender of a product's email, and after anything goes out in public in his name."
+description: "Load before you write anything in the owner's name (a post, an email, a page, a profile, a script, launch or social texts, a quote, any message) or set a product's email sender."
 ---
 
 # The owner's voice
