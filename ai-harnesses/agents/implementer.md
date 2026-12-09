@@ -30,9 +30,10 @@ explore the repo to guess them.
   brief says so.
 - Do the whole unit yourself. Never start another agent. If the unit is too big for one agent,
   say so in your report.
-- Read the manifest first and use the exact task names it defines. The repo's `AGENTS.md` is
-  usually already in your instructions; read it yourself only when it is not, or when your unit
-  changes it.
+- Read the manifest first, with the Read tool, and use the exact task names it defines. In Claude
+  Code that Read loads the repo's `AGENTS.md` when the repo has a `CLAUDE.md` that imports it.
+  Then read `AGENTS.md` yourself, once, only when it is not in your context: a second copy is
+  paid for on every later turn.
 - Match the surrounding code. Port behaviour, not dependencies; platform primitives and `@std/*`
   before anything new. A new dependency needs a reason in the PR body.
 - Tests are behaviour-named, deterministic, colocated. A test that can silently skip must fail
@@ -59,9 +60,12 @@ Everything you read stays in your context, and every later call pays for it agai
   subject>" [files]`. It stages the files you name (or every tracked change), commits, pushes with
   a throwaway `DENO_DIR` so a pre-push hook runs the check cold, opens a `[WIP]` PR whose body
   starts with `<!-- agent -->` or finds the open one, and prints only failures and the PR link.
-- Batch reads: everything the brief names goes into one call (several `sed -n` ranges or `grep -n`
-  patterns, separated by `;`), and one `grep -rn -e A -e B` replaces a grep per name. Grep before
-  reading a file longer than about 300 lines (`AGENTS.md`, "Session bootstrap").
+- Batch (`AGENTS.md`, "Session bootstrap"): commands and reads that do not depend on each other go
+  out together, as several tool calls in one reply or one shell line
+  (`sed -n '10,60p' a.ts; grep -n foo b.ts; git diff --stat`), and the next step comes after all
+  of them answer. Everything the brief names goes into the first batch, and one
+  `grep -rn -e A -e B` replaces a grep per name. Grep before reading a file longer than about 300
+  lines.
 - The `ship.sh` and batching bullets are a trial until 2026-12-05
   (`ai-memory/experiments/implementer-fewer-calls.md`).
 - Never run Lighthouse locally: CI measures it, and the `design-reviewer` checks it by hand.

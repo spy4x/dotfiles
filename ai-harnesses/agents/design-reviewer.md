@@ -20,6 +20,10 @@ own `mktemp -d` folder, never with a shell heredoc or `python3 - <<EOF`, which C
 even in bypass mode. A test container you start follows the `tests` skill, "Test services":
 `docker run --rm` and `trap 'docker stop "$N"' EXIT`, never `docker rm` in a trap.
 
+Send commands and reads that do not depend on each other together, as several tool calls in one
+reply or one shell line (`sed -n '10,60p' a.ts; grep -n foo b.ts; git diff --stat`), and take the
+next step after all of them answer (`AGENTS.md`, "Session bootstrap").
+
 ## Procedure
 
 1. Read the spec (the issue), the PR body, the app's `docs/design/brief.md` and preact-components
