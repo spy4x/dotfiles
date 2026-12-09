@@ -9,19 +9,6 @@
       "mcpFile": "$CLAUDE_CONFIG_DIR/.claude.json|~/.claude.json",
       "tiers": { "cheap": "haiku", "standard": "sonnet", "strong": "opus", "strongest": "fable" }
     },
-    "opencode": {
-      "enabled": true,
-      "home": "~/.config/opencode",
-      "bin": "opencode",
-      "merge": ["opencode.json"],
-      "tiers": { "cheap": "vendor/small", "standard": null, "strong": null, "strongest": null }
-    },
-    "dsh": {
-      "enabled": true,
-      "home": "$DSH_HOME|~/.dsh",
-      "bin": "dsh",
-      "merge": ["settings.yaml"]
-    },
     // One home per matching directory: none until a test makes one.
     "codex": {
       "enabled": true,

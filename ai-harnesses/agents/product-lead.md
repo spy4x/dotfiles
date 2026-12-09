@@ -4,7 +4,6 @@ description: CEO and product lens for a feature, screen or page. Why build it, f
 mode: subagent
 tier: strong
 effort: medium
-temperature: 0.3
 harness:
   claude:
     # Only the tools an adviser calls; with no list it gets every tool the app offers.

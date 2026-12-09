@@ -4,7 +4,6 @@ description: Adversarial fresh-context reviewer for a diff, PR, branch or packag
 mode: subagent
 tier: strong
 effort: medium
-temperature: 0.1
 tools: [read, search, shell, edit]
 harness:
   claude:

@@ -2,7 +2,7 @@
 name: lookup
 description: Look a term up in the glossary.
 harness:
-  dsh:
+  codex:
     metadata:
       owner: docs
 ---

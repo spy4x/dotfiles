@@ -14,7 +14,7 @@ where to stop.
 
 ## 0. Is this new work?
 
-- The request names an issue, a PR or a task file (from the `task-generator` agent), or
+- The request names an issue, a PR or a task file, or
   `gh issue list --search "<keywords>"` finds an open issue that covers it → that is the spec. Read
   it, then go to step 5.
 - A question, a lookup, or a change small enough to need no design (a typo, a one-line config

@@ -12,12 +12,11 @@
 [Host limits](docs/host-limits.md) · [Weekly content](docs/weekly-content.md) ·
 [Development](docs/development.md)
 
-[![Demo video, 58 seconds: one reviewer agent from ai-harnesses/ shown side by side as Claude Code, OpenCode and DSH render it. One edit to the source reaches all three, and deno task ai --check catches a hand edit to one copy.](media/demo/poster.webp)](https://antonshubin.com/tools/dotfiles)
+[![Demo video, 58 seconds: one reviewer agent from ai-harnesses/ shown side by side as three harnesses render it. One edit to the source reaches all three, and deno task ai --check catches a hand edit to one copy.](media/demo/poster.webp)](https://antonshubin.com/tools/dotfiles)
 
 </div>
 
-I run several AI coding agents at once, in Claude Code, OpenCode, DSH (a DeepSeek harness),
-Codex and Antigravity.
+I run several AI coding agents at once, in Claude Code, Codex and Antigravity.
 Their rules, skills, agents and settings are written once, in `ai-harnesses/`, and
 `deno task ai` renders them into the format each harness reads. `deno task ai --check` writes
 nothing: it compares what every harness on this machine reads with what is committed, and
@@ -32,8 +31,7 @@ is applied here.
 
 - **One rules file, every harness.** [`ai-harnesses/AGENTS.md`](ai-harnesses/AGENTS.md) holds
   the global rules: autonomy, Git flow, secrets, cleanup, subagent orchestration. It becomes
-  Claude Code's `CLAUDE.md` and the `AGENTS.md` of OpenCode, DSH, Codex and Antigravity, byte
-  for byte.
+  Claude Code's `CLAUDE.md` and the `AGENTS.md` of Codex and Antigravity, byte for byte.
 - **Agents and skills, written once.** [The agents](ai-harnesses/agents/) and
   [skills](ai-harnesses/skills/) in one harness-neutral format. Validated frontmatter picks a
   model tier and effort per agent; each adapter renders its harness's format, covered by golden

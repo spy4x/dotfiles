@@ -794,7 +794,6 @@ successful indie affiliates use this exact structure.
   `plausible.io/blog/open-source-licenses`
 - Cal.com open-source story: `cal.com/blog/open-source`
 - Show HN guidelines: `news.ycombinator.com/showhn.html`
-- OpenCode skills docs: `opencode.ai/docs/skills`
 
 ---
 

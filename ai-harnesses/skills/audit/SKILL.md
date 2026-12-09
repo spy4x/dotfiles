@@ -3,9 +3,6 @@ name: audit
 description: "Invoke for a report-only adversarial audit of a whole repo that checks what earlier agents claimed and finds overreach, dead weight and security holes."
 argument-hint: "[path or package — default: whole repo]"
 invocation: user
-harness:
-  opencode:
-    subtask: true
 ---
 
 # /audit $ARGUMENTS

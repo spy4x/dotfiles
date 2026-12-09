@@ -11,3 +11,8 @@ TOKEN_FILE = "~/token"
 [mcp_servers.paused]
 command = "paused-server"
 enabled = false
+
+[mcp_servers.web]
+command = "npx"
+args = ["web-mcp"]
+startup_timeout_sec = 5

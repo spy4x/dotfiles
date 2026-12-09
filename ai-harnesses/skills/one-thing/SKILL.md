@@ -2,7 +2,6 @@
 name: one-thing
 description: "Load when asked to plan the day, week or month on The ONE Thing method, to review how a period went, or when a scheduled planning run starts."
 invocation: user
-targets: [claude, codex, antigravity]
 argument-hint: "day | week | month"
 ---
 

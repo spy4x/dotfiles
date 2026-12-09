@@ -11,7 +11,7 @@ export interface RenderedFile {
   /** Relative to the harness home. */
   path: string
   content: string
-  merge?: `json` | `yaml` | `toml`
+  merge?: `json` | `toml`
   /**
    * Set when the file lives outside the harness home (`mcpFile` or `settingsFile`); `path` is a
    * label.
@@ -41,9 +41,8 @@ export function settingsFile(file: SourceFile, config: HarnessConfig): RenderedF
   if (!config.merge.includes(file.path)) return { ...file }
   const ext = extname(file.path)
   if (ext === `.json`) return { ...file, merge: `json` }
-  if (ext === `.yaml` || ext === `.yml`) return { ...file, merge: `yaml` }
   if (ext === `.toml`) return { ...file, merge: `toml` }
-  throw new Error(`settings ${file.path}: only JSON, YAML and TOML files can be merged`)
+  throw new Error(`settings ${file.path}: only JSON and TOML files can be merged`)
 }
 
 /** The Claude Code mod's guard and the one file it imports, under `settings/claude`. */
@@ -70,6 +69,6 @@ export function guardCopies(source: Source, harness: string): RenderedFile[] {
 
 /** The model for a tier, or undefined when the item has no tier or the harness maps it to null. */
 export function modelFor(config: HarnessConfig, tier: string | undefined): string | undefined {
-  if (!tier || !config.tiers) return undefined
+  if (!tier) return undefined
   return config.tiers[tier as keyof typeof config.tiers] ?? undefined
 }

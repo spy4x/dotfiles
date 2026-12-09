@@ -2,7 +2,6 @@
 name: psychologist
 description: Human nature, persuasion, social dynamics, influence; evidence-based + ethical guardrails.
 mode: subagent
-temperature: 0.4
 tier: strong
 harness:
   claude:

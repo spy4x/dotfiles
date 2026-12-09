@@ -44,19 +44,16 @@ Deno.test(`settings named in merge are merged, everything else is copied`, () =>
   const kinds = (harness: typeof HARNESSES[number]) =>
     Object.fromEntries(
       ADAPTERS[harness].render(source, config.harnesses[harness])
-        .filter((file) =>
-          file.path.includes(`.json`) || file.path.includes(`.y`) || file.path === `config.toml`
-        )
-        .filter((file) =>
-          !file.path.startsWith(`.agent-presets/`) && !file.path.startsWith(`skills/`)
-        )
+        .filter((file) => file.path.endsWith(`.json`) || file.path === `config.toml`)
         .map((file) => [file.path, file.merge ?? `copy`]),
     )
   assertEquals(kinds(`claude`), { "settings.json": `json`, ".claude.json": `json` })
-  assertEquals(kinds(`opencode`), { "opencode.json": `json` })
-  assertEquals(kinds(`dsh`), { "settings.yaml": `yaml`, "profiles/web/cordis.patch.yml": `copy` })
   assertEquals(kinds(`codex`), { "config.toml": `toml`, "hooks.json": `json` })
-  assertEquals(kinds(`antigravity`), { "settings.json": `json`, "hooks.json": `json` })
+  assertEquals(kinds(`antigravity`), {
+    "settings.json": `json`,
+    "keybindings.json": `copy`,
+    "hooks.json": `json`,
+  })
 })
 
 /** Frontmatter of each agent Antigravity gets, by agent name. */
@@ -186,15 +183,14 @@ Deno.test(`codex refuses to render without the harness-rules guard it ships`, ()
   )
 })
 
-Deno.test(`codex puts mcp.jsonc servers into config.toml, and the tracked file may not list its own`, () => {
+Deno.test(`codex puts mcp.jsonc servers with their codex keys into config.toml, never the tracked file's own`, () => {
   const config_ = config.harnesses.codex
   const rendered = ADAPTERS.codex.render(source, config_).find((file) =>
     file.path === `config.toml`
   )
-  assertEquals(Object.keys(parseToml(rendered!.content).mcp_servers as object), [
-    `lookup`,
-    `paused`,
-  ])
+  const servers = parseToml(rendered!.content).mcp_servers as Record<string, unknown>
+  assertEquals(Object.keys(servers), [`lookup`, `paused`, `web`])
+  assertEquals(servers.web, { command: `npx`, args: [`web-mcp`], startup_timeout_sec: 5 })
   const own = {
     ...source,
     settings: {
@@ -203,4 +199,14 @@ Deno.test(`codex puts mcp.jsonc servers into config.toml, and the tracked file m
     },
   }
   assertThrows(() => ADAPTERS.codex.render(own, config_), Error, `list servers in mcp.jsonc`)
+})
+
+Deno.test(`with no MCP servers, claude writes no .claude.json and codex keeps config.toml as tracked`, () => {
+  const none = { ...source, mcp: {} }
+  const claude = ADAPTERS.claude.render(none, config.harnesses.claude)
+  assertEquals(claude.filter((file) => file.at === `mcpFile`), [])
+  const toml = ADAPTERS.codex.render(none, config.harnesses.codex)
+    .find((file) => file.path === `config.toml`)
+  const tracked = source.settings.codex.find((file) => file.path === `config.toml`)
+  assertEquals(toml?.content, tracked?.content)
 })
