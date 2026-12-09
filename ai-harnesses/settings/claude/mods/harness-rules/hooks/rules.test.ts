@@ -915,6 +915,17 @@ test(`frames a project direction as a private context block`, () => {
   expect(projectDirectionBlock([{ path: `directions/gone.md`, text: ` \n` }])).toBeUndefined()
 })
 
+test(`leaves a project direction's HTML comments out of the block an agent reads`, () => {
+  const block = projectDirectionBlock([{
+    path: `directions/app.md`,
+    text: `# App\n\nWin search.\n\n<!-- Sources: a,\nb. -->\n\n## Next\n\nMore.\n`,
+  }])
+  expect(block?.text).toContain(`Win search.\n\n## Next\n\nMore.`)
+  expect(block?.text).not.toContain(`Sources`)
+  expect(projectDirectionBlock([{ path: `directions/c.md`, text: `<!-- only -->\n` }]))
+    .toBeUndefined()
+})
+
 test(`lists the direction files for a session whose repository none of them names`, () => {
   const block = directionListBlock(directionFiles(REPOS_GREP))
   expect(block?.name).toBe(`projectDirection`)
