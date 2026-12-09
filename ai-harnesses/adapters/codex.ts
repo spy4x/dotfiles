@@ -10,6 +10,7 @@ import {
   type Adapter,
   codexHook,
   DIRECTION_HOOK,
+  DIRECTION_PATH,
   GUARD_HOME,
   guardCopies,
   markdown,
@@ -20,7 +21,6 @@ import {
 } from "./shared.ts"
 import { type Source, type SourceFile, targets } from "../source.ts"
 import type { AgentFrontmatter, HarnessConfig } from "../schema.ts"
-import { DIRECTION_PATH } from "../settings/codex/hooks/direction.ts"
 
 /** Codex's reasoning effort for a neutral one: a model must advertise `max`, so it gets `xhigh`. */
 function effortFor(effort: AgentFrontmatter[`effort`]): string | undefined {

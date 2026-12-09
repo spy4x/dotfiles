@@ -70,6 +70,12 @@ export function guardCopies(source: Source, harness: string): RenderedFile[] {
 /** The session-start hook that gives a lead the owner's direction, kept under `settings/codex`. */
 export const DIRECTION_HOOK = `hooks/direction.ts`
 
+/**
+ * The file that hook reads, relative to home. The hook keeps its own copy, since it runs alone in
+ * the harness home; `codex-hooks.test.ts` fails when the two differ.
+ */
+export const DIRECTION_PATH = `sync/code/ai-memory/direction.md`
+
 /** A hook script from `settings/codex`; `harness` names it in the error when the source lacks it. */
 export function codexHook(source: Source, path: string, harness: string): RenderedFile {
   const file = source.settings.codex.find((f) => f.path === path)

@@ -453,7 +453,7 @@ Deno.test(`antigravity hooks.json adds the guard and keeps ringmaster's hook ent
     await apply(await plan(source, mine))
     const live = JSON.parse(await Deno.readTextFile(join(agyHome, `hooks.json`)))
     assertEquals(live.ringmaster, ringmaster)
-    assertEquals(Object.keys(live).sort(), [`harness-rules`, `ringmaster`])
+    assertEquals(Object.keys(live).sort(), [`direction`, `harness-rules`, `ringmaster`])
     assertEquals(pending(await plan(source, mine)), [])
   } finally {
     await cleanup()

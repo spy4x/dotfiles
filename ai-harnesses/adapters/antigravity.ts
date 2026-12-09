@@ -8,6 +8,7 @@ import {
   type Adapter,
   codexHook,
   DIRECTION_HOOK,
+  DIRECTION_PATH,
   GUARD_HOME,
   guardCopies,
   markdown,
@@ -17,7 +18,6 @@ import {
 } from "./shared.ts"
 import { type Source, targets } from "../source.ts"
 import type { HarnessConfig } from "../schema.ts"
-import { DIRECTION_PATH } from "../settings/codex/hooks/direction.ts"
 
 /**
  * The guard files and the `hooks.json` that runs the guard on every shell command and file read,

@@ -2,7 +2,10 @@
 // the lead the owner's direction, as Claude Code's harness-rules mod does. Fail-open: without a
 // readable file it adds nothing.
 
-/** Where the owner's direction lives, relative to home (global rules, "Direction"). */
+/**
+ * Where the owner's direction lives, relative to home (global rules, "Direction"). The adapters
+ * keep a copy in `adapters/shared.ts` for the read permission they grant.
+ */
 export const DIRECTION_PATH = `sync/code/ai-memory/direction.md`
 
 /** The context a session starts with, or undefined when the direction is missing or empty. */
