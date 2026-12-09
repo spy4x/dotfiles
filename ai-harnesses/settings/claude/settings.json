@@ -5,11 +5,17 @@
     "pr": "",
     "sessionUrl": false
   },
-  "autoCompactWindow": 180000,
+  "autoCompactWindow": 200000,
   "autoContinueAtUsageLimit": true,
   "bashOutputMaxChars": 12000,
   "effortLevel": "medium",
   "enableArtifact": false,
+  "model": "claude-opus-5-5",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
   "skillOverrides": {
     "anthropic-skills:chrome-browser": "off",
     "anthropic-skills:computer-use": "off",
@@ -17,12 +23,25 @@
     "anthropic-skills:pptx": "off",
     "anthropic-skills:xlsx": "off",
     "chrome-browser": "off",
+    "claude-approvals": "off",
+    "code-review": "off",
     "computer-use": "off",
+    "dataviz": "off",
     "docx": "off",
+    "fewer-permission-prompts": "off",
     "google-workspace": "off",
     "import-memory": "off",
+    "init": "off",
+    "keybindings-help": "off",
+    "loop": "off",
     "morning": "off",
     "pptx": "off",
+    "run": "off",
+    "schedule": "off",
+    "security-review": "off",
+    "ship-local": "off",
+    "simplify": "off",
+    "steward": "off",
     "xlsx": "off"
   },
   "env": {
