@@ -1,6 +1,6 @@
 ---
 name: tests
-description: "Rules for tests and test tooling: tests first, the test pyramid, failing and flaky checks, running a check as CI would, a stale lockfile, a reported bug's test, shared services, throwaway test containers, fake binaries, Playwright, axe-core, when tooling may change. Load before you write code that adds or changes behaviour, before you write or change a test, a test helper, a fake binary, a browser or accessibility check, or a check runner, when a check fails or passes only on a rerun, and before you fix a reported bug."
+description: "Load before you write or change a test, a test helper, a fake binary, a browser check or a check runner, or code that changes behaviour, when a check fails or is flaky, and before fixing a bug."
 ---
 
 # Tests

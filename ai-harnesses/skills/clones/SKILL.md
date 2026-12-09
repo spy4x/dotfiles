@@ -1,6 +1,6 @@
 ---
 name: clones
-description: "Rules for the Epsilab product clones (Google Calendar, Google Drive, Notion, Stripe and the next ones, in the EpsilabAI GitHub organisation): where the rules every clone shares live (tests first, screenshots of the real product kept in the repo) and how they reach each clone, how to make a change the client's team reviews (CI, images, credentials, prose), and the clone pages of the reports site. Load before you work in a clone repository or on a clone's page of epsilab-reports."
+description: "Load before you work in an Epsilab product clone repository (Google Calendar, Google Drive, Notion, Stripe and later ones) or on a clone's page of epsilab-reports."
 ---
 
 # Product clones

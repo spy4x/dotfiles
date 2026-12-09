@@ -1,6 +1,7 @@
 ---
 name: marketing-micro-saas
-description: "Open-core microSaaS marketing playbook for solo indie devs. Load for positioning (what a product is, for whom, against what), pricing tier design, license choice (AGPLv3 + commercial), channel strategy, distribution platforms, launch checklists, conversion math, GitHub README optimization, IndieHackers/Hacker News/Reddit/Twitter tactics, and IndieHackers-style build-in-public playbook. Reference templates modeled on Plausible, Cal.com, Dub.co, Papermark, Logto, Coolify patterns. Stack-aware: Hono + Preact on web standards + SQLite + Litestream, Hetzner BM, syncthing + restic, shared Traefik + VictoriaMetrics + Authelia + Woodpecker CI."
+description: "Load for an open-core microSaaS's positioning, pricing tiers, license, channels, launch checklist, conversion math, README or build-in-public tactics on IndieHackers, Hacker News or Reddit."
+invocation: user
 ---
 
 # Marketing Playbook — Solo microSaaS (Open Core)

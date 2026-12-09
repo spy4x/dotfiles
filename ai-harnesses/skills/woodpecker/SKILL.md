@@ -1,6 +1,6 @@
 ---
 name: woodpecker
-description: "Security rules for Woodpecker CI pipelines. Load before you write or change a Woodpecker pipeline or a CI step that builds or publishes an image."
+description: "Load before you write or change a Woodpecker CI pipeline or a CI step that builds or publishes an image."
 ---
 
 # Woodpecker pipelines

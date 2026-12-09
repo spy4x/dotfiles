@@ -1,6 +1,6 @@
 ---
 name: shared-libs
-description: "Searching ts-libs and preact-components, what belongs in which, library first, and taking a fresh release. Load in any spy4x TypeScript repo before you write a component, helper or library, add to either library, or import a new library release."
+description: "Load in any spy4x TypeScript repo before you write a component, helper or library, add to ts-libs or preact-components, or import a new release of either."
 ---
 
 # Shared libraries

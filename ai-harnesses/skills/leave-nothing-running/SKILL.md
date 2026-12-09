@@ -1,6 +1,6 @@
 ---
 name: leave-nothing-running
-description: "The orphan sweep, killing processes safely, the process cap, containers, browsers and cloud servers. Load before a fan-out or a test that spawns processes, a container, a browser or a cloud server, before you kill or signal any process, and before reporting done."
+description: "Load before a fan-out or a test that spawns processes, a container, a browser or a cloud server, before you kill or signal any process, and before reporting done."
 ---
 
 # Leave nothing running

@@ -1,6 +1,6 @@
 ---
 name: issues
-description: "Which GitHub issues an agent may pick or file, labels, milestones, priorities, and when a feature counts as asked for. Load before you pick work yourself, file, label or comment on an issue, and before the final report of a session that noticed anything outside its task."
+description: "Load before you pick work yourself, file, label or comment on a GitHub issue, and before the final report of a session that noticed anything outside its task."
 ---
 
 # Issues

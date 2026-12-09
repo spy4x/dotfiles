@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Whole-repo adversarial audit (not PR-scoped) — verifies what previous agents claimed, finds overreach, dead weight and security holes. Report only, no edits.
+description: "Invoke for a report-only adversarial audit of a whole repo that checks what earlier agents claimed and finds overreach, dead weight and security holes."
 argument-hint: "[path or package — default: whole repo]"
 invocation: user
 harness:
