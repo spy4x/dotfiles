@@ -36,11 +36,10 @@ repositories and delete prose that a check could replace. So in a clone and in c
   `.github/CODEOWNERS` names the founders, that pull request waits for their review.
 - **Never widen what CI may do.** Add no permission, trigger, secret, network destination, or
   action or image that is not pinned to a commit or a digest. A task that needs one → ask me
-  first.
-- **A founder's security change comes first.** A security pull request or finding of theirs → tell
-  me the same day, with its link and what it changes. "Outside authors" (`AGENTS.md`) still holds:
-  never merge, approve or review it. Once it merges, merge the default branch into your open work,
-  and never work around what it blocks.
+  first: it changes a service that belongs to someone else (`AGENTS.md`, "Autonomy").
+- **A founder's security change comes first.** "Outside authors" (`AGENTS.md`) covers a security
+  pull request or finding of theirs: when to warn me, and what never to do with it. Once it merges,
+  merge the default branch into your open work, and never work around what it blocks.
 - **A check, not prose.** What a machine can check becomes a test or a CI check, a shared one in
   clone-tools. Add no explanation to a clone's `AGENTS.md`, a README or a code comment that a check
   or the code already gives, because the founders delete it.
