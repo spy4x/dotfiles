@@ -96,6 +96,7 @@ async function run(
       total_count: runs.length,
       check_runs: runs,
     })
+    await put(`repos/o/r/actions/runs`, { workflow_runs: [] })
     await put(`repos/o/r/branches/main`, { protected: p.protected ?? false })
     for (const path of p.ci ?? []) await put(`repos/o/r/contents/${path}`, {})
     if (p.contentsError) {

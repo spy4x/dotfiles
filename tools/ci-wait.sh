@@ -7,10 +7,11 @@
 # (default 60), until CI_WAIT_DEADLINE seconds (default 540, so a foreground call fits the harness's
 # 10-minute limit) have passed. Woodpecker reports through commit statuses, GitHub Actions through
 # check runs. Green: at least one source reports and every source that reports is green (a check run
-# completed with success, skipped or neutral). Red: a status fails or errs, or a current check run
-# ends with failure, cancelled, timed_out or action_required. Anything else is pending. A check run is
-# current unless it belongs to a GitHub Actions workflow run that a newer run of the same workflow on
-# the same head replaced, such as one a concurrency group cancelled; replaced runs are ignored.
+# completed with success, skipped or neutral). Red: a status fails or errs, or a current check
+# run ends with failure, cancelled, timed_out or action_required. Anything else is pending. A check
+# run is current unless it belongs to a GitHub Actions workflow run that a newer run of the same
+# workflow and event on the same head replaced, such as one a concurrency group cancelled; replaced
+# runs are ignored.
 # It prints the head first, so a reviewer can compare it with `git rev-parse HEAD`.
 #
 # Usage: ci-wait.sh <owner/repo> <number>
@@ -48,8 +49,11 @@ echo "head $sha"
 # then one line per entry. Each is one line, so a logged gh call stays on one line.
 status_jq='(if .statuses == [] then "none" elif .state == "error" then "failure" else .state end),'
 status_jq+=' (.statuses[] | "\(.context) \(.state) \(.target_url // "")")'
-# The check suites of workflow runs that a newer run of the same workflow replaced, comma-separated.
-replaced_jq='[.workflow_runs | group_by(.workflow_id)[] | sort_by(.id)[:-1][] | .check_suite_id]'
+# The check suites of workflow runs that a newer run of the same workflow and event replaced, as a
+# comma-separated list. A push run and a pull_request run test different commits, so neither
+# replaces the other.
+replaced_jq='[.workflow_runs | group_by([.workflow_id, .event])[] | sort_by(.id)[:-1][]'
+replaced_jq+=' | .check_suite_id]'
 replaced_jq+=' | map(tostring) | join(",")'
 checks_jq=' (if .check_runs == [] then "none"'
 checks_jq+=' elif any(.check_runs[]; .conclusion |'

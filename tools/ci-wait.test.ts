@@ -36,7 +36,7 @@ const URL_RUN = `https://github.com/o/r/actions/runs/9/job/9`
 
 let runId = 0
 
-/** A check run named `name` in `status`, ended with `conclusion` once completed, in check suite `suite`. */
+/** A check run named `name` in `status`, ended with `conclusion` once completed, in `suite`. */
 function run(
   status: string,
   conclusion: string | null = null,
@@ -50,6 +50,7 @@ function run(
 interface WorkflowRun {
   id: number
   workflow_id: number
+  event: string
   check_suite_id: number
 }
 
@@ -207,9 +208,9 @@ Deno.test(`returns 1 when a check run ends red, even beside a green status`, asy
 
 Deno.test(`ignores the check runs of a workflow run that a newer run replaced`, async () => {
   const workflowRuns = [
-    { id: 10, workflow_id: 7, check_suite_id: 100 },
-    { id: 11, workflow_id: 7, check_suite_id: 101 },
-    { id: 12, workflow_id: 8, check_suite_id: 102 },
+    { id: 10, workflow_id: 7, event: `pull_request`, check_suite_id: 100 },
+    { id: 11, workflow_id: 7, event: `pull_request`, check_suite_id: 101 },
+    { id: 12, workflow_id: 8, event: `pull_request`, check_suite_id: 102 },
   ]
   const template = run(`completed`, `cancelled`, `shard \${{ matrix.shard }}`, 100)
   const r = await wait([NONE], {
@@ -236,6 +237,14 @@ Deno.test(`ignores the check runs of a workflow run that a newer run replaced`, 
     ]],
   })
   assertEquals(other.code, 1, `another workflow's red run still counts: ${other.stderr}`)
+  const push = await wait([NONE], {
+    workflowRuns: [
+      { id: 20, workflow_id: 9, event: `push`, check_suite_id: 200 },
+      { id: 21, workflow_id: 9, event: `pull_request`, check_suite_id: 201 },
+    ],
+    checks: [[run(`completed`, `failure`, `ci`, 200), run(`completed`, `success`, `ci`, 201)]],
+  })
+  assertEquals(push.code, 1, `a pull_request run replaces no push run: ${push.stderr}`)
 })
 
 Deno.test(`returns 1 on a red status while a check run still runs`, async () => {
