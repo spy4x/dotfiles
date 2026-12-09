@@ -4,7 +4,6 @@ description: Fresh-context design gate for a diff that changes what a person see
 mode: subagent
 tier: strong
 effort: medium
-temperature: 0.1
 tools: [read, search, shell, edit]
 harness:
   claude:

@@ -58,7 +58,7 @@ export const antigravity: Adapter = {
       for (const file of extra) files.push({ ...file, path: `${dir}/${file.path}` })
     }
 
-    // No effort or temperature key exists, and a misspelled tool name can hang the agent, so
+    // No effort key exists, and a misspelled tool name can hang the agent, so
     // `tools` renders only from `harness.antigravity`.
     for (const { meta, body } of source.agents) {
       if (!targets(meta, `antigravity`)) continue

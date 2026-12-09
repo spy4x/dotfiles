@@ -18,8 +18,5 @@ fi
 # --- local user bins (pipx, uv tools, scripts) ---
 [[ ":$PATH:" != *":$HOME/.local/bin:"* ]] && export PATH="$HOME/.local/bin:$PATH"
 
-# --- opencode CLI ---
-[[ ":$PATH:" != *":$HOME/.opencode/bin:"* ]] && export PATH="$HOME/.opencode/bin:$PATH"
-
 # --- python venv env (no-op if missing) ---
 [[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"

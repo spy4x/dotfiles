@@ -15,8 +15,8 @@ if they were written here.
 
 `~/sync/code/ai-memory/direction.md` is my current direction: the business, the product approach,
 the stack, marketing, UI and UX, how I work, and what matters now. Claude Code loads it into every
-session (the `harness-rules` mod), OpenCode through its `instructions` setting; in DSH, a lead reads
-it first. `directions/` holds one per product and client: the `direction` skill.
+session (the `harness-rules` mod). `directions/` holds one per product and client: the `direction`
+skill.
 
 A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
 matters. Only I change one: an agent edits it only after I approve it in chat. The decision log

@@ -73,8 +73,9 @@ Deno.test(`mergeSettings owns tracked keys one level deep and keeps the rest`, (
 })
 
 Deno.test(`resolveHome prefers a set variable, then falls back to a path under HOME`, () => {
-  assertEquals(resolveHome(`$DSH_HOME|~/.dsh`, envOf({ HOME: `/h`, DSH_HOME: `/x/dsh` })), `/x/dsh`)
-  assertEquals(resolveHome(`$DSH_HOME|~/.dsh`, envOf({ HOME: `/h` })), `/h/.dsh`)
+  const spec = `$CODEX_HOME|~/.codex`
+  assertEquals(resolveHome(spec, envOf({ HOME: `/h`, CODEX_HOME: `/x/codex` })), `/x/codex`)
+  assertEquals(resolveHome(spec, envOf({ HOME: `/h` })), `/h/.codex`)
 })
 
 Deno.test(`auto detection renders only the harnesses installed on this machine`, async () => {
@@ -84,9 +85,9 @@ Deno.test(`auto detection renders only the harnesses installed on this machine`,
     for (const harness of Object.values(config.harnesses)) harness.enabled = `auto`
     await Deno.mkdir(join(home, `.claude`))
     const bin = join(home, `bin`)
-    await write(join(bin, `dsh`), ``)
+    await write(join(bin, `agy`), ``)
     const found = await detect(config, envOf({ HOME: home, PATH: bin }))
-    assertEquals(found.map((target) => target.name), [`claude`, `dsh`])
+    assertEquals(found.map((target) => target.name), [`claude`, `antigravity`])
   } finally {
     await cleanup()
   }
@@ -96,7 +97,6 @@ Deno.test(`apply is idempotent and keeps settings keys the app saved`, async () 
   const { home, source, targets, cleanup } = await fixture()
   try {
     await write(join(home, `.claude`, `settings.json`), JSON.stringify({ theme: `dark-ansi` }))
-    await write(join(home, `.dsh`, `settings.yaml`), `ui-conversation:\n  busyEnter: steer\n`)
     await apply(await plan(source, targets))
 
     assertEquals(pending(await plan(source, targets)), [])
@@ -108,21 +108,17 @@ Deno.test(`apply is idempotent and keeps settings keys the app saved`, async () 
       theme: `dark-ansi`,
       permissions: { ask: [`Bash(rm *)`] },
     })
-    assertEquals(
-      await Deno.readTextFile(join(home, `.dsh`, `settings.yaml`)),
-      `ui-conversation:\n  busyEnter: steer\npermission:\n  defaultPreset: danger-full-access\n`,
-    )
   } finally {
     await cleanup()
   }
 })
 
-Deno.test(`a settings file that does not exist yet is written as tracked, comments included`, async () => {
+Deno.test(`a settings file that does not exist yet is written as tracked, byte for byte`, async () => {
   const { home, source, targets, cleanup } = await fixture()
   try {
     await apply(await plan(source, targets))
-    const live = await Deno.readTextFile(join(home, `.dsh`, `settings.yaml`))
-    assertEquals(live.startsWith(`# comment kept on first write\n`), true)
+    const live = await Deno.readTextFile(join(home, `.claude`, `settings.json`))
+    assertEquals(live, `{\n  "permissions": { "ask": ["Bash(rm *)"] }\n}\n`)
   } finally {
     await cleanup()
   }
@@ -138,8 +134,6 @@ Deno.test(`a file removed from the source is removed from the home; foreign file
     const ops = await plan(fewer, targets)
     assertEquals(ops.filter((op) => op.action === `remove`).map((op) => op.label), [
       `claude skills/lookup/SKILL.md`,
-      `opencode skills/lookup/SKILL.md`,
-      `dsh skills/lookup/SKILL.md`,
       `codex[.codex] skills/lookup/SKILL.md`,
       `antigravity skills/lookup/SKILL.md`,
     ])
@@ -163,7 +157,7 @@ Deno.test(`drift in a copied file or in a tracked settings key is detected`, asy
   const { home, source, targets, cleanup } = await fixture()
   try {
     await apply(await plan(source, targets))
-    await Deno.writeTextFile(join(home, `.config`, `opencode`, `agents`, `checker.md`), `edited\n`)
+    await Deno.writeTextFile(join(home, `.gemini`, `config`, `agents`, `checker.md`), `edited\n`)
     await write(
       join(home, `.claude`, `settings.json`),
       JSON.stringify({ permissions: { ask: [] } }),
@@ -289,16 +283,16 @@ Deno.test(`MCP servers are added to ~/.claude.json and the servers already there
   }
 })
 
-Deno.test(`MCP servers go to OpenCode with ~ expanded, and a disabled server stays off`, async () => {
+Deno.test(`MCP servers go to Codex with ~ expanded, and a disabled server stays off`, async () => {
   const { home, source, targets, cleanup } = await fixture()
   try {
     await apply(await plan(source, targets))
-    const live = JSON.parse(
-      await Deno.readTextFile(join(home, `.config`, `opencode`, `opencode.json`)),
-    )
-    assertEquals(live.model, `some/model`)
-    assertEquals(live.mcp.lookup.command, [join(home, `bin`, `lookup`), `--stdio`])
-    assertEquals(live.mcp.paused.enabled, false)
+    const live = parseToml(await Deno.readTextFile(join(home, `.codex`, `config.toml`)))
+    const servers = live.mcp_servers as Record<string, Record<string, unknown>>
+    assertEquals(live.model, `vendor/big`)
+    assertEquals(servers.lookup.command, join(home, `bin`, `lookup`))
+    assertEquals(servers.lookup.env, { TOKEN_FILE: join(home, `token`) })
+    assertEquals(servers.paused.enabled, false)
   } finally {
     await cleanup()
   }
@@ -362,7 +356,7 @@ Deno.test(`a glob home becomes one target per matching directory, and a file is 
     const dotConfig = join(home, `.config`)
     await Deno.mkdir(join(dotConfig, `codex-work`), { recursive: true })
     await Deno.mkdir(join(dotConfig, `codex-alt`))
-    await Deno.mkdir(join(dotConfig, `opencode`))
+    await Deno.mkdir(join(dotConfig, `other-app`))
     await write(join(dotConfig, `codex-notes`), `a file, not an account\n`)
     assertEquals(codexHomes(await detect(config, envOf({ HOME: home }))), [
       [`codex[.codex]`, join(home, `.codex`)],
@@ -504,7 +498,8 @@ Deno.test(`config.toml merges tracked keys and keeps what Codex saved itself`, a
     const live = parseToml(await Deno.readTextFile(join(codexHome, `config.toml`)))
     assertEquals(live.approval_policy, `never`)
     assertEquals(live.projects, { "/work": { trust_level: `trusted` } })
-    assertEquals(Object.keys(live.mcp_servers as object).sort(), [`lookup`, `mine`, `paused`])
+    const names = Object.keys(live.mcp_servers as object).sort()
+    assertEquals(names, [`lookup`, `mine`, `paused`, `web`])
     assertEquals(pending(await plan(source, targets)), [])
   } finally {
     await cleanup()

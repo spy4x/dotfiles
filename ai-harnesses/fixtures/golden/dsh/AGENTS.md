@@ -1,3 +1,0 @@
-# Rules
-
-Be brief.

@@ -29,7 +29,7 @@ rule and a fact are, and who may change them, is in that section.
 - **Trials.** A rule on trial names its review date and its experiment file. Moving the date is a
   rule change.
 - **Size.** The global `AGENTS.md` stays within 460 lines and 29,000 bytes (a test checks it; every
-  turn of every session pays for it, and DSH reads at most 64 KiB of rules, a repo's included). A
+  turn of every session pays for it). A
   job-specific procedure goes in a skill, and `AGENTS.md` keeps a pointer that says when to load
   it. A repo's `AGENTS.md` stays under about 200 lines and `direction.md` under about 150. A change
   that would pass a budget first moves history out, moves a procedure into a skill or merges

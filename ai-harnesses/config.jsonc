@@ -14,20 +14,6 @@
       // `standard` is `opus` too: Opus 5.5 costs about half what Sonnet 5 does per changed line.
       "tiers": { "cheap": "haiku", "standard": "opus", "strong": "opus", "strongest": "opus" }
     },
-    // No tiers: every agent runs on the default model from opencode.json.
-    "opencode": {
-      "enabled": "auto",
-      "home": "~/.config/opencode",
-      "bin": "opencode",
-      "merge": ["opencode.json", "tui.json"]
-    },
-    // No tiers: presets run on the default model from settings.yaml.
-    "dsh": {
-      "enabled": "auto",
-      "home": "$DSH_HOME|~/.local/share/dsh",
-      "bin": "dsh",
-      "merge": ["settings.yaml"]
-    },
     // `~/.codex` for `codex login` in a shell, plus one home per ringmaster account
     // (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own. A set `$CODEX_HOME` is
     // the one home. The tiers match ringmaster's `CODEX_MODELS`. `hooks.json` is merged so a

@@ -4,13 +4,10 @@
 import { basename, dirname, globToRegExp, join, resolve } from "jsr:@std/path@^1.0.0"
 import { parse as parseJsonc } from "jsr:@std/jsonc@^1.0.0"
 import { parse as parseToml, stringify as stringifyToml } from "jsr:@std/toml@1.0.11"
-import { parse as parseYaml, stringify as stringifyYaml } from "jsr:@std/yaml@1.2.0"
 import type { Adapter, RenderedFile } from "./adapters/shared.ts"
 import { antigravity } from "./adapters/antigravity.ts"
 import { claude } from "./adapters/claude.ts"
 import { codex } from "./adapters/codex.ts"
-import { dsh } from "./adapters/dsh.ts"
-import { opencode } from "./adapters/opencode.ts"
 import { denoFileSystem } from "@spy4x/platform/server"
 import {
   Config,
@@ -22,13 +19,7 @@ import {
 } from "./schema.ts"
 import type { Source } from "./source.ts"
 
-export const ADAPTERS: Record<HarnessName, Adapter> = {
-  claude,
-  opencode,
-  dsh,
-  codex,
-  antigravity,
-}
+export const ADAPTERS: Record<HarnessName, Adapter> = { claude, codex, antigravity }
 
 /** Lists what the engine wrote into a harness home, so only those files are ever removed. */
 export const MANIFEST = `.dotfiles-sync.json`
@@ -215,7 +206,6 @@ async function mergeFile(
   file: RenderedFile,
 ): Promise<{ before: string | null; after: string; same: boolean }> {
   const [decode, encode] = {
-    yaml: [parseYaml, (data: Json) => stringifyYaml(data, { lineWidth: -1 })],
     toml: [parseToml, (data: Json) => stringifyToml(data)],
     json: [JSON.parse, (data: Json) => JSON.stringify(data, null, 2) + `\n`],
   }[file.merge!] as [(text: string) => unknown, (data: Json) => string]
@@ -238,7 +228,7 @@ async function mergeFile(
   }
 }
 
-/** Plans a key-level merge of a tracked JSON, YAML or TOML settings file into the live one. */
+/** Plans a key-level merge of a tracked JSON or TOML settings file into the live one. */
 async function planMerge(label: string, path: string, file: RenderedFile): Promise<Op> {
   const { before, after, same } = await mergeFile(path, file)
   if (same) return { label, path, action: `skip`, reason: `in sync` }

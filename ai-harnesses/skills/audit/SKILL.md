@@ -3,9 +3,6 @@ name: audit
 description: Whole-repo adversarial audit (not PR-scoped) — verifies what previous agents claimed, finds overreach, dead weight and security holes. Report only, no edits.
 argument-hint: "[path or package — default: whole repo]"
 invocation: user
-harness:
-  opencode:
-    subtask: true
 ---
 
 # /audit $ARGUMENTS

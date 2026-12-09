@@ -1,10 +1,10 @@
 # AI harness config
 
-Claude Code, OpenCode, DSH (the DeepSeek harness), OpenAI Codex and Google Antigravity get their
-global rules, skills, agents and settings from this directory. Each skill and agent is written once,
-in a harness-neutral format. `deno task ai` converts it into the format each installed harness
-reads and copies it there. The rules file, `AGENTS.md`, is copied byte for byte to Claude Code's
-`~/.claude/CLAUDE.md` and to the `AGENTS.md` of OpenCode, DSH, every Codex account and Antigravity.
+Claude Code, OpenAI Codex and Google Antigravity get their global rules, skills, agents and
+settings from this directory. Each skill and agent is written once, in a harness-neutral format.
+`deno task ai` converts it into the format each installed harness reads and copies it there. The
+rules file, `AGENTS.md`, is copied byte for byte to Claude Code's `~/.claude/CLAUDE.md` and to the
+`AGENTS.md` of every Codex account and Antigravity.
 
 ```bash
 deno task ai           # apply: copy this directory into every installed harness
@@ -21,13 +21,13 @@ reviewed. `--check` works anywhere.
 
 ## Layout
 
-| Source                                | Claude Code (`~/.claude`)                | OpenCode (`~/.config/opencode`)              | DSH (`$DSH_HOME`, default `~/.local/share/dsh`)   | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`)                                                                      |
-| ------------------------------------- | ---------------------------------------- | -------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                  | `AGENTS.md`                                       | `AGENTS.md`                                                         | `AGENTS.md`                                                                                           |
-| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/` and/or `commands/<name>.md` | `skills/<name>/`                                  | `skills/<name>/`                                                    | `skills/<name>/`                                                                                      |
-| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.md`                           | `.agent-presets/<name>/{preset,agent.cordis}.yml` | `agents/<name>.toml`                                                | `agents/<name>.md`                                                                                    |
-| `settings/<harness>/**`               | `settings.json` merged                   | `opencode.json`, `tui.json` merged           | `settings.yaml` merged, `profiles/web/*` copied   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `settings.json` merged into `~/.gemini/antigravity-cli/settings.json`; `hooks.json` + the mod's guard |
-| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp` in `opencode.json`, merged             | not rendered                                      | `mcp_servers` in `config.toml`, merged                              | not rendered                                                                                          |
+| Source                                | Claude Code (`~/.claude`)                | Codex (`$CODEX_HOME`, else `~/.codex` and each `~/.config/codex-*`) | Antigravity (`~/.gemini/config`)                                                                      |
+| ------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                           | `CLAUDE.md`                              | `AGENTS.md`                                                         | `AGENTS.md`                                                                                           |
+| `skills/<name>/` (`SKILL.md` + files) | `skills/<name>/`                         | `skills/<name>/`                                                    | `skills/<name>/`                                                                                      |
+| `agents/<name>.md`                    | `agents/<name>.md`                       | `agents/<name>.toml`                                                | `agents/<name>.md`                                                                                    |
+| `settings/<harness>/**`               | `settings.json` merged                   | `config.toml` merged; `hooks.json` + the mod's guard ("Codex")      | `settings.json` merged into `~/.gemini/antigravity-cli/settings.json`; `hooks.json` + the mod's guard |
+| `mcp.jsonc`                           | `mcpServers` in `~/.claude.json`, merged | `mcp_servers` in `config.toml`, merged                              | not rendered                                                                                          |
 
 `config.jsonc` says where each harness lives, whether it is enabled (`auto`: its home exists or its
 binary is on `PATH`), which settings files are merged instead of copied, and which model each
@@ -57,9 +57,9 @@ name: audit # must match the directory
 description: …
 invocation: user # user: slash command only · model: loaded on demand (default) · both
 argument-hint: "[path]" # Claude Code only
-targets: [claude, opencode] # optional; default is every harness
+targets: [claude, codex] # optional; default is every harness
 harness: # optional frontmatter that only one harness understands
-  opencode: { subtask: true }
+  claude: { allowed-tools: Read }
 ```
 
 ```yaml
@@ -69,9 +69,8 @@ description: …
 mode: subagent # or primary (Claude Code and Codex have none: leave them out of its targets)
 tier: strong # cheap | standard | strong | strongest → a model per harness
 effort: high
-temperature: 0.1
 tools: [read, search, shell] # read | search | shell | edit | web; omitted = everything
-targets: [opencode, dsh]
+targets: [claude, codex]
 harness:
   claude: { color: red }
 ```
@@ -83,11 +82,10 @@ Write tool names neutrally ("spawn a subagent", not "use the Task tool").
 
 How `invocation` renders:
 
-| `invocation` | Claude Code                           | OpenCode             | DSH                                   | Codex                                   | Antigravity                      |
-| ------------ | ------------------------------------- | -------------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
-| `model`      | skill                                 | skill                | skill                                 | skill                                   | skill                            |
-| `user`       | skill with `disable-model-invocation` | `commands/<name>.md` | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | skill, model may load it (below) |
-| `both`       | skill                                 | skill and command    | skill                                 | skill                                   | skill                            |
+| `invocation`      | Claude Code                           | Codex                                   | Antigravity                      |
+| ----------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
+| `model` or `both` | skill                                 | skill                                   | skill                            |
+| `user`            | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | skill, model may load it (below) |
 
 ## Codex
 
@@ -183,7 +181,7 @@ Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for glob
   - subagent `tools` lists (tool names such as `read_file` and `run_command` are not all
     documented, and a misspelled one can hang the agent, so `tools` is left out unless set in
     `harness.antigravity.tools`);
-  - per-agent `effort` and `temperature`, explicit-only (`user`) skills, `attribution`,
+  - per-agent `effort`, explicit-only (`user`) skills, `attribution`,
     `bashOutputMaxChars`, `project_doc_max_bytes` and `env` overrides.
 
 - **Headless use**: `agy -p "<prompt>" --dangerously-skip-permissions` prints the reply on stdout
@@ -196,17 +194,17 @@ file fits the 20,000-token budget Antigravity shares across all customizations.
 
 ## MCP servers
 
-`mcp.jsonc` lists every MCP server once, by lowercase name. `deno task ai` renders it into
-OpenCode's `mcp` block, Claude Code's `mcpServers` and Codex's `mcp_servers`.
+`mcp.jsonc` lists every MCP server once, by lowercase name. `deno task ai` renders it into Claude
+Code's `mcpServers` and Codex's `mcp_servers`. The list is empty today.
 
 ```jsonc
-"caldav": {
-  "command": "~/sync/code/mcps/caldav/start.sh", // a leading ~/ is expanded when rendering
+"lookup": {
+  "command": "~/bin/lookup", // a leading ~/ is expanded when rendering
   "args": [], // optional
   "env": {}, // optional
   "enabled": false, // optional; default true
-  "targets": ["opencode"], // optional; default every harness that has MCP servers (not DSH)
-  "harness": { "opencode": { "timeout": 300000 } } // optional keys only one harness understands
+  "targets": ["codex"], // optional; default every harness that has MCP servers (not Antigravity)
+  "harness": { "codex": { "startup_timeout_sec": 30 } } // optional keys only one harness understands
 }
 ```
 
@@ -218,17 +216,16 @@ outside its home, and a running session rewrites that file. The engine reads the
 before writing, changes only the `mcpServers.<name>` keys listed here, and swaps it in with an
 atomic rename that keeps the file's permissions. Servers you added with `claude mcp add` stay.
 
-`enabled: false` becomes `enabled: false` in OpenCode and Codex. Claude Code has no off switch for a
-user-scope server, so a disabled server is not rendered there. As with all merged settings, removing
-a server from `mcp.jsonc` does not remove it from the live files; run `claude mcp remove <name>` and
-delete it from `opencode.json` by hand.
+`enabled: false` becomes `enabled: false` in Codex. Claude Code has no off switch for a user-scope
+server, so a disabled server is not rendered there. As with all merged settings, removing a server
+from `mcp.jsonc` does not remove it from the live files; run `claude mcp remove <name>` and delete
+its `mcp_servers.<name>` table from each Codex `config.toml` by hand.
 
 ## Details worth knowing
 
-- **Real directories, never symlinks.** DSH does not reliably follow a symlink at `$DSH_HOME`,
-  Claude Code skips a symlinked `~/.claude/CLAUDE.md` in some session types, apps that save
-  settings replace a symlink with a real file, and a symlinked home would put sessions, lockfiles
-  and credentials inside this synced repo.
+- **Real directories, never symlinks.** Claude Code skips a symlinked `~/.claude/CLAUDE.md` in
+  some session types, apps that save settings replace a symlink with a real file, and a symlinked
+  home would put sessions, lockfiles and credentials inside this synced repo.
 - **Settings merge.** A tracked settings file owns the keys it names, one level deep inside
   objects: `permissions.ask` and `hooks.PreToolUse` are replaced wholesale, while
   `permissions.allow`, `theme` and anything else the app saved are left alone. Machine-specific
@@ -261,9 +258,7 @@ states, so the prose stays the source:
   `direction.md` on `origin/main` of `~/sync/code/ai-memory`, after a fetch, so uncommitted edits do
   not reach Claude Code sessions. A failed fetch keeps the last fetched text. When git cannot show
   that file, the working file `~/sync/code/ai-memory/direction.md` is read instead; no text from
-  either adds nothing. OpenCode loads the working file through `instructions` in
-  `settings/opencode/opencode.json`, so it does see uncommitted edits. DSH has no setting for an
-  extra instruction file, so it does not load it;
+  either adds nothing;
 - that first message also carries a block named `projectDirection`: the files under `directions/`
   on `origin/main` of `~/sync/code/ai-memory` whose `repos:` line names the repository of the
   session's `origin` remote (`owner/repo`, or `owner/*`), or the list of those files when none
@@ -360,4 +355,4 @@ Claude Code's built-in worktree features nest checkouts under `<repo>/.claude/wo
 repo tooling then walks. The `git-flow` skill tells the agent to create worktrees by hand instead;
 don't tick the worktree option when starting a desktop session.
 
-OpenCode, DSH and Codex pick up changes on the next session start.
+Codex picks up changes on the next session start.

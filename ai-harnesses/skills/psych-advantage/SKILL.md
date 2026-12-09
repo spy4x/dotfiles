@@ -2,9 +2,6 @@
 name: psych-advantage
 description: "Parallel psych + marketing analysis -> combined playbook with ethical boundaries. Follows the client voice in the owner-voice skill: warm, transparent, honest."
 invocation: user
-harness:
-  opencode:
-    subtask: true
 ---
 
 # /psych-advantage $ARGUMENTS

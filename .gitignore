@@ -100,12 +100,6 @@ volumes/
 # Playwright MCP runtime cache (session logs, page snapshots)
 .playwright-mcp/
 
-# Former AI harness homes. ~/.config/opencode and ~/.local/share/dsh were symlinks into
-# these paths; ignore any leftover so a session, lockfile or credential never gets committed.
-# Tracked harness config lives in ai-harnesses/.
-/.config/opencode/
-/.dsh/
-
 # OBS Studio
 # Track: profiles (basic/profiles/), scenes (basic/scenes/),
 #   plugin_config/ (except the obs-websocket config),

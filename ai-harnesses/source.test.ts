@@ -22,10 +22,7 @@ Deno.test(`the real source validates and renders for every harness`, async () =>
   assertEquals(reviewer?.meta.targets, undefined)
 })
 
-/**
- * The global rules' budget (the `writing-rules` skill, "Size"): DSH renders at most 64 KiB of rules,
- * the repo's own `AGENTS.md` included, and drops whole files past that.
- */
+/** The global rules' budget (the `writing-rules` skill, "Size"): every turn of every session pays it. */
 const RULES_MAX_LINES = 460
 const RULES_MAX_BYTES = 29_000
 
@@ -237,7 +234,7 @@ for (
   const [name, text, message] of [
     [`an undeclared key`, `{ "a": { "command": "x", "cmd": "y" } }`, `cmd`],
     [`a server without a command`, `{ "a": {} }`, `command`],
-    [`a server name that is not lowercase`, `{ "Caldav": { "command": "x" } }`, `lowercase`],
+    [`a server name that is not lowercase`, `{ "Lookup": { "command": "x" } }`, `lowercase`],
   ]
 ) {
   Deno.test(`loadSource rejects mcp.jsonc with ${name}`, async () => {
@@ -250,34 +247,8 @@ for (
   })
 }
 
-Deno.test(`the real mcp.jsonc renders playwright's OpenCode entry with a pinned version`, async () => {
-  const source = await loadSource(ROOT)
-  const config = await loadConfig(join(ROOT, `config.jsonc`))
-  const file = ADAPTERS.opencode.render(source, config.harnesses.opencode)
-    .find((rendered) => rendered.path === `opencode.json`)!
-  assertEquals(JSON.parse(file.content).mcp.playwright, {
-    type: `local`,
-    command: [
-      `npx`,
-      `@playwright/mcp@0.0.83`,
-      `--browser`,
-      `chromium`,
-      `--headless`,
-      `--timeout-navigation`,
-      `300000`,
-    ],
-    enabled: true,
-    timeout: 300000,
-  })
-  assertEquals(JSON.parse(file.content).mcp.caldav.enabled, false)
-})
-
-Deno.test(`the real mcp.jsonc registers no MCP server in Claude Code`, async () => {
-  const source = await loadSource(ROOT)
-  const config = await loadConfig(join(ROOT, `config.jsonc`))
-  const rendered = ADAPTERS.claude.render(source, config.harnesses.claude)
-    .filter((file) => file.at === `mcpFile`)
-  assertEquals(rendered.length, 0)
+Deno.test(`the real mcp.jsonc lists no MCP server`, async () => {
+  assertEquals((await loadSource(ROOT)).mcp, {})
 })
 
 Deno.test(`the real Antigravity settings render at settingsFile as a merged JSON file`, async () => {
