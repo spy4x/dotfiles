@@ -276,10 +276,12 @@ states, so the prose stays the source:
   session (it began as the slim arm of the trial in spy4x/issuemill#289), each role reads only
   its part of the global rules file, the
   direction and the skills listing: a headless lead (main loop with `AGENT_RUN_ID` set), an
-  `implementer` or `implementer-xhigh`, a `reviewer` and a `design-reviewer`. Its `instructions`
-  then start with `<!-- context-arm: slim -->`. The keep lists live in `hooks/context-arm.ts`; a
-  top-level heading they do not know is kept for every role. Any other value, the main loop
-  of an interactive session, another agent type or an error leaves the context as it is;
+  `implementer` or `implementer-xhigh`, a `reviewer`, a `design-reviewer`, and an adviser
+  (`product-designer`, `product-lead`, `ux-writer`, `marketing-seo`, `psychologist`). Its
+  `instructions` then start with `<!-- context-arm: slim -->`. The keep lists live in
+  `hooks/context-arm.ts`; a top-level heading they do not know is kept for every role. Any other
+  value, the main loop of an interactive session, another agent type or an error leaves the
+  context as it is;
 - an Agent call without `model` is refused, and so is a reviewer on anything but Opus;
 - at 90% of the 5-hour limit, no new agent starts;
 - `rm` and `rmdir` of a variable or a command substitution (`$`, `$(…)`, backticks), recursive or
