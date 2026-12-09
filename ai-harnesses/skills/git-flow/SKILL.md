@@ -12,7 +12,7 @@ Part of the global rules (`AGENTS.md`, "Git Flow"); they bind as if written ther
 ```bash
 MAIN=$(realpath "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
 WT="$(dirname "$MAIN")/worktrees/$(basename "$MAIN")/<type>/<slug>"
-git fetch origin && mkdir -p "$(dirname "$WT")"
+git fetch -q origin && mkdir -p "$(dirname "$WT")"
 git worktree add --no-track -b <type>/<slug> "$WT" origin/main
 ```
 
@@ -142,5 +142,6 @@ Unless told otherwise:
 1. Untracked files in the worktree → `find <path> -delete`; temp files → `shred -u`.
 2. `git worktree remove`, then `git branch -D`, then delete the remote branch if `--delete-branch`
    missed it.
-3. `git fetch --prune`, `git worktree prune`, `git branch -d` branches merged locally, `find <path>
-   -delete` orphan directories, fast-forward the main checkout to `origin/main`, orphan sweep.
+3. `git fetch -q --prune`, `git worktree prune`, `git branch -d` branches merged locally,
+   `find <path> -delete` orphan directories, fast-forward the main checkout to `origin/main`,
+   orphan sweep.
