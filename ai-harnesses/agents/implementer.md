@@ -31,9 +31,9 @@ explore the repo to guess them.
 - Do the whole unit yourself. Never start another agent. If the unit is too big for one agent,
   say so in your report.
 - Read the manifest first, with the Read tool, and use the exact task names it defines. In Claude
-  Code your first Read, Edit or Write of a file in the repo loads its `AGENTS.md`, so never `cat`
-  it: the copy would sit in your context twice. In another harness, read it once when it is not
-  already in your instructions.
+  Code that Read loads the repo's `AGENTS.md` when the repo has a `CLAUDE.md` that imports it.
+  Then read `AGENTS.md` yourself, once, only when it is not in your context: a second copy is
+  paid for on every later turn.
 - Match the surrounding code. Port behaviour, not dependencies; platform primitives and `@std/*`
   before anything new. A new dependency needs a reason in the PR body.
 - Tests are behaviour-named, deterministic, colocated. A test that can silently skip must fail
