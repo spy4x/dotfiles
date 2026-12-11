@@ -103,7 +103,8 @@ A new self-hosted service goes into homelab as a rostok stack: into the rostok c
 - `incidents/` — postmortems + standing rules, when working in their area (containers/SELinux,
   secrets, deploys), and the stories behind the global rules.
 - `experiments/` — trials and model comparisons behind the global rules.
-- `personal.md`, `vi.md`, `incidents/relationship/` — me as a person, Vi, conflicts with people.
+- `personal.md`, `incidents/relationship/` — me as a person, conflicts with people.
+- `people/` — one file per person in my life: the `people` skill.
 
 Write any change to `~/sync/code/ai-memory/`, a decision file included, in a worktree of that
 repository cut from `origin/main`, and land it by pull request. Never edit the main checkout: a
