@@ -45,7 +45,8 @@ repositories and delete prose that a check could replace. So in a clone and in c
   or the code already gives, because the founders delete it.
 - **Prove a change with a number.** A pull request that changes how closely the clone matches the
   real product gives one measured number before and after (recordings that pass, screens that
-  match), never a count of commits or files.
+  match), never a count of commits or files. The number is evidence, not a goal: what to build is
+  the shared rules' "Scope".
 
 ## The reports site
 
