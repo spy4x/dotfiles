@@ -294,7 +294,6 @@ states, so the prose stays the source:
   value, the main loop of an interactive session, another agent type or an error leaves the
   context as it is;
 - an Agent call without `model` is refused, and so is a reviewer on anything but Opus;
-- at 90% of the 5-hour limit, no new agent starts;
 - `rm` and `rmdir` of a variable or a command substitution (`$`, `$(…)`, backticks), recursive or
   not, are refused: an empty one deletes from `/`. So are `/`, a top-level directory, home, `.`,
   `..`, and the session's working directory or one of its parents. Claude Code stops for approval

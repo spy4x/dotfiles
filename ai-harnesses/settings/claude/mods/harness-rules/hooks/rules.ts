@@ -11,9 +11,6 @@ export const ALLOW: Verdict = {}
 /** The marker every comment, issue and PR body we post starts with (global CLAUDE.md). */
 export const AGENT_MARKER = `<!-- agent -->`
 
-/** At or above this share of the 5-hour limit, no new agent starts (wave skill, "Usage"). */
-export const FIVE_HOUR_STOP = 90
-
 /** The fields of an `agent.spawn` the rules read. */
 export interface Spawn {
   readonly subagentType: string
@@ -25,17 +22,10 @@ export interface Spawn {
 const OPUS_ONLY = new Set([`implementer`, `implementer-xhigh`, `reviewer`, `design-reviewer`])
 
 /**
- * Judges a subagent spawn. Nothing starts past the 5-hour limit, and a fork never starts: it copies
- * the whole conversation. Every other spawn must name its model, and implementers and reviewers
+ * Judges a subagent spawn. A fork never starts: it copies the whole conversation. Every other spawn must name its model, and implementers and reviewers
  * must run on Opus.
  */
-export function spawnVerdict(spawn: Spawn, fiveHourPercent: number | undefined): Verdict {
-  if (fiveHourPercent !== undefined && fiveHourPercent >= FIVE_HOUR_STOP) {
-    return {
-      deny: `The 5-hour limit is at ${fiveHourPercent}%. Start no new agent: let the running ` +
-        `ones finish, post the handoff and end the turn.`,
-    }
-  }
+export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.fork) {
     return {
       deny: `Never fork (global CLAUDE.md, "Subagents"): a fork copies the whole conversation. ` +

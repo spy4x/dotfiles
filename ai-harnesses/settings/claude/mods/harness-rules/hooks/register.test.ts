@@ -1,4 +1,4 @@
-import type { AgentSpawnInput, On, SessionRateLimit } from "claude-code"
+import type { AgentSpawnInput, On } from "claude-code"
 import { expect, mock, test } from "claude-code/testing"
 
 /** A finished child process with this exit code and no output. */
@@ -26,11 +26,6 @@ function spawnOf(fields: Partial<AgentSpawnInput>): AgentSpawnInput {
     fork: false,
     ...fields,
   }
-}
-
-/** Answers `$.session.usage()` with these rate-limit readings. */
-function usage(on: On, rateLimits: SessionRateLimit[]): void {
-  on(`session.usage`, () => ({ value: { startedAt: 0, context: { window: 0 }, rateLimits } }))
 }
 
 /** Sets HOME, where a post finds the gh shim it must run through. */
@@ -143,7 +138,6 @@ test(`refuses a spawn without a model and logs it`, async ($, on) => {
   mock.env(on, { HOME: `/home/test` })
   mock.clock(on)
   const logged: string[] = []
-  usage(on, [])
   spawnable(on)
   on(`process.run`, (_$, e) => {
     logged.push(e.init?.stdin ?? ``)
@@ -152,13 +146,6 @@ test(`refuses a spawn without a model and logs it`, async ($, on) => {
   const spawned = await $.agent.spawn(spawnOf({ subagentType: `Explore` }))
   expect(spawned.deny).toContain(`model`)
   expect(logged.join(``)).toContain(`"event":"spawn"`)
-})
-
-test(`refuses a spawn at 90% of the 5-hour limit`, async ($, on) => {
-  usage(on, [{ kind: `five_hour`, percentUsed: 92 }])
-  spawnable(on)
-  const spawned = await $.agent.spawn(spawnOf({ subagentType: `reviewer`, model: `opus` }))
-  expect(spawned.deny).toContain(`92%`)
 })
 
 test(`refuses a Bash call that deletes a variable path`, async ($) => {
@@ -227,8 +214,7 @@ test(`refuses a gh body gitleaks flags`, async ($, on) => {
   expect(ran.deny).toContain(`secret`)
 })
 
-test(`lets a spawn with a model through under the limit`, async ($, on) => {
-  usage(on, [{ kind: `five_hour`, percentUsed: 40 }])
+test(`lets a spawn with a model through`, async ($, on) => {
   spawnable(on)
   const spawned = await $.agent.spawn(spawnOf({ subagentType: `Explore`, model: `haiku` }))
   expect(spawned.agentId).toBe(`a1`)
