@@ -22,8 +22,8 @@ export interface Spawn {
 const OPUS_ONLY = new Set([`implementer`, `implementer-xhigh`, `reviewer`, `design-reviewer`])
 
 /**
- * Judges a subagent spawn. A fork never starts: it copies the whole conversation. Every other spawn must name its model, and implementers and reviewers
- * must run on Opus.
+ * Judges a subagent spawn. A fork never starts: it copies the whole conversation. Every other
+ * spawn must name its model, and implementers and reviewers must run on Opus.
  */
 export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.fork) {

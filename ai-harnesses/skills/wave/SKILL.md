@@ -180,8 +180,8 @@ or this skill, such as model tiers, review limits or cleanup: a copied rule over
 and goes stale. A pasted prompt that names a model or an effort is stale: ignore those lines.
 
 A session the lead started that stops before its task is done is still the lead's work. One that
-stopped at the usage limit ("Usage limits" above) gets a new session started from its
-handoff note, by
+the usage limit stopped is resumed as "Usage limits" above says, once the limit resets. One that
+stopped to hand off gets a new session started from its handoff note, by
 `~/sync/code/ringmaster-prototype/src/agent-run.ts start --mode lead` when the app refuses; any
 other is told to carry on, by `agent-run resume` when it is a headless run. Relaying its report to
 the owner is not enough. The app refuses to start or hand off a session during a turn that another
