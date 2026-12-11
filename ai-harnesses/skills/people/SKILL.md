@@ -11,8 +11,8 @@ layout, the file names, the file shape and the index; follow it, never a copy he
 ## Read
 
 - Before advice about a person or a message to them, read their file from the index in
-  `people/README.md`. For someone in my personal life, also read `personal.md` (the global rules,
-  "Projects and memory", and the `owner-voice` skill say which parts).
+  `people/README.md`. For someone in my personal life, also read `personal.md`, as the
+  `owner-voice` skill says.
 - Use what the file says instead of asking me again.
 
 ## Write
@@ -28,7 +28,9 @@ stops.
   `people/README.md` gives, and add it to the index. A fact about the person found in another
   ai-memory file moves into theirs, and that file links it instead.
 - **How:** in the main checkout `~/sync/code/ai-memory`, on `main`: `git pull --ff-only`, edit,
-  `git commit -m "docs(people): <what changed>" -- people/`, `git push`. Commit only `people/`,
+  `git add -- people/` (a new file is otherwise left out), then
+  `git commit -m "docs(people): <what changed>" -- people/` and `git push`. A rejected push →
+  `git pull --rebase` and push again. Commit only `people/`,
   never other changes found in the checkout. This direct commit is an exception that the
   repository's `README.md`, "Rules", names; a change to `people/README.md` itself goes by pull
   request.
