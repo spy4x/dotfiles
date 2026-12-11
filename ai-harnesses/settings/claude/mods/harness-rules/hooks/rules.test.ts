@@ -22,36 +22,26 @@ import {
 const opusReviewer = { subagentType: `reviewer`, model: `opus`, fork: false }
 
 test(`refuses a spawn without a model`, () => {
-  expect(spawnVerdict({ subagentType: `Explore`, fork: false }, 10).deny).toContain(`model`)
+  expect(spawnVerdict({ subagentType: `Explore`, fork: false }).deny).toContain(`model`)
 })
 
 test(`refuses a fork`, () => {
-  expect(spawnVerdict({ subagentType: `fork`, fork: true }, 10).deny).toContain(`Never fork`)
+  expect(spawnVerdict({ subagentType: `fork`, fork: true }).deny).toContain(`Never fork`)
 })
 
 test(`refuses a reviewer on sonnet and allows one on opus`, () => {
-  expect(spawnVerdict({ ...opusReviewer, model: `sonnet` }, 10).deny).toContain(`opus`)
-  expect(spawnVerdict(opusReviewer, 10).deny).toBeUndefined()
-  expect(spawnVerdict({ ...opusReviewer, model: `claude-opus-5-5` }, 10).deny).toBeUndefined()
+  expect(spawnVerdict({ ...opusReviewer, model: `sonnet` }).deny).toContain(`opus`)
+  expect(spawnVerdict(opusReviewer).deny).toBeUndefined()
+  expect(spawnVerdict({ ...opusReviewer, model: `claude-opus-5-5` }).deny).toBeUndefined()
 })
 
 test(`refuses an implementer or a design reviewer on sonnet and allows them on opus`, () => {
   for (const subagentType of [`implementer`, `implementer-xhigh`, `design-reviewer`]) {
-    expect(spawnVerdict({ subagentType, model: `sonnet`, fork: false }, 10).deny).toContain(`opus`)
-    expect(spawnVerdict({ subagentType, model: `opus`, fork: false }, 10).deny).toBeUndefined()
+    expect(spawnVerdict({ subagentType, model: `sonnet`, fork: false }).deny).toContain(`opus`)
+    expect(spawnVerdict({ subagentType, model: `opus`, fork: false }).deny).toBeUndefined()
   }
-  expect(spawnVerdict({ subagentType: `Explore`, model: `haiku`, fork: false }, 10).deny)
+  expect(spawnVerdict({ subagentType: `Explore`, model: `haiku`, fork: false }).deny)
     .toBeUndefined()
-})
-
-test(`refuses every spawn at 90% of the 5-hour limit, forks included`, () => {
-  expect(spawnVerdict(opusReviewer, 89.9).deny).toBeUndefined()
-  expect(spawnVerdict(opusReviewer, 90).deny).toContain(`5-hour`)
-  expect(spawnVerdict({ subagentType: `fork`, fork: true }, 95).deny).toContain(`5-hour`)
-})
-
-test(`allows a spawn when there is no 5-hour reading`, () => {
-  expect(spawnVerdict(opusReviewer, undefined).deny).toBeUndefined()
 })
 
 const WHERE = { cwd: `/home/u/code/worktrees/repo/fix/x`, home: `/home/u` }

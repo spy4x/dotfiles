@@ -69,12 +69,6 @@ async function log($: EngineInterface, entry: Record<string, unknown>): Promise<
   }
 }
 
-/** The 5-hour window's use in percent, when the session has a reading. */
-async function fiveHourPercent($: EngineInterface): Promise<number | undefined> {
-  const { rateLimits } = await $.session.usage()
-  return rateLimits.find((limit) => limit.kind === `five_hour`)?.percentUsed
-}
-
 /**
  * The session's directory and home, for the `rm` rule. Each is left out when it cannot be read:
  * the rule then still refuses variable paths and the paths it can judge without them.
@@ -252,7 +246,7 @@ export const register: Register = (on) => {
   })
 
   on(`agent.spawn`, async ($, e, next) => {
-    const verdict = spawnVerdict(e, await fiveHourPercent($))
+    const verdict = spawnVerdict(e)
     await log($, {
       event: `spawn`,
       subagentType: e.subagentType,
