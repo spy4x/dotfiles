@@ -30,7 +30,7 @@ stops.
 - **How:** in the main checkout `~/sync/code/ai-memory`, on `main`: `git pull --ff-only`, edit,
   `git add -- people/` (a new file is otherwise left out), then
   `git commit -m "docs(people): <what changed>" -- people/` and `git push`. A rejected push →
-  `git pull --rebase` and push again. Commit only `people/`,
+  `git pull --rebase --autostash` and push again. Commit only `people/`,
   never other changes found in the checkout. This direct commit is an exception that the
   repository's `README.md`, "Rules", names; a change to `people/README.md` itself goes by pull
   request.
