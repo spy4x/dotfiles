@@ -92,8 +92,23 @@ if ! [[ "$UNIT_PREFIX" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
   exit 2
 fi
 
-if ! [[ "$RUNTIME_SEC" =~ ^[0-9]+$ ]] || [ "$RUNTIME_SEC" -lt 120 ]; then
-  echo "Invalid --runtime: $RUNTIME_SEC (must be an integer >= 120)" >&2
+if [ -z "$MODEL" ]; then
+  echo "Invalid model: must not be empty" >&2
+  exit 2
+fi
+
+if ! [[ "$RUNTIME_SEC" =~ ^[1-9][0-9]*$ ]] || [ "$RUNTIME_SEC" -lt 120 ]; then
+  echo "Invalid --runtime: $RUNTIME_SEC (must be a base-10 integer >= 120)" >&2
+  exit 2
+fi
+
+if ! [[ "$MEMORY_MAX" =~ ^[1-9][0-9]*([KMGTP]|%)?$ ]]; then
+  echo "Invalid --memory: $MEMORY_MAX (expected systemd size like 6G, 512M, or 50%)" >&2
+  exit 2
+fi
+
+if [ -z "$LOG_DIR" ]; then
+  echo "Invalid --log-dir: must not be empty" >&2
   exit 2
 fi
 
@@ -102,18 +117,22 @@ if [ ! -d "$WORKDIR" ]; then
   exit 1
 fi
 
-if [ ! -f "$PROMPT_FILE" ]; then
-  echo "Prompt file not found: $PROMPT_FILE" >&2
+if [ ! -f "$PROMPT_FILE" ] || [ ! -r "$PROMPT_FILE" ]; then
+  echo "Prompt file not found or unreadable: $PROMPT_FILE" >&2
   exit 1
 fi
 
 mkdir -p "$LOG_DIR"
 
+WORKDIR=$(realpath "$WORKDIR")
+PROMPT_FILE=$(realpath "$PROMPT_FILE")
+LOG_DIR=$(realpath "$LOG_DIR")
+
 UNIT="${UNIT_PREFIX}-${NAME}"
 JSON_LOG="${LOG_DIR}/${NAME}.json"
 ERR_LOG="${LOG_DIR}/${NAME}.err"
 TXT_LOG="${LOG_DIR}/${NAME}.txt"
-INNER_TIMEOUT=$((RUNTIME_SEC - 60))
+INNER_TIMEOUT=$((10#$RUNTIME_SEC - 60))
 
 systemctl --user reset-failed "${UNIT}.service" 2>/dev/null || true
 
@@ -124,14 +143,15 @@ Q_JSON=$(printf %q "$JSON_LOG")
 Q_ERR=$(printf %q "$ERR_LOG")
 Q_TXT=$(printf %q "$TXT_LOG")
 
-CMD="cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} agy -p \"\$(cat ${Q_PROMPT})\" --dangerously-skip-permissions --model ${Q_MODEL} --output-format json </dev/null >${Q_JSON} 2>${Q_ERR}; RC=\$?; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); open(sys.argv[2],\"w\").write(d.get(\"response\",\"\"))' ${Q_JSON} ${Q_TXT} 2>/dev/null || true; exit \$RC"
+CMD=": >${Q_JSON}; : >${Q_ERR}; : >${Q_TXT}; cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} agy -p \"\$(cat ${Q_PROMPT})\" --dangerously-skip-permissions --model ${Q_MODEL} --output-format json </dev/null >${Q_JSON} 2>${Q_ERR}; RC=\$?; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); out=d.get(\"response\") if isinstance(d,dict) else \"\"; open(sys.argv[2],\"w\").write(out if isinstance(out,str) else \"\")' ${Q_JSON} ${Q_TXT} 2>/dev/null || true; exit \$RC"
 
 systemd-run --user \
-  --unit="$UNIT" \
+  --unit="${UNIT}.service" \
   --description="Antigravity worker: ${UNIT} (${MODEL})" \
+  --setenv="PATH=${PATH}" \
   -p "RuntimeMaxSec=${RUNTIME_SEC}" \
   -p "MemoryMax=${MEMORY_MAX}" \
   -p "KillMode=control-group" \
-  /usr/bin/bash -lc "$CMD"
+  /usr/bin/bash -c "$CMD"
 
 echo "Started ${UNIT}.service (model=${MODEL}, workdir=${WORKDIR}, log=${JSON_LOG})"
