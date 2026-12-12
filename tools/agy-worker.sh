@@ -122,11 +122,11 @@ if [ ! -f "$PROMPT_FILE" ] || [ ! -r "$PROMPT_FILE" ]; then
   exit 1
 fi
 
-mkdir -p "$LOG_DIR"
+mkdir -p -- "$LOG_DIR"
 
-WORKDIR=$(realpath "$WORKDIR")
-PROMPT_FILE=$(realpath "$PROMPT_FILE")
-LOG_DIR=$(realpath "$LOG_DIR")
+WORKDIR=$(realpath -- "$WORKDIR")
+PROMPT_FILE=$(realpath -- "$PROMPT_FILE")
+LOG_DIR=$(realpath -- "$LOG_DIR")
 
 UNIT="${UNIT_PREFIX}-${NAME}"
 JSON_LOG="${LOG_DIR}/${NAME}.json"
@@ -143,7 +143,7 @@ Q_JSON=$(printf %q "$JSON_LOG")
 Q_ERR=$(printf %q "$ERR_LOG")
 Q_TXT=$(printf %q "$TXT_LOG")
 
-CMD=": >${Q_JSON}; : >${Q_ERR}; : >${Q_TXT}; cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} agy -p \"\$(cat ${Q_PROMPT})\" --dangerously-skip-permissions --model ${Q_MODEL} --output-format json </dev/null >${Q_JSON} 2>${Q_ERR}; RC=\$?; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); out=d.get(\"response\") if isinstance(d,dict) else \"\"; open(sys.argv[2],\"w\").write(out if isinstance(out,str) else \"\")' ${Q_JSON} ${Q_TXT} 2>/dev/null || true; exit \$RC"
+CMD=": >${Q_JSON}; : >${Q_ERR}; : >${Q_TXT}; cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} agy -p \"\$(cat ${Q_PROMPT})\" --dangerously-skip-permissions --model ${Q_MODEL} --output-format json </dev/null >${Q_JSON} 2>${Q_ERR}; RC=\$?; jq -jr 'if type == \"object\" and (.response | type) == \"string\" then .response else \"\" end' ${Q_JSON} >${Q_TXT} 2>/dev/null || : >${Q_TXT}; exit \$RC"
 
 systemd-run --user \
   --unit="${UNIT}.service" \
