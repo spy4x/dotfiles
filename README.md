@@ -46,6 +46,10 @@ is applied here.
 - **Fewer calls per change.** [`tools/ship.sh`](tools/ship.sh) runs a check into a log and
   prints only its exit code, the count of failing lines and the log's tail, and commits, pushes
   and opens the `[WIP]` PR in one call, so an implementer's context stays small.
+- **Isolated Antigravity workers.** [`tools/agy-worker.sh`](tools/agy-worker.sh) spawns a single
+  headless `agy -p` worker inside a transient `systemd-run --user` unit with `MemoryMax`,
+  `RuntimeMaxSec`, `KillMode=control-group`, per-role model selection, and persistent JSON/text
+  logs, so an orchestrator stays lean and workers survive restarts.
 - **Secrets stay local.** Committed env files are age-encrypted one value per line, and
   [`tools/env-key-copy.ts`](tools/env-key-copy.ts) gives a worktree its key without the key
   ever being printed. [`tools/woodpecker-api.sh`](tools/woodpecker-api.sh) calls the
