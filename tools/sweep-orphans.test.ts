@@ -651,3 +651,149 @@ Deno.test(`--stale --kill removes only unused anonymous Docker leftovers a day o
     })
   })
 })
+
+/** Resolves a binary's absolute path before a test prepends a fake directory to PATH. */
+async function which(name: string): Promise<string> {
+  const out = await new Deno.Command(`sh`, {
+    args: [`-c`, `command -v "$1"`, `sh`, name],
+    stdout: `piped`,
+  }).output()
+  assert(out.success, `could not find ${name} on PATH`)
+  return new TextDecoder().decode(out.stdout).trim()
+}
+
+Deno.test(`skips an orphaned shell that parents gitstatusd (spy4x/dotfiles#542)`, async () => {
+  await withOrphans(async (dir, spawned) => {
+    const lane = await dir(`lane`)
+    const bin = await dir(`bin`)
+    const gitstatusd = join(bin, `gitstatusd-linux-x86_64`)
+    await Deno.symlink(await which(`sleep`), gitstatusd)
+
+    // Spawn an orphaned shell that parents gitstatusd, and a regular orphaned shell beside it.
+    const helperPidFile = join(lane, `helper.pid`)
+    const daemonPidFile = join(lane, `daemon.pid`)
+    const plainPidFile = join(lane, `plain.pid`)
+    const sleepPidFile = join(lane, `sleep.pid`)
+
+    const start = async (shellCmd: string, pidFile: string, childPidFile: string) => {
+      const { success } = await new Deno.Command(`setsid`, {
+        args: [
+          `sh`,
+          `-c`,
+          `sh -c '${shellCmd}' sh "$1" "$2" & echo $! > "$3"`,
+          `sh`,
+          gitstatusd,
+          childPidFile,
+          pidFile,
+        ],
+        cwd: lane,
+        env: { CLAUDE_CODE_SESSION_ID: ME },
+        stdout: `null`,
+        stderr: `null`,
+      }).output()
+      assert(success, `could not start orphaned shell`)
+      for (let i = 0; i < 50 && !(await exists(childPidFile)); i++) {
+        await new Promise((r) => setTimeout(r, 50))
+      }
+      const parentPid = Number((await Deno.readTextFile(pidFile)).trim())
+      const childPid = Number((await Deno.readTextFile(childPidFile)).trim())
+      spawned.push(parentPid, childPid)
+      return parentPid
+    }
+
+    const helper = await start(`"$1" 120 & echo $! > "$2"; wait`, helperPidFile, daemonPidFile)
+    const plain = await start(`sleep 120 & echo $! > "$2"; wait`, plainPidFile, sleepPidFile)
+
+    const { pids, code } = await sweep(`--under`, lane)
+    assertEquals(code, 0)
+    assert(!pids.includes(helper), `the shell parenting gitstatusd was listed`)
+    assert(pids.includes(plain), `the regular orphaned shell was not listed`)
+  })
+})
+
+Deno.test(`skips an orphaned shell started with the terminal shell on the same tty (spy4x/dotfiles#542)`, async () => {
+  await withOrphans(async (dir, spawned) => {
+    const lane = await dir(`lane`)
+    const bin = await dir(`bin`)
+    const realPs = await which(`ps`)
+
+    // A live non-orphan terminal shell (kept alive as a direct child of this test).
+    const leaderChild = new Deno.Command(`sh`, {
+      args: [`-c`, `sleep 120`],
+      cwd: lane,
+      env: { CLAUDE_CODE_SESSION_ID: ME },
+      stdout: `null`,
+      stderr: `null`,
+    }).spawn()
+    const leaderPid = leaderChild.pid
+    spawned.push(leaderPid)
+
+    const promptHelper = await orphan(lane, ME)
+    const lateShell = await orphan(lane, ME)
+    const nonShell = await orphan(lane, ME)
+    spawned.push(promptHelper, lateShell, nonShell)
+
+    // Wrap the real `ps` to simulate a terminal (`pts/9`, same session) for these four real
+    // processes, since headless CI has no controlling tty.
+    await Deno.writeTextFile(
+      join(bin, `ps`),
+      `#!/bin/sh
+[ -z "\${FAKE_PS_DEPTH:-}" ] || exit 99
+export FAKE_PS_DEPTH=1
+case " $* " in
+  *"pid=,ppid=,sid=,tty=,etimes=,etime=,pcpu=,args="*)
+    "$REAL_PS" "$@" | awk \\
+      -v leader="$T_LEADER" -v helper="$T_HELPER" -v late="$T_LATE" -v other="$T_OTHER" '
+      $1 == leader { printf "%s %s %s pts/9 1000 16:40 0.0 /usr/bin/zsh\\n", $1, $2, leader; next }
+      $1 == helper { printf "%s %s %s pts/9 999 16:39 0.0 /usr/bin/zsh\\n", $1, $2, leader; next }
+      $1 == late   { printf "%s %s %s pts/9 900 15:00 0.0 /usr/bin/zsh\\n", $1, $2, leader; next }
+      $1 == other  { printf "%s %s %s pts/9 999 16:39 0.0 sleep 120\\n", $1, $2, leader; next }
+      { print }'
+    ;;
+  *"pid=,ppid=,etime=,pcpu=,args="*)
+    "$REAL_PS" "$@" | awk \\
+      -v leader="$T_LEADER" -v helper="$T_HELPER" -v late="$T_LATE" -v other="$T_OTHER" '
+      $1 == leader { printf "%s %s 16:40 0.0 /usr/bin/zsh\\n", $1, $2; next }
+      $1 == helper { printf "%s %s 16:39 0.0 /usr/bin/zsh\\n", $1, $2; next }
+      $1 == late   { printf "%s %s 15:00 0.0 /usr/bin/zsh\\n", $1, $2; next }
+      $1 == other  { printf "%s %s 16:39 0.0 sleep 120\\n", $1, $2; next }
+      { print }'
+    ;;
+  *)
+    exec "$REAL_PS" "$@"
+    ;;
+esac
+`,
+      { mode: 0o755 },
+    )
+
+    try {
+      const { code, stdout, stderr } = await new Deno.Command(`bash`, {
+        args: [SCRIPT, `--under`, lane],
+        env: {
+          PATH: `${bin}:${Deno.env.get(`PATH`)}`,
+          CLAUDE_CODE_SESSION_ID: ME,
+          REAL_PS: realPs,
+          T_LEADER: String(leaderPid),
+          T_HELPER: String(promptHelper),
+          T_LATE: String(lateShell),
+          T_OTHER: String(nonShell),
+        },
+        stdout: `piped`,
+        stderr: `piped`,
+      }).output()
+      const dec = new TextDecoder()
+      assertEquals(code, 0, dec.decode(stderr))
+      const pids = dec.decode(stdout).split(`\n`).filter(Boolean)
+        .map((line) => Number(line.trim().split(/\s+/)[0]))
+      assert(!pids.includes(promptHelper), `the prompt helper shell was listed`)
+      assert(pids.includes(lateShell), `a later orphaned shell on the same tty was skipped`)
+      assert(pids.includes(nonShell), `an orphaned non-shell started with the terminal was skipped`)
+    } finally {
+      try {
+        leaderChild.kill(`SIGKILL`)
+      } catch { /* already gone */ }
+      await leaderChild.status
+    }
+  })
+})

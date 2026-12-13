@@ -144,6 +144,7 @@ pr() {
   if [ -n "$untracked" ]; then
     echo "untracked, not committed: $(wc -l <<<"$untracked")"
     head -n 10 <<<"$untracked"
+    echo 'pass paths after the subject to commit them: ship.sh pr "<subject>" <path>...'
   fi
 
   if git diff --cached --quiet; then

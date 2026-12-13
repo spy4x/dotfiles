@@ -320,6 +320,7 @@ Deno.test(`pr commits modified tracked files only and names untracked ones`, asy
     const r = await ship(`pr`, `feat: x`)
     assertEquals(r.code, 0, r.stdout + r.stderr)
     assertStringIncludes(r.stdout, `untracked, not committed: 1\nnew.txt\n`)
+    assertStringIncludes(r.stdout, `ship.sh pr "<subject>" <path>`)
     assertEquals(await branchChanges(work), { files: [`a.txt`], commits: 1 })
     assertEquals(await git(work, `status`, `--porcelain`), `?? new.txt`)
   })

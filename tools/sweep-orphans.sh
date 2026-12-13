@@ -35,10 +35,13 @@
 # old, whatever `--min-age` says, so it never takes a running test's volume.
 # Without a `docker` command this part is skipped.
 #
-# Three exclusions: the desktop app, matched by its executable so its flags do
+# Four exclusions: the desktop app, matched by its executable so its flags do
 # not matter; the login shells it abandons, one per session, matched by the full
-# command line; and Chromium's crash reporter, which outlives its browser by a
-# few minutes. A leaked browser still shows as its own process.
+# command line; Chromium's crash reporter, which outlives its browser by a few
+# minutes; and terminal prompt helpers (such as powerlevel10k / gitstatus
+# workers), matched as an orphaned shell that parents `gitstatusd` or started
+# alongside a live terminal shell on the same tty and session. A leaked browser
+# still shows as its own process.
 #
 # Output: one line per orphan, `PID ELAPSED %CPU COMMAND`, then one line per
 # stale scope, `UNIT ELAPSED %CPU COMMAND`: the unit's age, the summed CPU of
@@ -139,14 +142,58 @@ if ((ALL && KILL && !STALE)); then
 fi
 
 CG=$(cut -d: -f3 /proc/self/cgroup)
-ORPHANS=$(ps -o pid=,ppid=,etime=,pcpu=,args= -p "$(paste -sd, "/sys/fs/cgroup$CG/cgroup.procs")" |
+ORPHANS=$(ps -ww -o pid=,ppid=,sid=,tty=,etimes=,etime=,pcpu=,args= \
+  -p "$(paste -sd, "/sys/fs/cgroup$CG/cgroup.procs")" |
   awk -v mgr="$MGR" '
-    ($2==1 || $2==mgr) {
-      cmd = $0; sub(/^ *([^ ]+ +){4}/, "", cmd); split(cmd, argv, " ")
-      if (cmd == "/usr/bin/zsh -l") next
-      if (argv[1] == "/opt/claude-desktop/claude-desktop") next
-      if (argv[1] ~ /\/chrome_crashpad_handler$/) next
-      printf "%s %s %s %s\n", $1, $3, $4, cmd
+    function is_shell(exe) {
+      return exe ~ /(^|\/)-?(zsh|bash|fish|sh|dash)$/
+    }
+    {
+      pid = $1; ppid = $2; sid = $3; tty = $4; etimes = $5; etime = $6; pcpu = $7
+      cmd = $0; sub(/^ *([^ ]+ +){7}/, "", cmd); split(cmd, argv, " ")
+      if (argv[1] ~ /(^|\/)gitstatusd($|-)/) gitstatus_parent[ppid] = 1
+      if (ppid != 1 && ppid != mgr && tty != "?" && is_shell(argv[1]) &&
+          cmd ~ /^[^ ]+( (-l|-i|--login))*$/) {
+        n_shell++
+        shell_tty[n_shell] = tty
+        shell_sid[n_shell] = sid
+        shell_etimes[n_shell] = etimes
+      }
+      if (ppid == 1 || ppid == mgr) {
+        n_cand++
+        c_pid[n_cand] = pid
+        c_sid[n_cand] = sid
+        c_tty[n_cand] = tty
+        c_etimes[n_cand] = etimes
+        c_etime[n_cand] = etime
+        c_pcpu[n_cand] = pcpu
+        c_cmd[n_cand] = cmd
+        c_exe[n_cand] = argv[1]
+      }
+    }
+    END {
+      for (i = 1; i <= n_cand; i++) {
+        cmd = c_cmd[i]; exe = c_exe[i]
+        if (cmd == "/usr/bin/zsh -l") continue
+        if (exe == "/opt/claude-desktop/claude-desktop") continue
+        if (exe ~ /\/chrome_crashpad_handler$/) continue
+        if (is_shell(exe)) {
+          if (c_pid[i] in gitstatus_parent) continue
+          if (c_tty[i] != "?" && cmd ~ /^[^ ]+( (-l|-i|--login))*$/) {
+            skip = 0
+            for (j = 1; j <= n_shell; j++) {
+              diff = shell_etimes[j] - c_etimes[i]
+              if (shell_tty[j] == c_tty[i] && shell_sid[j] == c_sid[i] &&
+                  diff >= -1 && diff <= 5) {
+                skip = 1
+                break
+              }
+            }
+            if (skip) continue
+          }
+        }
+        printf "%s %s %s %s\n", c_pid[i], c_etime[i], c_pcpu[i], cmd
+      }
     }') || {
   echo "sweep-orphans.sh: could not read the process list; this is not a clean result" >&2
   exit 1
