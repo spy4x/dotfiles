@@ -97,9 +97,6 @@ volumes/
 # The Deno lockfile is committed, so CI resolves the same versions as this machine.
 !deno.lock
 
-# Playwright MCP runtime cache (session logs, page snapshots)
-.playwright-mcp/
-
 # OBS Studio
 # Track: profiles (basic/profiles/), scenes (basic/scenes/),
 #   plugin_config/ (except the obs-websocket config),

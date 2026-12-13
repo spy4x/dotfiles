@@ -21,8 +21,8 @@ const harnessBlock = type({
 export const SkillFrontmatter = type({
   name,
   description: `string > 0`,
-  /** `user`: a slash command only. `model`: loaded by the model on demand. `both`: either. */
-  "invocation?": `'user' | 'model' | 'both'`,
+  /** `user`: a slash command only. `both` (default): slash command or loaded by the model on demand. */
+  "invocation?": `'user' | 'both'`,
   "argument-hint?": `string`,
   "targets?": harnessName.array(),
   "harness?": harnessBlock,

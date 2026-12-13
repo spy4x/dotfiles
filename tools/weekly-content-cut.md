@@ -5,8 +5,8 @@ repository; the recording is named on the last line of this brief, in its folder
 `~/recordings/<slug>/`. Your one job: the owner watches the cut once and approves it.
 
 1. Read `~/sync/code/dotfiles/ai-harnesses/skills/talking-video/SKILL.md` and follow it through
-   step 7; this brief only adds what a headless run needs. The push in step 5 below is step 7's one review. Step 8, the upload page,
-   is out of scope: it comes after the owner approves.
+   step 7; this brief only adds what a headless run needs. The push in step 5 below is step 7's one
+   review. Step 8, the upload page, is out of scope: it comes after the owner approves.
 2. Cut with Seed's `deno task video:cut <recording> <slug> --no-claude` (`docs/video.md` here).
    Where the skill names another cut command, this one is current. Nobody answers in chat: answer
    `cut/brief.md` yourself by the skill's rules, write the JSON to `cut/edit-list.json`, and run

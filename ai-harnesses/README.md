@@ -55,7 +55,7 @@ Frontmatter is validated; an unknown key fails the run instead of being ignored.
 # skills/<name>/SKILL.md
 name: audit # must match the directory
 description: …
-invocation: user # user: slash command only · model: loaded on demand (default) · both
+invocation: user # user: slash command only · both: slash command or loaded on demand (default)
 argument-hint: "[path]" # Claude Code only
 targets: [claude, codex] # optional; default is every harness
 harness: # optional frontmatter that only one harness understands
@@ -82,10 +82,10 @@ Write tool names neutrally ("spawn a subagent", not "use the Task tool").
 
 How `invocation` renders:
 
-| `invocation`      | Claude Code                           | Codex                                   | Antigravity                      |
-| ----------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
-| `model` or `both` | skill                                 | skill                                   | skill                            |
-| `user`            | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | skill, model may load it (below) |
+| `invocation`     | Claude Code                           | Codex                                   | Antigravity          |
+| ---------------- | ------------------------------------- | --------------------------------------- | -------------------- |
+| `both` (default) | skill                                 | skill                                   | skill                |
+| `user`           | skill with `disable-model-invocation` | skill with `agents/openai.yaml` (below) | not rendered (below) |
 
 ## Codex
 
@@ -183,8 +183,8 @@ Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for glob
 - **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
   or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
   `mainAgent: false, subagent: true`, a primary agent the reverse.
-- **User-invoked skills** render like any other skill: Antigravity has no switch that keeps a
-  skill out of the model's reach.
+- **User-invoked skills** are not rendered: Antigravity has no switch that keeps a skill out of
+  the model's reach, so a session reads one from its source file ("Layering" in the rules).
 
 - **Antigravity cannot match**:
   - compaction threshold (no schema key; Claude Code's `autoCompactWindow`, Codex's
@@ -242,10 +242,11 @@ its `mcp_servers.<name>` table from each Codex `config.toml` by hand.
 - **Real directories, never symlinks.** Claude Code skips a symlinked `~/.claude/CLAUDE.md` in
   some session types, apps that save settings replace a symlink with a real file, and a symlinked
   home would put sessions, lockfiles and credentials inside this synced repo.
-- **Settings merge.** A tracked settings file owns the keys it names, one level deep inside
-  objects: `permissions.ask` and `hooks.PreToolUse` are replaced wholesale, while
-  `permissions.allow`, `theme` and anything else the app saved are left alone. Machine-specific
-  settings go in the live file directly — just not under a tracked key.
+- **Settings merge.** A tracked settings file merges plain objects recursively, key by key, and
+  replaces scalars and arrays wholesale: `permissions.ask` and `hooks.PreToolUse` are replaced,
+  while `permissions.allow`, `theme` and app-saved keys inside nested entries such as
+  `modelSettings."claude-opus-5-5"` are left alone. Machine-specific settings go in the live file
+  directly — just not under a tracked key.
 - **The merge adds and replaces; it never removes.** Deleting a key here does not delete it from
   the live file. Remove such a key from the live file by hand on each machine, in the same change.
 - **Synced skills in Claude Code.** `skillOverrides` in `settings/claude/settings.json` hides
@@ -268,10 +269,9 @@ only Claude Code runs. The
 Claude Code adapter would still ship a `settings/claude/hooks/` directory if one came back with a
 `hooks` key in `settings/claude/settings.json`.
 
-One exception, an experiment until 2026-10-15: the Claude Code mod `harness-rules`
-(`settings/claude/mods/harness-rules/`, copied to `~/.claude/mods/harness-rules/` and loaded
-through `CLAUDE_CODE_PLUGIN_DIRS` in `settings.json`). It enforces rules `AGENTS.md` already
-states, so the prose stays the source:
+One exception: the Claude Code mod `harness-rules` (`settings/claude/mods/harness-rules/`, copied
+to `~/.claude/mods/harness-rules/` and loaded through `CLAUDE_CODE_PLUGIN_DIRS` in
+`settings.json`). It enforces rules `AGENTS.md` already states, so the prose stays the source:
 
 - the first message of every conversation carries the owner's direction as a context block named
   `direction`, as it carries `CLAUDE.md` (the slim arm below cuts it per role). The text is

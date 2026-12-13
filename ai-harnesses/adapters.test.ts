@@ -89,6 +89,19 @@ Deno.test(`antigravity cuts rules over the cap at the last heading that fits, el
   )
 })
 
+Deno.test(`antigravity ignores # lines inside fenced code blocks when cutting rules`, () => {
+  const section = (title: string, body: string) => `# ${title}\n${body}\n`
+  for (const fence of ["```", `~~~`]) {
+    const fenced = `${fence}bash\n${`x`.repeat(8_000)}\n# a bash comment, not a heading\n${fence}\n`
+    const a = section(`A`, `x`.repeat(10_000))
+    const b = section(`B`, `${fenced}${`y`.repeat(10_000)}`)
+    assertEquals(rulesFiles(a + b).map((file) => [file.path, file.content]), [
+      [`AGENTS.md`, a],
+      [`GEMINI.md`, b],
+    ], fence)
+  }
+})
+
 Deno.test(`antigravity runs the cheap tier on flash and the strong tier on pro`, () => {
   const agents = antigravityAgents()
   assertEquals([agents[`lead-dev`].model, agents.checker.model], [`flash`, `pro`])

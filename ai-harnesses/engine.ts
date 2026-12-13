@@ -174,18 +174,19 @@ function isObject(value: unknown): value is Json {
 
 /**
  * Overlays the tracked settings on the live ones. A tracked scalar or array
- * replaces the live value; a tracked object replaces the live object's keys one
- * level down and leaves its other keys alone. So `permissions.ask` and
- * `hooks.PreToolUse` are owned by the tracked file, while `permissions.allow`
- * and `theme`, which it does not name, stay whatever the app last saved.
+ * replaces the live value; a tracked plain object merges into the live object
+ * recursively, key by key, leaving keys the tracked file does not name alone.
+ * So `permissions.ask` and `hooks.PreToolUse` (arrays) are replaced wholesale,
+ * while `permissions.allow`, `theme`, and app-saved keys inside a tracked
+ * nested entry such as `modelSettings."claude-opus-5-5"` stay as last saved.
  */
 export function mergeSettings(live: Json, tracked: Json): Json {
   const merged: Json = structuredClone(live)
   for (const [key, value] of Object.entries(tracked)) {
     const current = merged[key]
     merged[key] = isObject(value) && isObject(current)
-      ? { ...current, ...structuredClone(value) }
-      : value
+      ? mergeSettings(current, value)
+      : structuredClone(value)
   }
   return merged
 }

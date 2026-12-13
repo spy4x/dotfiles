@@ -10,5 +10,6 @@ exec bwrap --dev-bind / / --tmpfs /home --bind "$dir/home/demo" /home/demo \
   --ro-bind "$deno_bin" /home/demo/.deno/bin/deno --chdir /home/demo/dotfiles \
   --clearenv --setenv HOME /home/demo --setenv USER demo --setenv TERM xterm-256color \
   --setenv PATH /home/demo/.deno/bin:/usr/bin:/bin --setenv DENO_DIR "$dir/deno" \
+  --setenv DENO_NO_UPDATE_CHECK 1 \
   --setenv PS1 '\[\e[38;2;249;115;22m\]~/dotfiles\[\e[0m\] $ ' \
   bash --norc --noprofile "$@"

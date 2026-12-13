@@ -52,15 +52,37 @@ function guardFiles(source: Source, config: HarnessConfig): RenderedFile[] {
 /** Antigravity cuts each rules file after this many bytes, on a line boundary, and says nothing. */
 export const RULES_FILE_MAX_BYTES = 24_000
 
+/** Character offsets of top-level `# ` headings outside fenced code blocks. */
+function headingOffsets(text: string): number[] {
+  const offsets: number[] = []
+  let fence = ``
+  let offset = 0
+  for (const line of text.split(`\n`)) {
+    const trimmed = line.trim()
+    const marker = /^(`{3,}|~{3,})/.exec(trimmed)?.[1]
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && marker === trimmed) {
+        fence = ``
+      }
+    } else if (marker) {
+      fence = marker
+    } else if (line.startsWith(`# `)) {
+      offsets.push(offset)
+    }
+    offset += line.length + 1
+  }
+  return offsets
+}
+
 /**
  * The rules as the two files Antigravity loads from one directory, `AGENTS.md` and `GEMINI.md`:
- * whole in `AGENTS.md` when they fit, else cut at the last top-level heading that keeps
- * `AGENTS.md` within the cap. Throws when no such cut fits both files.
+ * whole in `AGENTS.md` when they fit, else cut at the last top-level heading outside fenced code
+ * blocks that keeps `AGENTS.md` within the cap. Throws when no such cut fits both files.
  */
 export function rulesFiles(rules: string): RenderedFile[] {
   const bytes = (text: string) => new TextEncoder().encode(text).byteLength
   if (bytes(rules) <= RULES_FILE_MAX_BYTES) return [{ path: `AGENTS.md`, content: rules }]
-  const cut = [...rules.matchAll(/^# /gm)].map((match) => match.index)
+  const cut = headingOffsets(rules)
     .filter((index) => index > 0 && bytes(rules.slice(0, index)) <= RULES_FILE_MAX_BYTES)
     .at(-1)
   if (cut === undefined || bytes(rules.slice(cut)) > RULES_FILE_MAX_BYTES) {
