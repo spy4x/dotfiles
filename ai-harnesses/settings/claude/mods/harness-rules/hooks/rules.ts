@@ -680,6 +680,89 @@ export function memoryCheckoutBlock(
   }
 }
 
+/** The name of the context block that carries a repository's AGENTS.md when no CLAUDE.md does. */
+export const REPO_AGENTS = `agentsMd`
+
+/** The context returned by `prompt.context`: its blocks and, where the engine reports them, files. */
+export interface LoadedContext {
+  readonly blocks: readonly ContextBlock[]
+  readonly instructionFiles?: readonly { readonly path: string }[]
+}
+
+/**
+ * The context block that carries a repository's AGENTS.md when no CLAUDE.md imports it, or
+ * undefined when the file is missing or empty. HTML comments stay intact, because AGENTS.md
+ * rules name markers such as `<!-- agent -->`.
+ */
+export function repoAgentsBlock(
+  path: string,
+  text: string | undefined,
+): ContextBlock | undefined {
+  const body = text?.trim()
+  if (!body) return undefined
+  return {
+    name: REPO_AGENTS,
+    text: `Contents of ${path} (project instructions):\n\n${body}`,
+  }
+}
+
+/**
+ * Whether the engine's `prompt.context` already carries this `AGENTS.md`: as a block of its own,
+ * in `instructionFiles`, or as a `Contents of <path>` section inside `claudeMd`.
+ */
+export function agentsMdLoaded(context: LoadedContext, agentsPath: string): boolean {
+  if (context.blocks.some((block) => block.name === REPO_AGENTS)) return true
+  if (context.instructionFiles?.some((file) => file.path === agentsPath)) return true
+  const claudeMd = context.blocks.find((block) => block.name === `claudeMd`)?.text
+  if (!claudeMd) return false
+  const prefix = `Contents of ${agentsPath}`
+  return claudeMd.split(`\n`).some((line) => {
+    if (!line.startsWith(prefix)) return false
+    const next = line[prefix.length]
+    return next === undefined || next === ` ` || next === `:` || next === `(`
+  })
+}
+
+/**
+ * Whether a `CLAUDE.md` file imports the repository's `AGENTS.md` through Claude Code's `@`
+ * include syntax, ignoring fenced code blocks, HTML comments and inline code spans. A file in
+ * `.claude/CLAUDE.md` resolves relative imports from `.claude/`, so `inDotClaude` matches
+ * `@../AGENTS.md` instead of `@AGENTS.md`.
+ */
+export function importsAgentsMd(
+  claudeMd: string | undefined,
+  agentsPath: string,
+  inDotClaude = false,
+): boolean {
+  if (!claudeMd) return false
+  let fence: string | undefined
+  const kept: string[] = []
+  for (const line of claudeMd.split(`\n`)) {
+    const trimmed = line.trimStart()
+    const marker = trimmed.startsWith(`\`\`\``)
+      ? `\`\`\``
+      : trimmed.startsWith(`~~~`)
+      ? `~~~`
+      : undefined
+    if (marker) {
+      if (fence === undefined) fence = marker
+      else if (fence === marker) fence = undefined
+      continue
+    }
+    if (fence === undefined) kept.push(line)
+  }
+  const plain = kept.join(`\n`).replace(/<!--[\s\S]*?-->/g, ``).replace(/`[^`]*`/g, ``)
+  const targets = new Set(
+    inDotClaude
+      ? [`../AGENTS.md`, `./../AGENTS.md`, agentsPath]
+      : [`AGENTS.md`, `./AGENTS.md`, agentsPath],
+  )
+  return plain.split(/\s+/).some((token) => {
+    const clean = token.replace(/^[(\[]+/, ``)
+    return clean.startsWith(`@`) && targets.has(clean.slice(1).replace(/[.,;:)\]]+$/, ``))
+  })
+}
+
 /**
  * What a `gh` command posts: nothing, an inline body, a body read from a file, a body read from
  * standard input (`--body-file -`, usually a heredoc in the same command), or only a title (a

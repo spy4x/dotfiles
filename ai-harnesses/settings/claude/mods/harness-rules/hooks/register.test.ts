@@ -1340,3 +1340,127 @@ test(`adds no project direction when no direction file exists or its file cannot
   const unreadable = await $.prompt.context({ blocks: [] })
   expect(unreadable.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`])
 })
+
+/** Maps file paths to their text for `fs.read`, throwing ENOENT for any other path. */
+function fakeFiles(on: On, files: Record<string, string>, existing: string[] = []): string[] {
+  const read: string[] = []
+  on(`fs.read`, (_$, e) => {
+    read.push(e.path)
+    if (!(e.path in files)) throw new Error(`ENOENT: ${e.path}`)
+    return { value: files[e.path] }
+  })
+  const existSet = new Set([...Object.keys(files), ...existing])
+  on(`fs.exists`, (_$, e) => ({ value: existSet.has(e.path) }))
+  return read
+}
+
+test(`gives a session the repository's AGENTS.md when no CLAUDE.md imports it`, async ($, on) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/home/test/code/repo` }))
+  directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`) })
+  fakeFiles(on, { "/home/test/code/repo/AGENTS.md": `# repo\n\nRun deno task check.\n` })
+  const context = await $.prompt.context({ blocks: [] })
+  expect(context.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`, `agentsMd`])
+  expect(context.blocks.find((block) => block.name === `agentsMd`)?.text).toBe(
+    `Contents of /home/test/code/repo/AGENTS.md (project instructions):\n\n` +
+      `# repo\n\nRun deno task check.`,
+  )
+})
+
+test(
+  `gives a session AGENTS.md when CLAUDE.md exists without importing it, or without HOME`,
+  async (
+    $,
+    on,
+  ) => {
+    mock.env(on, {})
+    baseContext(on)
+    on(`session.cwd`, () => ({ value: `/work/repo` }))
+    fakeFiles(on, {
+      "/work/repo/AGENTS.md": `# repo\n\nRepo rules.\n`,
+      "/work/repo/CLAUDE.md": `# Local notes\n\nUse tabs.\n`,
+    })
+    const context = await $.prompt.context({ blocks: [] })
+    expect(context.blocks.map((block) => block.name)).toEqual([`claudeMd`, `agentsMd`])
+    expect(context.blocks[1]?.text).toContain(`Repo rules.`)
+  },
+)
+
+test(`does not add AGENTS.md twice when CLAUDE.md imports it`, async ($, on) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  on(`session.cwd`, () => ({ value: `/home/test/code/repo` }))
+  directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`) })
+  let files: Record<string, string> = {}
+  on(`fs.read`, (_$, e) => {
+    if (!(e.path in files)) throw new Error(`ENOENT: ${e.path}`)
+    return { value: files[e.path] }
+  })
+  const variants: Record<string, string>[] = [
+    {
+      "/home/test/code/repo/AGENTS.md": `# repo\n\nRepo rules.\n`,
+      "/home/test/code/repo/CLAUDE.md": `@AGENTS.md\n`,
+    },
+    {
+      "/home/test/code/repo/AGENTS.md": `# repo\n\nRepo rules.\n`,
+      "/home/test/code/repo/CLAUDE.local.md": `@./AGENTS.md\n`,
+    },
+    {
+      "/home/test/code/repo/AGENTS.md": `# repo\n\nRepo rules.\n`,
+      "/home/test/code/repo/.claude/CLAUDE.md": `@../AGENTS.md\n`,
+    },
+  ]
+  for (const variant of variants) {
+    files = variant
+    const context = await $.prompt.context({ blocks: [] })
+    expect(context.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`])
+  }
+})
+
+test(`does not read or add AGENTS.md when the engine's claudeMd already carries it`, async (
+  $,
+  on,
+) => {
+  mock.env(on, {})
+  on(`prompt.context`, () => ({
+    blocks: [{
+      name: `claudeMd`,
+      text: `Contents of /work/repo/AGENTS.md (project instructions):\n\n# repo\n`,
+    }],
+  }))
+  on(`session.cwd`, () => ({ value: `/work/repo` }))
+  const read = fakeFiles(on, { "/work/repo/AGENTS.md": `# repo\n\nRepo rules.\n` })
+  const context = await $.prompt.context({ blocks: [] })
+  expect(context.blocks.map((block) => block.name)).toEqual([`claudeMd`])
+  expect(read).toEqual([])
+})
+
+test(`walks up to the repository's AGENTS.md from a subdirectory and stops at .git`, async (
+  $,
+  on,
+) => {
+  mock.env(on, { HOME: `/home/test` })
+  baseContext(on)
+  directionGit(on, { fetch: RAN(0), show: SHOWN(`Merged text.`) })
+  let cwd = `/home/test/code/repo/packages/net`
+  let files: Record<string, string> = {
+    "/home/test/code/repo/AGENTS.md": `# repo\n\nWorkspace rules.\n`,
+  }
+  let existing = new Set<string>()
+  on(`session.cwd`, () => ({ value: cwd }))
+  on(`fs.read`, (_$, e) => {
+    if (!(e.path in files)) throw new Error(`ENOENT: ${e.path}`)
+    return { value: files[e.path] }
+  })
+  on(`fs.exists`, (_$, e) => ({ value: existing.has(e.path) }))
+  const fromSub = await $.prompt.context({ blocks: [] })
+  expect(fromSub.blocks.find((block) => block.name === `agentsMd`)?.text).toContain(
+    `Contents of /home/test/code/repo/AGENTS.md (project instructions):\n\n# repo\n\nWorkspace rules.`,
+  )
+  cwd = `/home/test/code/empty-repo/sub`
+  files = { "/home/test/code/AGENTS.md": `# outer\n\nNot this repo.\n` }
+  existing = new Set([`/home/test/code/empty-repo/.git`])
+  const stopped = await $.prompt.context({ blocks: [] })
+  expect(stopped.blocks.map((block) => block.name)).toEqual([`claudeMd`, `direction`])
+})
