@@ -248,6 +248,10 @@ its `mcp_servers.<name>` table from each Codex `config.toml` by hand.
   settings go in the live file directly — just not under a tracked key.
 - **The merge adds and replaces; it never removes.** Deleting a key here does not delete it from
   the live file. Remove such a key from the live file by hand on each machine, in the same change.
+- **Synced skills in Claude Code.** `skillOverrides` in `settings/claude/settings.json` hides
+  built-in skills only; skills synced from the claude.ai account (`anthropic-skills:*`) ignore it,
+  whether named with the prefix or bare. The only switches for synced skills are the claude.ai
+  account itself and `syncClaudeAiSkills: false`, which removes all of them.
 - **Manifest.** Each home gets a `.dotfiles-sync.json` listing the files the command copied there.
   A file deleted here is deleted there on the next run; a file the command never wrote is never
   touched. Merged settings are never deleted.

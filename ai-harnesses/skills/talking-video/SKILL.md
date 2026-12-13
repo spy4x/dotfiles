@@ -1,6 +1,6 @@
 ---
 name: talking-video
-description: "Load when asked to cut, edit, finish, package or publish a video the owner recorded himself, or to make its Short."
+description: "Load when asked to cut, edit, finish, package or publish a video the owner recorded himself or make its Short; a product or tool screen recording without him uses the demo-video skill."
 invocation: user
 ---
 
