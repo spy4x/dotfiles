@@ -1,0 +1,9 @@
+# Prunes unused anonymous Docker volumes and custom networks older than a day, and unused build
+# cache older than a week. Runs from docker-prune.timer. Setup: docs/docker-prune.md.
+[Unit]
+Description=Prune unused anonymous Docker volumes, custom networks and old build cache
+
+[Service]
+Type=oneshot
+ExecStart=%h/sync/code/dotfiles/tools/docker-prune.sh
+TimeoutStartSec=1800

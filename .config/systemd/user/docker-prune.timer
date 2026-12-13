@@ -1,0 +1,11 @@
+# Runs docker-prune.service every night. Persistent catches up a night the machine was off or
+# asleep at the next start. Setup: docs/docker-prune.md.
+[Unit]
+Description=Prune unused Docker leftovers nightly
+
+[Timer]
+OnCalendar=*-*-* 04:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

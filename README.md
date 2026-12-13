@@ -83,6 +83,9 @@ How the rendering works, the file layout per harness and how to write a skill or
   one headless lead on Monday that writes the week's recording kit and sends one push.
 - **Monthly NeatSoft check.** [`tools/neatsoft-check.sh`](docs/neatsoft-check.md) starts one
   headless lead on the 15th that checks the company's filings and pushes only when one is due.
+- **Nightly Docker prune.** [`tools/docker-prune.sh`](docs/docker-prune.md) removes unused
+  anonymous Docker volumes and custom networks older than a day, and unused build cache older than
+  a week, keeping named volumes and everything containers use.
 - **Config in home.** tmux, Neovim, Zsh and the prompt are [symlinked](docs/sync.md) from this
   repository.
 - **Limits for many agents.** [`system/`](docs/host-limits.md) raises inotify instances and zram
