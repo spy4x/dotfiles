@@ -208,6 +208,32 @@ test(`gives a project direction to a lead only`, () => {
   expect(slimContextSections(alone, `implementer`)).toBe(`This is ambient context.`)
 })
 
+test(`keeps the repository's agentsMd block for every slim role`, async ($, on) => {
+  const repoAgents = `# agentsMd\nContents of /work/repo/AGENTS.md (project instructions):\n\n` +
+    `# myrepo\n\nRun deno task check.\n`
+  const context =
+    `# direction\nContents of ~/sync/code/ai-memory/direction.md, the direction:\n\n` +
+    `${DIRECTION_BODY}\n# projectDirection\nContents of ~/sync/code/ai-memory/directions/app.md:` +
+    `\n\n# App: direction\n\nWin search.\n\n${repoAgents}\n` +
+    `This is ambient context — do not narrate it.`
+  for (const role of ROLES) {
+    const slim = slimContextSections(context, role)
+    expect(slim).toContain(repoAgents)
+    expect(slim).toContain(`This is ambient context`)
+  }
+  env(on, `slim`)
+  let agentType = `implementer`
+  on(`agent.list`, () => ({
+    value: [{ id: `a1`, type: agentType, status: `running`, description: ``, kind: `local_agent` }],
+  }))
+  for (const type of [`implementer`, `reviewer`, `design-reviewer`, `product-lead`]) {
+    agentType = type
+    const slim = await attach($, `context_sections`, context, `a1`)
+    expect(slim).toContain(repoAgents)
+    expect(slim).not.toContain(`Win search.`)
+  }
+})
+
 test(`keeps the skills listing's header and footer`, () => {
   const slim = slimSkillListing(SKILLS, `implementer`)
   expect(slim.startsWith(`The following skills are available`)).toBe(true)

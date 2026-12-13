@@ -1,5 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 import {
+  agentsMdLoaded,
   ageVerdict,
   ALLOW,
   bashVerdict,
@@ -14,11 +15,14 @@ import {
   DIRECTIONS_DIR,
   GH_SHIM_DIR,
   ghPost,
+  importsAgentsMd,
   leakVerdict,
+  type LoadedContext,
   markerVerdict,
   memoryCheckoutBlock,
   namesRepo,
   projectDirectionBlock,
+  repoAgentsBlock,
   repoOf,
   spawnVerdict,
   unplacedVerdict,
@@ -151,6 +155,64 @@ async function memoryBlocks($: EngineInterface) {
   }
 }
 
+/** Whether this path exists, or false when the check fails or is unavailable. */
+async function pathExists($: EngineInterface, path: string): Promise<boolean> {
+  try {
+    return await $.fs.exists(path)
+  } catch {
+    return false
+  }
+}
+
+/** The parent directory of a normalised POSIX path, or undefined at the root. */
+function parentDir(dir: string): string | undefined {
+  const slash = dir.lastIndexOf(`/`)
+  return slash <= 0 ? undefined : dir.slice(0, slash)
+}
+
+/**
+ * The repository's `AGENTS.md` as a context block when the session's directory (or an ancestor
+ * within the same git checkout) has one and no `CLAUDE.md` already imports it. Fail-open: any
+ * missing directory or read error simply leaves the block out.
+ */
+async function repoAgentsBlockFor($: EngineInterface, context: LoadedContext) {
+  try {
+    const [rawCwd, rawHome] = await Promise.all([
+      $.session.cwd().catch(() => undefined),
+      $.env.get(`HOME`).catch(() => undefined),
+    ])
+    const start = rawCwd?.replace(/\/+$/, ``)
+    if (!start) return undefined
+    const home = rawHome?.replace(/\/+$/, ``)
+    let dir: string | undefined = start
+    while (dir) {
+      const agentsPath = `${dir}/AGENTS.md`
+      if (agentsMdLoaded(context, agentsPath)) return undefined
+      const text = await readable($, agentsPath)
+      if (text !== undefined) {
+        const [claudeMd, localClaudeMd, dotClaudeMd] = await Promise.all([
+          readable($, `${dir}/CLAUDE.md`),
+          readable($, `${dir}/CLAUDE.local.md`),
+          readable($, `${dir}/.claude/CLAUDE.md`),
+        ])
+        if (
+          importsAgentsMd(claudeMd, agentsPath) ||
+          importsAgentsMd(localClaudeMd, agentsPath) ||
+          importsAgentsMd(dotClaudeMd, agentsPath, true)
+        ) return undefined
+        return repoAgentsBlock(agentsPath, text)
+      }
+      if (dir === home || await pathExists($, `${dir}/.git`)) return undefined
+      const parent = parentDir(dir)
+      if (!parent || parent === home) return undefined
+      dir = parent
+    }
+    return undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The role whose slim context this attachment gets, or undefined when the session runs the full
  * arm (`RINGMASTER_CONTEXT_ARM` not exactly `slim`) or the loop has no role.
@@ -224,11 +286,16 @@ export const register: Register = (on) => {
     }
   })
 
-  // The conversation's first message carries direction.md and the session's project direction,
-  // as it carries CLAUDE.md.
+  // The conversation's first message carries direction.md, the session's project direction and,
+  // when no CLAUDE.md imports it, the repository's AGENTS.md.
   on(`prompt.context`, async ($, e, next) => {
     const context = await next(e)
-    return { ...context, blocks: [...context.blocks, ...await memoryBlocks($)] }
+    const [memory, repoAgents] = await Promise.all([
+      memoryBlocks($),
+      repoAgentsBlockFor($, context),
+    ])
+    const extra = repoAgents ? [...memory, repoAgents] : memory
+    return { ...context, blocks: [...context.blocks, ...extra] }
   })
 
   on(`tool.call`, { tool: `Write` }, async ($, e, next) => {

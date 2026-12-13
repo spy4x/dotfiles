@@ -283,6 +283,10 @@ states, so the prose stays the source:
 - that first message also carries a one-line block named `memoryCheckout` when
   `~/sync/code/ai-memory` has uncommitted changes or is behind `origin/main`. It gives counts only,
   never file names, and a failed git command only leaves out what it would have told;
+- that first message also carries a block named `agentsMd` with the repository's `AGENTS.md` when
+  the session's working directory (or an ancestor inside the same git checkout) has one and no
+  `CLAUDE.md` (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`) or engine `claudeMd` block
+  already loads it. Every role in the slim arm keeps it intact;
 - with `RINGMASTER_CONTEXT_ARM=slim` in the environment, which `settings.json` sets for every
   session (it began as the slim arm of the trial in spy4x/issuemill#289), each role reads only
   its part of the global rules file, the

@@ -1,5 +1,6 @@
 import { expect, test } from "claude-code/testing"
 import {
+  agentsMdLoaded,
   ageVerdict,
   bashVerdict,
   bodyFilePath,
@@ -7,11 +8,13 @@ import {
   directionFiles,
   directionListBlock,
   ghPost,
+  importsAgentsMd,
   leakVerdict,
   markerVerdict,
   memoryCheckoutBlock,
   namesRepo,
   projectDirectionBlock,
+  repoAgentsBlock,
   repoOf,
   spawnVerdict,
   unplacedVerdict,
@@ -1014,4 +1017,83 @@ test(`lets .env.age, files ending in .age and the age tool through`, () => {
   ) {
     expect(ageVerdict(command).deny).toBeUndefined()
   }
+})
+
+test(`frames a repository AGENTS.md as a context block, keeping HTML comments`, () => {
+  const block = repoAgentsBlock(
+    `/work/repo/AGENTS.md`,
+    `# repo\n\nStart comments with <!-- agent -->.\n`,
+  )
+  expect(block?.name).toBe(`agentsMd`)
+  expect(block?.text).toBe(
+    `Contents of /work/repo/AGENTS.md (project instructions):\n\n` +
+      `# repo\n\nStart comments with <!-- agent -->.`,
+  )
+  expect(repoAgentsBlock(`/work/repo/AGENTS.md`, undefined)).toBeUndefined()
+  expect(repoAgentsBlock(`/work/repo/AGENTS.md`, ` \n\t `)).toBeUndefined()
+})
+
+test(`detects when a CLAUDE.md imports AGENTS.md and ignores code and comments`, () => {
+  const path = `/work/repo/AGENTS.md`
+  for (
+    const text of [
+      `@AGENTS.md`,
+      `  @./AGENTS.md\n`,
+      `See @AGENTS.md.\n`,
+      `@${path}\n`,
+    ]
+  ) expect(importsAgentsMd(text, path)).toBe(true)
+  for (const text of [`@../AGENTS.md`, `@./../AGENTS.md`, `@${path}`]) {
+    expect(importsAgentsMd(text, path, true)).toBe(true)
+  }
+  expect(importsAgentsMd(`@AGENTS.md`, path, true)).toBe(false)
+  for (
+    const text of [
+      undefined,
+      `# Notes\nUse tabs.\n`,
+      `Use \`@AGENTS.md\` to import it.\n`,
+      `\`\`\`md\n@AGENTS.md\n\`\`\`\n`,
+      `~~~\n@AGENTS.md\n~~~\n`,
+      `<!-- @AGENTS.md -->\n`,
+      `mail@AGENTS.md\n`,
+      `@AGENTS.seed.md\n`,
+      `@sub/AGENTS.md\n`,
+    ]
+  ) expect(importsAgentsMd(text, path)).toBe(false)
+})
+
+test(`detects when the engine's context already holds the repository's AGENTS.md`, () => {
+  const path = `/work/repo/AGENTS.md`
+  expect(
+    agentsMdLoaded({
+      blocks: [{
+        name: `claudeMd`,
+        text: `Contents of /home/u/.claude/CLAUDE.md (user):\n\n` +
+          `Contents of ${path} (project instructions):\n\n# Repo\n`,
+      }],
+    }, path),
+  ).toBe(true)
+  expect(
+    agentsMdLoaded({
+      blocks: [{ name: `claudeMd`, text: `rules` }],
+      instructionFiles: [{ path }],
+    }, path),
+  ).toBe(true)
+  expect(agentsMdLoaded({ blocks: [{ name: `agentsMd`, text: `already` }] }, path)).toBe(true)
+  expect(
+    agentsMdLoaded({
+      blocks: [{
+        name: `claudeMd`,
+        text: `Contents of ${path}.bak (project instructions):\n\n# Old\n`,
+      }],
+    }, path),
+  ).toBe(false)
+  expect(
+    agentsMdLoaded({
+      blocks: [{
+        name: `claudeMd`,
+        text: `Contents of /home/u/.claude/CLAUDE.md (user):\n\nMentioned Contents of ${path}\n`,
+      }],
+    }, path),
+  ).toBe(false)
 })
