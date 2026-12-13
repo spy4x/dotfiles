@@ -84,8 +84,8 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
       for (a shared-library addition is asked for only when the PR body names the app task that
       needs it now, or the owner's request, and that task uses everything the PR adds), code that
       the platform, `@std/*` or a dependency the global deps rule keeps already provides, layer
-      boundaries, CQRS separation, duplication of something `libs/*` owns, cross-app types outside
-      `libs/shared`, project-specific code leaking into a reusable package
+      boundaries, duplication of something `ts-libs` or `preact-components` owns, project-specific
+      code leaking into a reusable package
    5. Performance — N+1, missing index on FK/filter, unbounded loops or reads, missing pagination,
       a blocking call on an async path
    6. House rules — global + repo `AGENTS.md`: deps policy (own the small, keep the huge, platform

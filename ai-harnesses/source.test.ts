@@ -1,9 +1,9 @@
-import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.19"
+import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1.0.19"
 import { copy } from "jsr:@std/fs@^1.0.0/copy"
 import { walk } from "jsr:@std/fs@^1.0.0/walk"
 import { join, relative } from "jsr:@std/path@^1.0.0"
 import { ADAPTERS, loadConfig } from "./engine.ts"
-import { HARNESSES } from "./schema.ts"
+import { Config, HARNESSES, validate } from "./schema.ts"
 import { loadSource } from "./source.ts"
 
 const ROOT = import.meta.dirname!
@@ -214,6 +214,24 @@ for (
       `---\nname: lookup\ndescription: a: b\n---\nbody\n`,
       `not valid YAML`,
     ],
+    [
+      `an opencode harness block`,
+      `agents/checker.md`,
+      `---\nname: checker\ndescription: x\nharness:\n  opencode: { mode: subagent }\n---\nbody\n`,
+      `opencode`,
+    ],
+    [
+      `an opencode target`,
+      `agents/checker.md`,
+      `---\nname: checker\ndescription: x\ntargets: [opencode]\n---\nbody\n`,
+      `opencode`,
+    ],
+    [
+      `the removed model invocation value`,
+      `skills/lookup/SKILL.md`,
+      `---\nname: lookup\ndescription: x\ninvocation: model\n---\nbody\n`,
+      `invocation`,
+    ],
   ]
 ) {
   Deno.test(`loadSource rejects ${name}`, async () => {
@@ -276,6 +294,26 @@ for (
 
 Deno.test(`the real mcp.jsonc lists no MCP server`, async () => {
   assertEquals((await loadSource(ROOT)).mcp, {})
+})
+
+Deno.test(`Config rejects an opencode harness block`, async () => {
+  const config = await loadConfig(join(ROOT, `config.jsonc`))
+  const withOpencode = {
+    harnesses: {
+      ...config.harnesses,
+      opencode: config.harnesses.claude,
+    },
+  }
+  assertThrows(() => validate(Config, withOpencode, `config.jsonc`), Error, `opencode`)
+})
+
+Deno.test(`the psychologist agent runs at medium effort`, async () => {
+  const agent = (await loadSource(ROOT)).agents.find((a) => a.meta.name === `psychologist`)
+  assertEquals(
+    agent?.meta.effort,
+    `medium`,
+    `agents/psychologist.md must set effort: medium (global rules, "Effort")`,
+  )
 })
 
 /** Antigravity cuts each rules file after this many bytes, on a line boundary, and says nothing. */

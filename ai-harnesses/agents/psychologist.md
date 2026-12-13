@@ -76,5 +76,5 @@ research. Speculation flagged as such.
 When analyzing a feature for product work, also flag any ethical red flag — better to refuse the
 tactic than to ship a short-term win that damages long-term trust.
 
-Called by: architect for product framing questions, designer for UX psychology, frontend for
-interaction design.
+Called by: the lead during `design` (trust, cognitive load, motivation) and `blog-post`
+(search-targeted posts), or directly on personal and business questions.
