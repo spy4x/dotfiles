@@ -1,14 +1,14 @@
 # The dotfiles demo video
 
 `media/demo/` holds the README's demo video, "Under the hood" (about 58 s): the source folder
-`ai-harnesses/`, `deno task ai` rendering it into Claude Code, OpenCode and DSH, the reviewer
+`ai-harnesses/`, `deno task ai` rendering it into Claude Code, Codex and Antigravity, the reviewer
 agent in all three formats side by side, one edited line reaching all three, and
 `deno task ai --check` catching a hand edit to one rendered copy. Captions are in
 `../captions.vtt`, the music and its licence in `../MUSIC.md`.
 
 Everything runs in a fresh clone of this repository with empty harness homes under a scratch
-`/home/demo`, inside `bwrap`: the real `~/.claude`, `~/.config` and `~/.local` are hidden and
-never read or written, so no private rule, memory or token can reach the screen.
+`/home/demo`, inside `bwrap`: the real `~/.claude`, `~/.codex`, `~/.gemini` and `~/.config` are
+hidden and never read or written, so no private rule, memory or token can reach the screen.
 
 ## Needs
 

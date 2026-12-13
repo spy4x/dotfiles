@@ -1,14 +1,14 @@
 " Minimal Neovim look for the clip: the terminal's own background, no plugins, no editorconfig,
 " each pane titled with the tool that reads it, and search matches highlighted in every pane.
 let g:editorconfig = v:false
-set splitright termguicolors nowrap nonumber noshowmode laststatus=0 noruler shortmess+=I hlsearch noincsearch
+set splitright termguicolors nowrap nonumber noshowmode laststatus=0 noruler shortmess+=I hlsearch noincsearch sidescrolloff=8
 set fillchars=vert:│,eob:\ 
 
 " "Claude Code  agents/reviewer.md" for a file in a harness home, the path for anything else.
 function! DemoLabel() abort
   let path = expand('%:~')
-  for [home, name] in [['~/.claude/', 'Claude Code'], ['~/.config/opencode/', 'OpenCode'],
-        \ ['~/.local/share/dsh/', 'DSH']]
+  for [home, name] in [['~/.claude/', 'Claude Code'], ['~/.codex/', 'Codex'],
+        \ ['~/.gemini/config/', 'Antigravity']]
     if stridx(path, home) == 0
       let rest = path[len(home):]
       if len(name) + len(rest) + 4 > winwidth(0)

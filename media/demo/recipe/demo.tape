@@ -47,11 +47,11 @@ Type " clear; QUIET=1"
 Enter
 Sleep 300ms
 Show
-Type@20ms "nvim -O ~/.claude/agents/reviewer.md ~/.config/opencode/agents/reviewer.md"
+Type@20ms "nvim -O ~/.claude/agents/reviewer.md ~/.codex/agents/reviewer.toml"
 Sleep 300ms
 Enter
 Sleep 1s
-Type@20ms ":bo vs ~/.local/share/dsh/.agent-presets/reviewer/agent.cordis.yml"
+Type@20ms ":bo vs ~/.gemini/config/agents/reviewer.md"
 Sleep 300ms
 Enter
 Sleep 4.5s
@@ -98,11 +98,14 @@ Up 3
 Sleep 600ms
 Enter
 Sleep 600ms
-Type@20ms ":bo vs ~/.local/share/dsh/.agent-presets/reviewer/agent.cordis.yml"
+Type@20ms ":bo vs ~/.gemini/config/agents/reviewer.md"
 Enter
 Sleep 800ms
 Type "/strict"
 Enter
+Sleep 200ms
+Ctrl+W
+Type "hn"
 Sleep 3s
 Type ":qa"
 Enter
