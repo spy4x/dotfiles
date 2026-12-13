@@ -280,3 +280,39 @@ Deno.test(`returns 3 when the check runs cannot be read`, async () => {
   assertEquals(r.code, 3, r.stderr)
   assertStringIncludes(r.stderr, `cannot read the check runs of ${SHA} in o/r`)
 })
+
+Deno.test(`ignores ci/woodpecker/pr/wip so WIP alone stays pending (spy4x/dotfiles#542)`, async () => {
+  const wip = (state: Combined[`state`]) => ({
+    context: `ci/woodpecker/pr/wip`,
+    state,
+    target_url: URL_GREEN,
+  })
+  const full = (state: Combined[`state`]) => ({
+    context: `ci/woodpecker/pr/ci`,
+    state,
+    target_url: URL_GREEN,
+  })
+
+  const wipOnly = await wait([{ state: `success`, statuses: [wip(`success`)] }])
+  assertEquals(wipOnly.code, 2, wipOnly.stderr)
+  assertStringIncludes(wipOnly.stderr, `still pending`)
+  assertEquals(wipOnly.stdout.includes(`pr/wip`), false, wipOnly.stdout)
+
+  const waited = await wait([
+    { state: `success`, statuses: [wip(`success`)] },
+    { state: `pending`, statuses: [wip(`success`), full(`pending`)] },
+    { state: `success`, statuses: [wip(`success`), full(`success`)] },
+  ], { env: { CI_WAIT_DEADLINE: `60` } })
+  assertEquals(waited.code, 0, waited.stderr)
+  assertEquals(waited.ghArgs.match(/\/status/g)?.length, 3)
+  assertEquals(waited.stdout.includes(`pr/wip`), false, waited.stdout)
+  assertStringIncludes(waited.stdout, `ci/woodpecker/pr/ci success ${URL_GREEN}`)
+
+  // A failed or cancelled pr/wip status must not mask a green full pipeline.
+  const redWipGreenFull = await wait([{
+    state: `error`,
+    statuses: [wip(`error`), full(`success`)],
+  }])
+  assertEquals(redWipGreenFull.code, 0, redWipGreenFull.stderr)
+  assertEquals(redWipGreenFull.stdout.includes(`pr/wip`), false, redWipGreenFull.stdout)
+})

@@ -11,7 +11,8 @@
 # run ends with failure, cancelled, timed_out or action_required. Anything else is pending. A check
 # run is current unless it belongs to a GitHub Actions workflow run that a newer run of the same
 # workflow and event on the same head replaced, such as one a concurrency group cancelled; replaced
-# runs are ignored.
+# runs are ignored. `ci/woodpecker/pr/wip` (the light `[WIP]` pipeline) is also ignored so removing
+# `[WIP]` waits for the full pipelines instead of passing on the WIP status alone.
 # It prints the head first, so a reviewer can compare it with `git rev-parse HEAD`.
 #
 # Usage: ci-wait.sh <owner/repo> <number>
@@ -47,7 +48,13 @@ echo "head $sha"
 
 # Each filter prints its source's state first: none (nothing reported), success, failure or pending,
 # then one line per entry. Each is one line, so a logged gh call stays on one line.
-status_jq='(if .statuses == [] then "none" elif .state == "error" then "failure" else .state end),'
+# `ci/woodpecker/pr/wip` is left out (as in `pr-is-mine.sh`), and the status state is computed from
+# the remaining entries so a green or cancelled WIP run never decides the result.
+status_jq='.statuses |= map(select(.context != "ci/woodpecker/pr/wip")) |'
+status_jq+=' (if .statuses == [] then "none"'
+status_jq+=' elif any(.statuses[]; .state | IN("failure", "error")) then "failure"'
+status_jq+=' elif all(.statuses[]; .state == "success") then "success"'
+status_jq+=' else "pending" end),'
 status_jq+=' (.statuses[] | "\(.context) \(.state) \(.target_url // "")")'
 # The check suites of workflow runs that a newer run of the same workflow and event replaced, as a
 # comma-separated list. A push run and a pull_request run test different commits, so neither
