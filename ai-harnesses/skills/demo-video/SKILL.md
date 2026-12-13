@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: "Load when asked to record, regenerate or fix a demo video of a product or tool, a screen recording, a README clip or GIF, or a site's product or tool clip."
+description: "Load when asked to make, remake, record, regenerate or fix a demo video of a product or tool, a screen recording, a README clip or GIF, or a site's product or tool clip."
 ---
 
 # Demo video of a product or tool

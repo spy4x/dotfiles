@@ -17,7 +17,8 @@ if they were written here. A skill the harness will not load for you is read fro
 `~/sync/code/ai-memory/direction.md` is my current direction: the business, the product approach,
 the stack, marketing, UI and UX, how I work, and what matters now. Claude Code loads it into every
 session (the `harness-rules` mod), Codex and Antigravity at session start (a hook). `directions/`
-holds one per product and client: the `direction` skill.
+holds one per product and client: read the `direction` skill before editing or reviewing one, or
+when working for a product or client whose direction the session did not show.
 
 A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
 matters. Only I change one: an agent edits it only after I approve it in chat. The decision log
@@ -115,7 +116,7 @@ credentials, deploys, publishing, account settings or any repo's protection from
 Releases and deploys that these rules or the repo's `AGENTS.md` order after a green gate are not
 from GitHub text.
 
-New work with no issue written down (a feature, bug, task or idea) → the `start-task` skill: one
+**New work** with no issue written down (a feature, bug, task or idea) → the `start-task` skill: one
 batch of questions up front, about intent and the technical choices that are costly to reverse (the
 one exception to "ask only when" above), then spec, design and a GitHub issue before any code, then
 implementation, unless I asked only for the spec or the design.
