@@ -85,11 +85,16 @@ install_hooks() {
   echo "warning: deno task hooks:install failed (exit $code), pushing without its hook; log: $log"
 }
 
-# `gh api "$@"`, waiting out a rate limit until the reset GitHub reports, at most
-# SHIP_RATE_LIMIT_MAX_WAIT seconds across all calls of one run. Any other failure returns at once
-# with gh's message. The seconds left live in a file: callers run it in a subshell, `$(gh_api …)`.
+# `gh api "$@"`, waiting out a rate limit until the reset GitHub reports (at most
+# SHIP_RATE_LIMIT_MAX_WAIT seconds across all calls of one run), and retrying HTTP 5xx or
+# unparseable responses up to three attempts total. Any other failure returns at once with gh's
+# message. The seconds left and transient-failure flag live in files: callers run it in a subshell,
+# `$(gh_api …)`.
 gh_api() {
-  local out code budget remaining reset wait
+  local out code budget remaining reset wait status server_errors=0
+  local server_re='HTTP 5[0-9]{2}([^0-9]|$)|unexpected end of JSON input'
+  server_re+='|invalid character .* looking for beginning of value|unexpected EOF'
+  : >"$WORK/gh.transient"
   [ -f "$WORK/wait-budget" ] || echo "${SHIP_RATE_LIMIT_MAX_WAIT:-900}" >"$WORK/wait-budget"
   budget=$(cat "$WORK/wait-budget")
   while :; do
@@ -99,25 +104,48 @@ gh_api() {
       printf '%s\n' "$out"
       return 0
     fi
-    if ! grep -qi 'rate limit' "$WORK/gh.err" || [ "$budget" -le 0 ]; then
-      cat "$WORK/gh.err" >&2
-      return "$code"
+    if grep -qi 'rate limit' "$WORK/gh.err"; then
+      if [ "$budget" -le 0 ]; then
+        cat "$WORK/gh.err" >&2
+        echo 1 >"$WORK/gh.transient"
+        return "$code"
+      fi
+      # The rate_limit endpoint itself is not rate limited. It always reports a core reset time, so
+      # the reset counts only when core has no requests left; otherwise the limit is a secondary
+      # one, which reports no reset, and the wait is 60 seconds.
+      read -r remaining reset < <(gh api rate_limit \
+        --jq '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null || true) || true
+      wait=60
+      if [ "${remaining:-}" = 0 ] && [[ ${reset:-} =~ ^[0-9]+$ ]]; then
+        wait=$((reset - $(date +%s) + 1))
+        [ "$wait" -ge 1 ] || wait=1
+      fi
+      [ "$wait" -le "$budget" ] || wait=$budget
+      budget=$((budget - wait))
+      echo "$budget" >"$WORK/wait-budget"
+      echo "GitHub rate limit exceeded; retrying in ${wait}s" >&2
+      "${SHIP_SLEEP:-sleep}" "$wait"
+      continue
     fi
-    # The rate_limit endpoint itself is not rate limited. It always reports a core reset time, so
-    # the reset counts only when core has no requests left; otherwise the limit is a secondary
-    # one, which reports no reset, and the wait is 60 seconds.
-    read -r remaining reset < <(gh api rate_limit \
-      --jq '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null || true) || true
-    wait=60
-    if [ "${remaining:-}" = 0 ] && [[ ${reset:-} =~ ^[0-9]+$ ]]; then
-      wait=$((reset - $(date +%s) + 1))
-      [ "$wait" -ge 1 ] || wait=1
+    if grep -qiE "$server_re" "$WORK/gh.err"; then
+      server_errors=$((server_errors + 1))
+      status=$(grep -m 1 -oiE 'HTTP 5[0-9]{2}([^0-9]|$)' "$WORK/gh.err" || true)
+      status=${status%%$'\n'*}
+      status=${status%[!0-9]}
+      if [ "$server_errors" -ge 3 ]; then
+        echo "GitHub server error (${status:-unparseable response}) after $server_errors attempts:" \
+          >&2
+        cat "$WORK/gh.err" >&2
+        echo 1 >"$WORK/gh.transient"
+        return "$code"
+      fi
+      wait=$((server_errors * 2))
+      echo "GitHub server error (${status:-unparseable response}); retrying in ${wait}s" >&2
+      "${SHIP_SLEEP:-sleep}" "$wait"
+      continue
     fi
-    [ "$wait" -le "$budget" ] || wait=$budget
-    budget=$((budget - wait))
-    echo "$budget" >"$WORK/wait-budget"
-    echo "GitHub rate limit exceeded; retrying in ${wait}s" >&2
-    "${SHIP_SLEEP:-sleep}" "$wait"
+    cat "$WORK/gh.err" >&2
+    return "$code"
   done
 }
 
@@ -171,10 +199,16 @@ pr() {
   # REST, not `gh pr`: GraphQL's hourly limit is shared by every agent on the account and runs
   # out first. `gh api` fills {owner} and {repo} from the remote, query string included.
   # Only an open PR counts: a merged or closed one for this branch gets a new PR.
-  if url=$(gh_api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
-    --jq '.[0].html_url // empty') && [ -n "$url" ]; then
+  code=0
+  url=$(gh_api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
+    --jq '.[0].html_url // empty') || code=$?
+  if [ "$code" -eq 0 ] && [ -n "$url" ]; then
     echo "PR: $url"
     return
+  fi
+  if [ "$code" -ne 0 ] && [ -s "$WORK/gh.transient" ]; then
+    echo "pushed $branch, but opening its PR failed; rerun ship.sh pr to retry" >&2
+    exit 1
   fi
   printf '%s\n\n%s\n' '<!-- agent -->' 'Work in progress. The body is completed before review.' \
     >"$WORK/body.md"

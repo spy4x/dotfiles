@@ -18,7 +18,9 @@ const exists = (path: string) => Deno.stat(path).then(() => true, () => false)
  * each call except `rate_limit` fails with GitHub's rate-limit message and lowers it by one.
  * `rate_limit` answers as ship.sh's `--jq` asks: core's requests left (`core-remaining`, default 0)
  * and a reset 30 seconds from now. While `not-found` holds a count above zero, each call fails
- * with a 404 the same way. The real `gh` is never reached.
+ * with a 404 the same way. While `server-error` holds a count above zero, each call (or only calls
+ * whose endpoint equals `server-error-on`) fails with `server-error-msg` (default 500) and lowers
+ * it by one. The real `gh` is never reached.
  */
 const FAKE_GH = `#!/bin/sh
 d=$FAKE_GH_DIR
@@ -32,6 +34,17 @@ n=$(cat "$d/not-found" 2>/dev/null || echo 0)
 if [ "$n" -gt 0 ]; then
   echo $((n - 1)) >"$d/not-found"
   echo 'gh: Not Found (HTTP 404)' >&2
+  exit 1
+fi
+n=$(cat "$d/server-error" 2>/dev/null || echo 0)
+on=$(cat "$d/server-error-on" 2>/dev/null || true)
+if [ "$n" -gt 0 ] && { [ -z "$on" ] || [ "$2" = "$on" ]; }; then
+  echo $((n - 1)) >"$d/server-error"
+  if [ -f "$d/server-error-msg" ]; then
+    cat "$d/server-error-msg" >&2
+  else
+    echo 'gh: Internal Server Error (HTTP 500)' >&2
+  fi
   exit 1
 fi
 n=$(cat "$d/rate-limited" 2>/dev/null || echo 0)
@@ -532,6 +545,88 @@ Deno.test(`pr does not retry a GitHub error that is not a rate limit`, async () 
     assertStringIncludes(r.stderr, `Not Found (HTTP 404)`)
     assert(!r.stderr.includes(`retrying`), r.stderr)
     await assertRejects(() => Deno.stat(join(root, `gh`, `sleeps`)), Deno.errors.NotFound)
+  })
+})
+
+Deno.test(`pr retries a GitHub 500 error twice and opens the PR (#546)`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    await Deno.writeTextFile(join(root, `gh`, `server-error`), `2`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`pushed feat/x\nPR: ${URL_1}\n`), r.stdout)
+    assertEquals(r.stderr.match(/GitHub server error \(HTTP 500\); retrying in \d+s/g)?.length, 2)
+    const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
+    assertEquals(sleeps, [`2`, `4`])
+    assertEquals((await calls()).filter(isCreate).length, 1)
+  })
+})
+
+Deno.test(`pr stops with the status code after three GitHub server errors (#546)`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    await Deno.writeTextFile(join(root, `gh`, `server-error`), `3`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `pushed feat/x\n`)
+    assertStringIncludes(r.stderr, `HTTP 500`)
+    assertStringIncludes(r.stderr, `Internal Server Error`)
+    assertStringIncludes(r.stderr, `pushed feat/x, but opening its PR failed; rerun ship.sh pr`)
+    const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
+    assertEquals(sleeps, [`2`, `4`])
+    assertEquals((await calls()).length, 3)
+  })
+})
+
+Deno.test(`pr retries when gh cannot parse a GitHub response (#546)`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    await Deno.writeTextFile(join(root, `gh`, `server-error`), `2`)
+    await Deno.writeTextFile(
+      join(root, `gh`, `server-error-msg`),
+      `unexpected end of JSON input\n`,
+    )
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`pushed feat/x\nPR: ${URL_1}\n`), r.stdout)
+    assertEquals(
+      r.stderr.match(/GitHub server error \(unparseable response\); retrying in \d+s/g)?.length,
+      2,
+    )
+    const sleeps = (await Deno.readTextFile(join(root, `gh`, `sleeps`))).trim().split(`\n`)
+    assertEquals(sleeps, [`2`, `4`])
+    assertEquals((await calls()).filter(isCreate).length, 1)
+  })
+})
+
+Deno.test(`pr stops with gh's message after three unparseable GitHub responses (#546)`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    await Deno.writeTextFile(join(root, `gh`, `server-error`), `3`)
+    await Deno.writeTextFile(
+      join(root, `gh`, `server-error-msg`),
+      `unexpected end of JSON input\n`,
+    )
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 1, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `GitHub server error`)
+    assertStringIncludes(r.stderr, `unexpected end of JSON input`)
+    assertStringIncludes(r.stderr, `pushed feat/x, but opening its PR failed; rerun ship.sh pr`)
+    assertEquals((await calls()).length, 3)
+  })
+})
+
+Deno.test(`pr retries a 5xx error while creating the PR (#546)`, async () => {
+  await withRepo(async ({ root, ship, write, calls }) => {
+    await Deno.writeTextFile(join(root, `gh`, `server-error`), `2`)
+    await Deno.writeTextFile(join(root, `gh`, `server-error-on`), `repos/{owner}/{repo}/pulls`)
+    await Deno.writeTextFile(join(root, `gh`, `server-error-msg`), `gh: Bad Gateway (HTTP 502)\n`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `feat: x`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assert(r.stdout.endsWith(`pushed feat/x\nPR: ${URL_1}\n`), r.stdout)
+    assertEquals(r.stderr.match(/GitHub server error \(HTTP 502\); retrying in \d+s/g)?.length, 2)
+    assertEquals((await calls()).filter(isCreate).length, 3)
   })
 })
 
