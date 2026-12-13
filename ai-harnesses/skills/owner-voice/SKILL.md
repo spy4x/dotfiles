@@ -1,6 +1,6 @@
 ---
 name: owner-voice
-description: "Load before you write anything in the owner's name (a post, an email, a page, a profile, a script, launch or social texts, a quote, any message) or set a product's email sender."
+description: "Load before writing in the owner's name (post, email, page, profile, script, launch, social, quote, message) or setting a product email sender, and after anything goes out in public in his name."
 ---
 
 # The owner's voice

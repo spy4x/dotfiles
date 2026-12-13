@@ -1,6 +1,6 @@
 ---
 name: workspace
-description: "Load before you choose a project or where it is hosted, read or write ai-memory, use, add or debug a self-hosted service (notify, mail, uptime, metrics, logs, web search), or need an account token."
+description: "Load before choosing a project or host, reading or writing ai-memory, using, adding or debugging a service (notify, mail, uptime, metrics, logs, search, push an image), or needing or rotating a token."
 ---
 
 # Workspace

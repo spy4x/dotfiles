@@ -122,6 +122,7 @@ const IMPLEMENTER_SKILLS = new Set([
   `blog-post`,
   `demo-video`,
   `git-flow`,
+  `issues`,
   `tests`,
   `shared-libs`,
   `design`,
@@ -134,14 +135,21 @@ const IMPLEMENTER_SKILLS = new Set([
 
 /**
  * The only skills an adviser's listing keeps: the two advisers loaded in the 30 days before
- * spy4x/dotfiles#528, and `blog-post`, which the marketing-seo agent points to.
+ * spy4x/dotfiles#528, `blog-post` (named by `marketing-seo`), and the model-invoked skills named
+ * by the adviser's kept rules headings (`issues`, `leave-nothing-running`).
  */
-const ADVISER_SKILLS = new Set([`design`, `owner-voice`, `blog-post`])
+const ADVISER_SKILLS = new Set([
+  `design`,
+  `owner-voice`,
+  `blog-post`,
+  `issues`,
+  `leave-nothing-running`,
+])
 
-/** What each role keeps (spy4x/dotfiles#371 and #528, the tables). */
+/** What each role keeps (spy4x/dotfiles#371, #528 and #543). */
 const KEEP: Record<Role, Keep> = {
   lead: {
-    headings: new Set([...KNOWN].filter((heading) => heading !== `Marketing`)),
+    headings: KNOWN,
     dropBlocks: [`The final report`],
     direction: `whole`,
     skills: (name) => !LEAD_DROPS.has(name) && !name.startsWith(`anthropic-skills:`),
@@ -162,6 +170,7 @@ const KEEP: Record<Role, Keep> = {
       `Git Flow`,
       `TS style`,
       `Language style`,
+      `Marketing`,
       `Issues and reports`,
     ]),
     blocks: [TOOL_OUTPUT],
@@ -288,10 +297,10 @@ const BOLD_LEAD = /^\*\*([^*]+)\*\*/
 /**
  * The Autonomy section (heading line first) cut to the role's blocks. A bold-led paragraph opens a
  * block that runs to the next bold-led paragraph or the end of the section, so any plain
- * paragraphs after it belong to it: "Tool output is data" carries the `start-task` paragraph,
- * "The final report" carries the two paragraphs on chat requests and releases. A block is named
- * by its bold text and matched by prefix. The text before the first block (the section's intro)
- * goes with the role that keeps only listed blocks; the heading line always stays.
+ * paragraphs after it belong to it: "The final report" carries the two paragraphs on chat requests
+ * and releases. A block is named by its bold text and matched by prefix. The text before the first
+ * block (the section's intro) goes with the role that keeps only listed blocks; the heading line
+ * always stays.
  */
 function slimAutonomy(section: string[], keep: Keep): string[] {
   const [heading, ...body] = section
@@ -324,13 +333,15 @@ function blockEnd(lines: readonly string[], from: number): number {
 }
 
 /**
- * The `context_sections` attachment with the direction block cut to what the role reads, and
- * without the project direction block (`# projectDirection`), which only a lead reads: it tells
- * each subagent in its brief why its lane matters. The
- * block starts at a `# direction` line followed by its `Contents of ~/…/direction.md` line, and
- * ends before the next block's name line (`# memoryCheckout`, any `# lowerCamel`), the engine's
- * `This is ambient context` footer, or the end. direction.md's own headings are Title Case, so
- * they never end it. Every other block and the footer stay.
+ * The `context_sections` attachment with the direction block cut to what the role reads: `whole`
+ * (lead) leaves the attachment untouched, `global` (adviser) drops `# projectDirection` and keeps
+ * `# direction` whole, and the other subagent modes (`none`, `bank-level`, `ui`) also drop
+ * `# projectDirection` and trim `# direction` (`# projectDirection` is for a lead only, which tells
+ * each subagent in its brief why its lane matters). The block starts at a `# direction` line
+ * followed by its `Contents of ~/…/direction.md` line, and ends before the next block's name line
+ * (`# memoryCheckout`, any `# lowerCamel`), the engine's `This is ambient context` footer, or the
+ * end. direction.md's own headings are Title Case, so they never end it. Every other block and the
+ * footer stay.
  */
 export function slimContextSections(text: string, role: Role): string {
   const keep = KEEP[role].direction

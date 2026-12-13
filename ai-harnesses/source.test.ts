@@ -4,6 +4,11 @@ import { walk } from "jsr:@std/fs@^1.0.0/walk"
 import { join, relative } from "jsr:@std/path@^1.0.0"
 import { ADAPTERS, loadConfig } from "./engine.ts"
 import { HARNESSES } from "./schema.ts"
+import {
+  type Role,
+  slimInstructions,
+  slimSkillListing,
+} from "./settings/claude/mods/harness-rules/hooks/context-arm.ts"
 import { loadSource } from "./source.ts"
 
 const ROOT = import.meta.dirname!
@@ -312,4 +317,73 @@ Deno.test(`the real Antigravity settings render at settingsFile as a merged JSON
     showTips: false,
     toolPermission: `always-proceed`,
   })
+})
+
+/** Synced claude.ai skill bare names that ignore `skillOverrides` (spy4x/dotfiles#543). */
+const SYNCED_CLAUDE_SKILLS = new Set([
+  `chrome-browser`,
+  `computer-use`,
+  `docx`,
+  `google-workspace`,
+  `import-memory`,
+  `morning`,
+  `pptx`,
+  `xlsx`,
+])
+
+Deno.test(`Claude Code settings.json has no skillOverrides entry for a synced skill`, async () => {
+  const settings = JSON.parse(
+    await Deno.readTextFile(join(ROOT, `settings`, `claude`, `settings.json`)),
+  ) as { skillOverrides?: Record<string, string> }
+  const dead = Object.keys(settings.skillOverrides ?? {}).filter((name) =>
+    name.startsWith(`anthropic-skills:`) || SYNCED_CLAUDE_SKILLS.has(name)
+  )
+  assertEquals(
+    dead,
+    [],
+    `ai-harnesses/settings/claude/settings.json has skillOverrides for synced skills (${
+      dead.join(`, `)
+    }), which Claude Code ignores; remove them.`,
+  )
+})
+
+Deno.test(`no slim role's real kept rules name a skill missing from its listing (spy4x/dotfiles#543)`, async () => {
+  const source = await loadSource(ROOT)
+  const wrapped =
+    `Contents of /home/test/.claude/CLAUDE.md (user's private global instructions):\n\n` +
+    source.rules
+  const listing = [
+    `The following skills are available for use with the Skill tool:`,
+    ``,
+    ...source.skills
+      .filter((skill) => skill.meta.invocation !== `user`)
+      .map((skill) => `- ${skill.meta.name}: ${skill.meta.description}`),
+    ``,
+    `Footer.`,
+  ].join(`\n`)
+  const roles: Role[] = [`lead`, `implementer`, `reviewer`, `design-reviewer`, `adviser`]
+  const missing: string[] = []
+  for (const role of roles) {
+    const keptRules = slimInstructions(wrapped, role)
+    const keptSkills = new Set(
+      [...slimSkillListing(listing, role).matchAll(/^- (\S+): /gm)].map((match) => match[1]),
+    )
+    for (const skill of source.skills) {
+      if (!keptRules.includes(`\`${skill.meta.name}\``)) continue
+      if (skill.meta.invocation === `user`) {
+        if (!keptRules.includes(`# Layering`)) {
+          missing.push(
+            `${role} keeps user-invoked skill \`${skill.meta.name}\` without \`# Layering\`: ` +
+              `update context-arm.ts`,
+          )
+        }
+      } else if (!keptSkills.has(skill.meta.name)) {
+        missing.push(
+          `${role}'s kept rules name \`${skill.meta.name}\`, which its skill listing drops: ` +
+            `add it to ${role}'s skills or drop the heading in context-arm.ts`,
+        )
+      }
+    }
+  }
+  assertEquals(missing, [])
 })
