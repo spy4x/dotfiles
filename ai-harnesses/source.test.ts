@@ -425,3 +425,97 @@ Deno.test(`no slim role's real kept rules name a skill missing from its listing 
   }
   assertEquals(missing, [])
 })
+
+Deno.test(`loadSource merges overlay skills and agents, skips missing overlays, and resolves body-from`, async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    const base = join(dir, `base`)
+    const overlay = join(dir, `overlay`)
+    await Deno.mkdir(join(base, `skills`, `base-skill`), { recursive: true })
+    await Deno.mkdir(join(base, `agents`), { recursive: true })
+    await Deno.writeTextFile(join(base, `AGENTS.md`), `# Rules\n`)
+    await Deno.writeTextFile(
+      join(base, `skills`, `base-skill`, `SKILL.md`),
+      `---\nname: base-skill\ndescription: Base skill\n---\nBase body.\n`,
+    )
+    await Deno.writeTextFile(
+      join(base, `agents`, `base-agent.md`),
+      `---\nname: base-agent\ndescription: Base agent\n---\nShared agent body.\n`,
+    )
+
+    await Deno.mkdir(join(overlay, `skills`, `private-skill`), { recursive: true })
+    await Deno.mkdir(join(overlay, `agents`), { recursive: true })
+    await Deno.writeTextFile(
+      join(overlay, `skills`, `private-skill`, `SKILL.md`),
+      `---\nname: private-skill\ndescription: Private skill\n---\nPrivate body.\n`,
+    )
+    await Deno.writeTextFile(
+      join(overlay, `skills`, `private-skill`, `rubric.md`),
+      `Extra reference.\n`,
+    )
+    await Deno.writeTextFile(
+      join(overlay, `agents`, `private-variant.md`),
+      `---\nname: private-variant\ndescription: Private variant\nbody-from: base-agent\n---\n`,
+    )
+
+    const source = await loadSource(base, [overlay, join(dir, `does-not-exist`)])
+    assertEquals(source.skills.map((s) => s.meta.name), [`base-skill`, `private-skill`])
+    assertEquals(
+      source.skills.find((s) => s.meta.name === `private-skill`)?.files,
+      [{ path: `rubric.md`, content: `Extra reference.\n` }],
+    )
+    assertEquals(source.agents.map((a) => a.meta.name), [`base-agent`, `private-variant`])
+    assertEquals(
+      source.agents.find((a) => a.meta.name === `private-variant`)?.body,
+      `Shared agent body.\n`,
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`loadSource rejects duplicate skill or agent names across base and overlay`, async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    const base = join(dir, `base`)
+    const skillDup = join(dir, `skill-dup`)
+    const agentDup = join(dir, `agent-dup`)
+    await Deno.mkdir(join(base, `skills`, `dup`), { recursive: true })
+    await Deno.mkdir(join(base, `agents`), { recursive: true })
+    await Deno.writeTextFile(join(base, `AGENTS.md`), `# Rules\n`)
+    await Deno.writeTextFile(
+      join(base, `skills`, `dup`, `SKILL.md`),
+      `---\nname: dup\ndescription: Base\n---\nBody.\n`,
+    )
+    await Deno.writeTextFile(
+      join(base, `agents`, `dup.md`),
+      `---\nname: dup\ndescription: Base\n---\nBody.\n`,
+    )
+
+    await Deno.mkdir(join(skillDup, `skills`, `dup`), { recursive: true })
+    await Deno.writeTextFile(
+      join(skillDup, `skills`, `dup`, `SKILL.md`),
+      `---\nname: dup\ndescription: Overlay\n---\nBody.\n`,
+    )
+    await assertRejects(() => loadSource(base, [skillDup]), Error, `duplicate skill "dup"`)
+
+    await Deno.mkdir(join(agentDup, `agents`), { recursive: true })
+    await Deno.writeTextFile(
+      join(agentDup, `agents`, `dup.md`),
+      `---\nname: dup\ndescription: Overlay\n---\nBody.\n`,
+    )
+    await assertRejects(() => loadSource(base, [agentDup]), Error, `duplicate agent "dup"`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`Config accepts optional extraSources and rejects empty entries`, async () => {
+  const baseConfig = await loadConfig(join(ROOT, `config.jsonc`))
+  const parsed = validate(Config, { ...baseConfig, extraSources: [`~/sync/code/private`] }, `test`)
+  assertEquals(parsed.extraSources, [`~/sync/code/private`])
+  assertThrows(
+    () => validate(Config, { ...baseConfig, extraSources: [``] }, `test`),
+    Error,
+  )
+})

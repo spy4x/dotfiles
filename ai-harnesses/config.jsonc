@@ -1,6 +1,8 @@
 // Which harnesses `deno task ai` renders for, where each one reads its config, and which model
 // each neutral tier means there. See README → "AI harness config".
 {
+  // Optional overlay directories for private skills and agents; missing paths are skipped.
+  "extraSources": ["~/sync/code/ai-harnesses-private"],
   "harnesses": {
     "claude": {
       "enabled": "auto",
