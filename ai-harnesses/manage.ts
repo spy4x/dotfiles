@@ -10,7 +10,7 @@
 // session on the machine before anyone reviewed it.
 
 import { join } from "jsr:@std/path@^1.0.0"
-import { apply, detect, loadConfig, plan } from "./engine.ts"
+import { apply, detect, loadConfig, plan, resolveHome } from "./engine.ts"
 import { loadSource } from "./source.ts"
 
 /** Plans every installed harness, then applies the plan or, with `--check`, only reports it. */
@@ -24,9 +24,13 @@ async function main(): Promise<void> {
   const dotGit = await Deno.lstat(join(root, `..`, `.git`)).catch(() => null)
   if (dotGit?.isFile && !check) throw new Error(`run from the main checkout, after the merge`)
 
-  const found = await detect(await loadConfig(join(root, `config.jsonc`)), Deno.env)
+  const config = await loadConfig(join(root, `config.jsonc`))
+  const extraRoots = (config.extraSources ?? []).map((spec) => resolveHome(spec, Deno.env))
+  const found = await detect(config, Deno.env)
   console.log(`Harnesses: ${found.map((t) => `${t.label} (${t.home})`).join(`, `) || `none`}`)
-  const pending = (await plan(await loadSource(root), found)).filter((op) => op.action !== `skip`)
+  const pending = (await plan(await loadSource(root, extraRoots), found)).filter((op) =>
+    op.action !== `skip`
+  )
   for (const op of pending) console.log(`[${op.action.toUpperCase()}] ${op.label} (${op.reason})`)
 
   if (check) {

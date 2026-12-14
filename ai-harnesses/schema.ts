@@ -97,6 +97,11 @@ const HarnessConfig = type({
 export type HarnessConfig = typeof HarnessConfig.infer
 
 export const Config = type({
+  /**
+   * Optional overlay source directories (e.g. a private repo), each using `$VAR|~/path` syntax.
+   * Missing directories are skipped; skills and agents from existing ones merge with the base tree.
+   */
+  "extraSources?": type(`string > 0`).array(),
   harnesses: {
     claude: HarnessConfig,
     codex: HarnessConfig,

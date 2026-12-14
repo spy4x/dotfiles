@@ -74,40 +74,62 @@ function parse<T>(
   }
 }
 
-/** Loads and validates the whole source tree rooted at `root`. */
-export async function loadSource(root: string): Promise<Source> {
+/**
+ * Loads and validates the source tree rooted at `root`, merging skills and agents from any
+ * existing overlay directories in `extraRoots`. Duplicate skill or agent names throw.
+ */
+export async function loadSource(root: string, extraRoots: string[] = []): Promise<Source> {
   const skills: Skill[] = []
-  for (const path of await listFiles(join(root, `skills`))) {
-    const rel = relative(join(root, `skills`), path)
-    const [dir, ...rest] = rel.split(`/`)
-    if (rest.join(`/`) !== `SKILL.md`) continue
-    const where = `skills/${rel}`
-    const { meta, body } = parse<SkillFrontmatter>(
-      await Deno.readTextFile(path),
-      SkillFrontmatter,
-      where,
-    )
-    if (meta.name !== dir) throw new Error(`${where}: name "${meta.name}" must match its directory`)
-    const files: SourceFile[] = []
-    for (const file of await listFiles(join(root, `skills`, dir))) {
-      const inner = relative(join(root, `skills`, dir), file)
-      if (inner !== `SKILL.md`) files.push({ path: inner, content: await Deno.readTextFile(file) })
-    }
-    skills.push({ meta, body, files })
-  }
-
+  const skillNames = new Set<string>()
   const agents: Agent[] = []
-  for (const path of await listFiles(join(root, `agents`))) {
-    const rel = relative(join(root, `agents`), path)
-    if (!rel.endsWith(`.md`) || rel.includes(`/`)) continue
-    const where = `agents/${rel}`
-    const { meta, body } = parse<AgentFrontmatter>(
-      await Deno.readTextFile(path),
-      AgentFrontmatter,
-      where,
-    )
-    if (`${meta.name}.md` !== rel) throw new Error(`${where}: name "${meta.name}" must match file`)
-    agents.push({ meta, body })
+  const agentNames = new Set<string>()
+
+  for (const sourceRoot of [root, ...extraRoots]) {
+    for (const path of await listFiles(join(sourceRoot, `skills`))) {
+      const rel = relative(join(sourceRoot, `skills`), path)
+      const [dir, ...rest] = rel.split(`/`)
+      if (rest.join(`/`) !== `SKILL.md`) continue
+      const where = `skills/${rel}`
+      const { meta, body } = parse<SkillFrontmatter>(
+        await Deno.readTextFile(path),
+        SkillFrontmatter,
+        where,
+      )
+      if (meta.name !== dir) {
+        throw new Error(`${where}: name "${meta.name}" must match its directory`)
+      }
+      if (skillNames.has(meta.name)) {
+        throw new Error(`${where}: duplicate skill "${meta.name}"`)
+      }
+      skillNames.add(meta.name)
+      const files: SourceFile[] = []
+      for (const file of await listFiles(join(sourceRoot, `skills`, dir))) {
+        const inner = relative(join(sourceRoot, `skills`, dir), file)
+        if (inner !== `SKILL.md`) {
+          files.push({ path: inner, content: await Deno.readTextFile(file) })
+        }
+      }
+      skills.push({ meta, body, files })
+    }
+
+    for (const path of await listFiles(join(sourceRoot, `agents`))) {
+      const rel = relative(join(sourceRoot, `agents`), path)
+      if (!rel.endsWith(`.md`) || rel.includes(`/`)) continue
+      const where = `agents/${rel}`
+      const { meta, body } = parse<AgentFrontmatter>(
+        await Deno.readTextFile(path),
+        AgentFrontmatter,
+        where,
+      )
+      if (`${meta.name}.md` !== rel) {
+        throw new Error(`${where}: name "${meta.name}" must match file`)
+      }
+      if (agentNames.has(meta.name)) {
+        throw new Error(`${where}: duplicate agent "${meta.name}"`)
+      }
+      agentNames.add(meta.name)
+      agents.push({ meta, body })
+    }
   }
   for (const agent of agents) {
     const from = agent.meta[`body-from`]
