@@ -168,18 +168,17 @@ Moving a server: adapters, then CI on other runtimes, then diff responses with t
 `Deno.test` and existing Fresh apps are exempt until moved (Fresh → `@spy4x/preact-server`); no
 new app starts on Fresh.
 
-**Build less.** Less code and fewer words for the same result, never fewer features: screens of
-hard-to-read code that a short implementation could replace, and long, vague descriptions, are the
-defect. First understand the problem. Then, before writing code, stop at the first step that holds:
+**Build less.** Less code and fewer words for the same result, never fewer features. Before writing
+code, stop at the first step that holds: (1) reuse what exists here or in shared libraries; (2) use
+the platform, `@std/*` or a kept dependency; (3) write the shortest readable code, with no unasked
+option, flag or layer. Deleting beats adding; descriptions stay short and concrete. Never trim
+validation at trust boundaries, data-loss error handling, security, accessibility, tests, docs or
+cleanup.
 
-1. Does it exist already, in this repo or in the shared libraries below? Reuse it.
-2. Does the platform, `@std/*` or an installed dependency the deps rule below keeps do it? Use it.
-3. Only then write the shortest code that stays clear and readable, with no option, flag, layer or
-   abstraction that neither the task nor these rules ask for. Deleting beats adding. Descriptions
-   (issues, PR bodies, docs, comments) follow the same rule: short, concrete, human-friendly.
-
-Never trim what the task or these rules require: input validation at trust boundaries, error
-handling that prevents data loss, security, accessibility, tests, docs and cleanup.
+**Modules.** Keep each module focused on one responsibility, grouped under its feature or service
+with subfolders for distinct concerns, small public entry points, and shared helpers at the
+narrowest scope that covers their callers — so files stay readable and parallel agents do not
+collide.
 
 **Deps: own the small, keep the huge.** Platform primitives first (`<dialog>`, `<details>`, `Intl`,
 `crypto`, `URL`, `structuredClone`), then `@std/*`. Write anything small and opinionated whose
