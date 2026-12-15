@@ -38,13 +38,21 @@ test(`refuses a reviewer on sonnet and allows one on opus`, () => {
   expect(spawnVerdict({ ...opusReviewer, model: `claude-opus-5-5` }).deny).toBeUndefined()
 })
 
-test(`refuses an implementer or a design reviewer on sonnet and allows them on opus`, () => {
-  for (const subagentType of [`implementer`, `implementer-xhigh`, `design-reviewer`]) {
+test(`refuses implementer-xhigh or a design reviewer on sonnet and allows them on opus`, () => {
+  for (const subagentType of [`implementer-xhigh`, `design-reviewer`]) {
     expect(spawnVerdict({ subagentType, model: `sonnet`, fork: false }).deny).toContain(`opus`)
     expect(spawnVerdict({ subagentType, model: `opus`, fork: false }).deny).toBeUndefined()
   }
   expect(spawnVerdict({ subagentType: `Explore`, model: `haiku`, fork: false }).deny)
     .toBeUndefined()
+})
+
+test(`allows implementer on sonnet or opus and refuses it on haiku`, () => {
+  for (const model of [`sonnet`, `claude-sonnet-5-5`, `opus`, `claude-opus-5-5`]) {
+    expect(spawnVerdict({ subagentType: `implementer`, model, fork: false }).deny).toBeUndefined()
+  }
+  expect(spawnVerdict({ subagentType: `implementer`, model: `haiku`, fork: false }).deny)
+    .toContain(`sonnet or opus`)
 })
 
 const WHERE = { cwd: `/home/u/code/worktrees/repo/fix/x`, home: `/home/u` }
