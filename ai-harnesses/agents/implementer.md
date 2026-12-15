@@ -81,8 +81,12 @@ Everything you read stays in your context, and every later call pays for it agai
   container follows the `tests` skill, "Test services": `docker run --rm` and
   `trap 'docker stop "$N"' EXIT`, never `docker rm` in a trap.
 - Edit and write files with the Edit and Write tools only, never from the shell: no heredoc,
-  `sed -i`, `perl -i` or `python3 -c`. Claude Code refuses some of these even in bypass mode, and
-  each costs a call all the same. The same change in many places is one Edit with `replace_all`.
+  `sed -i`, `perl -i`, `python3 -c` or `deno eval`. Claude Code refuses some of these even in
+  bypass mode, and each costs a call all the same. The same change in many places is one Edit with
+  `replace_all`.
+- Put a script of more than one line in a file you Write in your own scratch folder, and run it
+  with `deno run` and its permission flags: Claude Code refuses an inline `deno eval '…'` whose
+  quoting it cannot read. Loops in the shell follow "Shell pitfalls".
 - Pass changed files to a check through `xargs`, from the repository root, inside `ship.sh check`
   with `pipefail` so a failing step sets the reported exit code:
   `~/sync/code/dotfiles/tools/ship.sh check <folder>/fmt.log bash -o pipefail -c 'git diff
