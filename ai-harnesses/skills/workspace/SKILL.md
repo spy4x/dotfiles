@@ -123,6 +123,8 @@ is only behind, run `git merge --ff-only origin/main` in that checkout.
 
 - `CLOUDFLARE_API_TOKEN`: Cloudflare API, DNS edit on my zones.
 - `HETZNER_CLOUD_API_TOKEN`: Hetzner Cloud API and `hcloud`.
+- `GCP_PROJECT_ID`, `GCP_BILLING_ACCOUNT_ID`, `GCP_SERVICE_ACCOUNT_JSON_B64`: Google Cloud project,
+  billing account, and base64-encoded service account JSON key for `gcloud` and Google Cloud APIs.
 - `UMAMI_API_TOKEN`, `UMAMI_URL`: my self-hosted Umami, `https://stats.antonshubin.com` (homelab).
 - `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`: Docker Hub login and push.
 - `JSR_TOKEN`: `deno publish` to JSR.
