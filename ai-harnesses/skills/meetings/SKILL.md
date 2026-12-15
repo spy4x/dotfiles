@@ -61,11 +61,12 @@ Whenever I ask to evaluate how a call went or share a transcript, run the full d
 automatically without waiting for me to repeat these steps:
 
 1. **Outcome-first psychological debrief (`psychologist`).** Spawn the `psychologist` subagent on
-   the transcript plus relationship context (`people/`, `directions/`, `profile.md`, `personal.md`,
-   recent messages). Require the debrief to:
+   the transcript plus relationship context (`~/sync/code/ai-memory/people/`,
+   `~/sync/code/ai-memory/directions/`, `profile.md`, `personal.md`, recent messages). Require the
+   debrief to:
    - **Lead with the Objective Outcome Scoreboard** — what the other person actually _did_ or
      granted (revealed behavior, scope/trust signals, wins) before listing any slips, so
-     concentrated critique never creates an availability illusion or `"everything is bad"` spiral.
+     concentrated critique never creates an availability illusion or "everything is bad" spiral.
    - **Evaluate relationship stage and perception** of my work or standing.
    - **Rank real execution slips honestly** with concrete spoken fixes (separating fixable system,
      sleep, or preflight bugs from personal/identity verdicts), and explicitly reality-test any
@@ -79,5 +80,6 @@ automatically without waiting for me to repeat these steps:
    client's `communication/` files (`call-YYYY-MM-DD.md`, `raw/`, `promises-and-questions.md`,
    `plan.md`, `drafts.md`), and present ready-to-send follow-up messages in the recommended send
    order.
-4. **Codify durable improvements.** Propose or implement reusable global/project rules, skills, or
-   machine checks for any repeated slip exposed on the call ("Rules about rules").
+4. **Codify durable improvements.** Turn any repeated artifact or code slip exposed on the call into
+   a machine check rather than more prose whenever a machine can check it, and propose or implement
+   reusable global/project rule or skill updates for the rest ("Rules about rules").
