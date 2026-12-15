@@ -55,11 +55,31 @@ Always remind me in chat before the call to watch my sleep window, the clock, an
   - **Peer code audits:** when reviewing another developer's code, critique failure modes, test
     gaps, and architecture with zero adjectives about the person.
 
-## 3. After the call (debrief)
+## 3. After the call (automatic full debrief)
 
-1. **Psychological debrief.** Spawn `psychologist` on the transcript to evaluate relationship stage,
-   what landed well, and my ranked slips with concrete spoken fixes.
-2. **Update records.** Log the call and update promises, answered/open questions, plan, and Slack
-   or email follow-up drafts in `people/` (`people` skill) and the client's `communication/` files.
-3. **Codify fixes.** Turn any repeated artifact or code slip exposed on the call into a machine
-   check rather than more prose ("Rules about rules").
+Whenever I ask to evaluate how a call went or share a transcript, run the full debrief
+automatically without waiting for me to repeat these steps:
+
+1. **Outcome-first psychological debrief (`psychologist`).** Spawn the `psychologist` subagent on
+   the transcript plus relationship context (`~/sync/code/ai-memory/people/`,
+   `~/sync/code/ai-memory/directions/`, `profile.md`, `personal.md`, recent messages). Require the
+   debrief to:
+   - **Lead with the Objective Outcome Scoreboard** — what the other person actually _did_ or
+     granted (revealed behavior, scope/trust signals, wins) before listing any slips, so
+     concentrated critique never creates an availability illusion or "everything is bad" spiral.
+   - **Evaluate relationship stage and perception** of my work or standing.
+   - **Rank real execution slips honestly** with concrete spoken fixes (separating fixable system,
+     sleep, or preflight bugs from personal/identity verdicts), and explicitly reality-test any
+     verbal stumble against how much it actually mattered to the other person.
+   - **Guard against overthinking and spiraling** with a warm, grounded recalibration whenever the
+     debrief surfaces heavy self-criticism or multiple slips.
+2. **Technical and commitment review.** Extract every technical priority, gap, bug, promise, and
+   unanswered question from the transcript, give candid technical feedback, and outline the next
+   plan.
+3. **Update records and follow-up drafts.** Log the call in `people/` (`people` skill) and the
+   client's `communication/` files (`call-YYYY-MM-DD.md`, `raw/`, `promises-and-questions.md`,
+   `plan.md`, `drafts.md`), and present ready-to-send follow-up messages in the recommended send
+   order.
+4. **Codify durable improvements.** Turn any repeated artifact or code slip exposed on the call into
+   a machine check rather than more prose whenever a machine can check it, and propose or implement
+   reusable global/project rule or skill updates for the rest ("Rules about rules").
