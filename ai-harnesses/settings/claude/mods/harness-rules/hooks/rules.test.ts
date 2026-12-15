@@ -55,6 +55,33 @@ test(`allows implementer on sonnet or opus and refuses it on haiku`, () => {
     .toContain(`sonnet or opus`)
 })
 
+test(`refuses an article or blog-post implementer on sonnet and allows it on opus`, () => {
+  for (
+    const fields of [
+      { description: `Write blog post #788`, prompt: `Draft the post.` },
+      { description: `Implement #787`, prompt: `Load the \`blog-post\` skill and write the post.` },
+      { description: `Create the article for /blog/foo`, prompt: `Work in worktree.` },
+    ]
+  ) {
+    expect(
+      spawnVerdict({ subagentType: `implementer`, model: `sonnet`, fork: false, ...fields }).deny,
+    ).toContain(`opus`)
+    expect(
+      spawnVerdict({ subagentType: `implementer`, model: `opus`, fork: false, ...fields }).deny,
+    ).toBeUndefined()
+  }
+  // Routine code fix mentioning blog route stays allowed on sonnet.
+  expect(
+    spawnVerdict({
+      subagentType: `implementer`,
+      model: `sonnet`,
+      fork: false,
+      description: `Fix broken CSS padding on /blog index`,
+      prompt: `Update styles.css in worktree.`,
+    }).deny,
+  ).toBeUndefined()
+})
+
 const WHERE = { cwd: `/home/u/code/worktrees/repo/fix/x`, home: `/home/u` }
 
 test(`refuses a recursive rm of a variable path, sudo or not`, () => {

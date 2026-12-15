@@ -424,8 +424,10 @@ why.
 
 # Marketing
 
-Anything put out, written or sent in my name: load the `owner-voice` skill first. The weekly post,
-video and Short, or a finding worth sharing: the `weekly-content` skill.
+Anything put out, written or sent in my name: load the `owner-voice` skill first. Write every
+article or blog post (`blog-post` skill) on a reviewer-tier model — Claude Opus (`opus`) when
+available for that account, else the harness's reviewer model, never `sonnet` or `flash`. The
+weekly post, video and Short, or a finding worth sharing: the `weekly-content` skill.
 
 # Issues and reports
 

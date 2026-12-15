@@ -16,6 +16,8 @@ export interface Spawn {
   readonly subagentType: string
   readonly model?: string
   readonly fork: boolean
+  readonly description?: string
+  readonly prompt?: string
 }
 
 /** Agent types that run on Opus only (global CLAUDE.md, "Subagents"). */
@@ -24,10 +26,14 @@ const OPUS_ONLY = new Set([`implementer-xhigh`, `reviewer`, `design-reviewer`])
 /** Agent types that run on Sonnet or Opus (global CLAUDE.md, "Subagents"). */
 const OPUS_OR_SONNET = new Set([`implementer`])
 
+/** Matches an implementer brief or description that writes or translates an article or blog post. */
+const ARTICLE_SPAWN_RE =
+  /\bblog-post\b|\b(?:write|draft|create|translate)\b[^.\n]{0,60}\b(?:blog\s+post|article|changelog\s+post|question\s+page)s?\b/i
+
 /**
  * Judges a subagent spawn. A fork never starts: it copies the whole conversation. Every other
- * spawn must name its model; implementer runs on Sonnet or Opus, and escalations and reviewers
- * run on Opus.
+ * spawn must name its model; implementer runs on Sonnet or Opus (Opus only when writing an article
+ * or blog post), and escalations and reviewers run on Opus.
  */
 export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.fork) {
@@ -39,8 +45,8 @@ export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.model === undefined) {
     return {
       deny: `Pass \`model\` on every Agent call: an omitted one inherits the lead's model. ` +
-        `Search and inventory: haiku; implementer: sonnet (or opus for strong exceptions); ` +
-        `escalations and reviewers: opus.`,
+        `Search and inventory: haiku; implementer: sonnet (or opus for articles and strong ` +
+        `exceptions); escalations and reviewers: opus.`,
     }
   }
   if (OPUS_ONLY.has(spawn.subagentType) && !spawn.model.includes(`opus`)) {
@@ -49,13 +55,20 @@ export function spawnVerdict(spawn: Spawn): Verdict {
         `and reviewers run on opus).`,
     }
   }
-  if (
-    OPUS_OR_SONNET.has(spawn.subagentType) &&
-    !spawn.model.includes(`opus`) &&
-    !spawn.model.includes(`sonnet`)
-  ) {
-    return {
-      deny: `${spawn.subagentType} runs on sonnet or opus (global CLAUDE.md, "Subagents").`,
+  if (OPUS_OR_SONNET.has(spawn.subagentType)) {
+    if (
+      ARTICLE_SPAWN_RE.test(`${spawn.description ?? ``}\n${spawn.prompt ?? ``}`) &&
+      !spawn.model.includes(`opus`)
+    ) {
+      return {
+        deny: `Article and blog-post creation runs on opus (global CLAUDE.md, "Marketing", and ` +
+          `the blog-post skill: never sonnet or haiku).`,
+      }
+    }
+    if (!spawn.model.includes(`opus`) && !spawn.model.includes(`sonnet`)) {
+      return {
+        deny: `${spawn.subagentType} runs on sonnet or opus (global CLAUDE.md, "Subagents").`,
+      }
     }
   }
   return ALLOW

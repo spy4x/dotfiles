@@ -12,6 +12,15 @@ them) are in that repo's `AGENTS.md` and the docs it names; where they differ fr
 repo wins for its mechanics, never for the values. The most complete example is antonshubin.com
 (`docs/publishing.md`, `docs/voice.md`).
 
+## Model
+
+Write, rewrite and translate every post, article, changelog post or question page on a
+reviewer-level (`strong`) model — preferably **Claude Opus** (`opus`) whenever a Claude account is
+available for that repository, else the harness's reviewer-tier model (`pro` / Gemini 4 Neon in
+Antigravity, `gpt-6.3-astra` in Codex) when Claude Opus is unavailable or out of quota. Never
+delegate article writing to a `standard`- or `cheap`-tier model (`sonnet`, `flash` / Hydrogen,
+`haiku`, `gpt-6.1-terra`).
+
 ## 1. Propose in chat, then file
 
 A post starts when the owner asks for one, or when a change lands that a reader would care about: a
