@@ -28,8 +28,8 @@
       "tiers": {
         "cheap": "gpt-6.1-terra",
         "standard": "gpt-6.2-sol",
-        "strong": "gpt-6.2-sol",
-        "strongest": "gpt-6.2-sol"
+        "strong": "gpt-6.3-astra",
+        "strongest": "gpt-6.3-astra"
       }
     },
     // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`, while `agy`'s

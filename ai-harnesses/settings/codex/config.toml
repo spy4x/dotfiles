@@ -3,9 +3,9 @@
 
 # Like Claude Code here: the strong model at medium effort (global rules, "Effort"). Agent roles
 # take their model from the tiers in config.jsonc.
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
-review_model = "gpt-6.2-sol"
+review_model = "gpt-6.3-astra"
 
 # Like Claude Code's bypassPermissions: no approval prompts and no sandbox. Codex enforces
 # deny-read rules only in its sandbox, so the twin of Claude Code's `Read(//**/.age/**)` is the
