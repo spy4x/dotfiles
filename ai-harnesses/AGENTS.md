@@ -393,8 +393,8 @@ and integrate, not implement. Small or cross-cutting change → do it yourself: 
 than the edit, and a subagent lacks the context that makes it safe.
 
 **Models.** In Codex, use GPT-6.3 Astra for the lead and all subagents except search and inventory
-(GPT-6.1 Terra). Every `Agent` call and `agent-run start` passes `model` to avoid inheriting the
-lead's tier. Claude Code uses `opus` (Opus 5.5) except search/inventory (`haiku`).
+(GPT-6.1 Terra). Every `Agent` call and `agent-run start` passes `model` to avoid
+inheriting the lead's tier. Claude Code uses `opus` (Opus 5.5) except search/inventory (`haiku`).
 `fable` is paused until I re-enable it. A `haiku` brief names one directory or one question; an
 inventory of a whole repo gets one `haiku` agent per top-level directory, and the lead merges
 their lists. The escalation round, and the trials behind these choices: the `wave` skill, "Models
