@@ -1,0 +1,10 @@
+# Runs hcloud-reaper.service every 10 minutes, and 2 minutes after boot. Setup: docs/hcloud-reaper.md.
+[Unit]
+Description=Delete expired temporary Hetzner Cloud servers every 10 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

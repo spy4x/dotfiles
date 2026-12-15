@@ -86,6 +86,9 @@ How the rendering works, the file layout per harness and how to write a skill or
 - **Nightly Docker prune.** [`tools/docker-prune.sh`](docs/docker-prune.md) removes unused
   anonymous Docker volumes and custom networks older than a day, and unused build cache older than
   a week, keeping named volumes and everything containers use.
+- **Temporary Hetzner servers.** [`tools/hcloud-reaper.sh`](docs/hcloud-reaper.md) deletes a
+  rented server labelled `purpose=ci-burst` or `temporary=true` once its `expires` label passes,
+  even when the session that rented it died.
 - **Config in home.** tmux, Neovim, Zsh and the prompt are [symlinked](docs/sync.md) from this
   repository.
 - **Limits for many agents.** [`system/`](docs/host-limits.md) raises inotify instances and zram
