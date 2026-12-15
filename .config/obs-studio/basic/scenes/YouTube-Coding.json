@@ -189,7 +189,7 @@
                 "source_type": 1,
                 "show_cursor": true,
                 "pipewire_source_id": 0,
-                "RestoreToken": "mKfDpL9WYQ_LvmRy5tM1rw"
+                "RestoreToken": "6F_7tewY_8RG4k1k6ShWMQ"
             },
             "mixers": 0,
             "sync": 0,
@@ -323,21 +323,15 @@
                         "crop_bottom": 0,
                         "id": 1,
                         "group_item_backup": true,
-                        "pos": {
-                            "x": 3175.0,
-                            "y": 1345.0
-                        },
-                        "pos_rel": {
-                            "x": 1.1620370149612427,
-                            "y": 0.24537038803100586
-                        },
+                        "pos": {},
+                        "pos_rel": {},
                         "scale": {
                             "x": 1.0,
                             "y": 1.0
                         },
                         "scale_rel": {
-                            "x": 1.0160000324249268,
-                            "y": 1.0160000324249268
+                            "x": 0.0,
+                            "y": 0.0
                         },
                         "bounds": {
                             "x": 0.0,
@@ -691,8 +685,8 @@
             "name": "CameraOnly"
         }
     ],
-    "current_scene": "CodingScene",
-    "current_program_scene": "CodingScene",
+    "current_scene": "CameraOnly",
+    "current_program_scene": "CameraOnly",
     "canvases": [],
     "current_transition": "Fade",
     "transition_duration": 300,
