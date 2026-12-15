@@ -33,7 +33,8 @@ repositories and delete prose that a check could replace. So in a clone and in c
   script, how credentials are read, or what data an image or Git holds gets its own small pull
   request, never a ride with feature work, so a founder can review it in a minute. Its body has
   four parts: Risk, Fix, Compatibility, and Checks with each command run and its result. Where
-  `.github/CODEOWNERS` names the founders, that pull request waits for their review.
+  `.github/CODEOWNERS` names the founders, post a two-line summary with the link in Slack instead
+  of requesting GitHub reviews, and wait for their merge.
 - **Never widen what CI may do.** Add no permission, trigger, secret, network destination, or
   action or image that is not pinned to a commit or a digest. A task that needs one → ask me
   first: it changes a service that belongs to someone else (`AGENTS.md`, "Autonomy").

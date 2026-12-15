@@ -215,7 +215,8 @@ answering about it, read its `AGENTS.md` at the root. The list of projects, the 
 the self-hosted services and the account-wide tokens: the `workspace` skill.
 
 Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
-repo owns. Work on an Epsilab clone or its epsilab-reports page → the `clones` skill.
+repo owns. Work on an Epsilab clone or its epsilab-reports page → the `clones` skill. Preparing or
+debriefing a call or meeting (time-watch + `psychologist` prep) → the `meetings` skill.
 
 # Session bootstrap
 
