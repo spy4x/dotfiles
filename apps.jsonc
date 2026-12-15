@@ -272,6 +272,12 @@
     "postInstallCommands": ["bash tools/install-chatgpt.sh"],
     "architectures": ["x86_64", "aarch64"]
   },
+  // Google Antigravity desktop app from Google's tarball. It does not update itself: bump VERSION in the script.
+  {
+    "name": "Antigravity",
+    "postInstallCommands": ["bash tools/install-antigravity.sh"],
+    "architectures": ["x86_64", "aarch64"]
+  },
   // Codex CLI. npm globals go to ~/.npm-global, which .zshenv puts on PATH.
   {
     "name": "Codex CLI",
