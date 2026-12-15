@@ -170,6 +170,53 @@ Deno.test(`claude-worker launches claude -p with defaults and optional effort`, 
   })
 })
 
+Deno.test(`claude-worker runs claude-as on the account --account names`, async () => {
+  await withFakeBin(async (dir, binDir, logPath) => {
+    const prompt = join(dir, `brief.md`)
+    await Deno.writeTextFile(prompt, `Fix it`)
+
+    const res = await runScript(
+      CLAUDE_SCRIPT,
+      [`--account`, `neatsoft`, `--log-dir`, join(dir, `logs`), `w1`, `opus`, dir, prompt],
+      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+    )
+    assertEquals(res.code, 0, res.stderr)
+    const calls = await Deno.readTextFile(logPath)
+    assertStringIncludes(calls, `claude-as neatsoft -p --dangerously-skip-permissions --model opus`)
+  })
+})
+
+Deno.test(`agent-worker refuses --account for a harness other than claude`, async () => {
+  await withFakeBin(async (dir, binDir) => {
+    const prompt = join(dir, `brief.md`)
+    await Deno.writeTextFile(prompt, `Fix it`)
+
+    const res = await runScript(
+      CLAUDE_SCRIPT,
+      [`--harness`, `codex`, `--account`, `neatsoft`, `w1`, `gpt`, dir, prompt],
+      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+    )
+    assertEquals(res.code, 2)
+    assertStringIncludes(res.stderr, `works only with --harness claude`)
+  })
+})
+
+Deno.test(`claude-worker refuses an account name that is no claude-as profile`, async () => {
+  await withFakeBin(async (dir, binDir, logPath) => {
+    const prompt = join(dir, `brief.md`)
+    await Deno.writeTextFile(prompt, `Fix it`)
+
+    const res = await runScript(
+      CLAUDE_SCRIPT,
+      [`--account`, `x;touch y`, `w1`, `opus`, dir, prompt],
+      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+    )
+    assertEquals(res.code, 2)
+    assertStringIncludes(res.stderr, `Invalid --account`)
+    assertEquals(await Deno.readTextFile(logPath).catch(() => ``), ``)
+  })
+})
+
 Deno.test(`codex-worker writes last message to txt and clears stale logs on failure`, async () => {
   await withFakeBin(async (dir, binDir) => {
     await installExecSystemdRun(binDir)

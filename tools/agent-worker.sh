@@ -15,6 +15,8 @@ systemd user unit with memory, runtime, and cgroup-cleanup caps.
 Options:
   --harness <name>        Worker harness: agy, codex, or claude (default: agy)
   --effort <level>        Reasoning effort for codex or claude (e.g. low, medium, high)
+  --account <profile>     Claude account to run on, through claude-as (claude only;
+                          default: the plain `claude` login)
   --unit-prefix <prefix>  Systemd unit prefix (default: <harness>)
   --runtime <seconds>     Hard unit deadline in seconds, >= 120 (default: 3600)
   --memory <limit>        systemd MemoryMax limit (default: 6G)
@@ -31,11 +33,13 @@ Examples:
   agy-worker.sh --unit-prefix docs fix-auth gemini-4-neon-high /path/to/wt brief.md
   codex-worker.sh --effort medium lane1 gpt-6.2-sol /path/to/wt brief.md
   claude-worker.sh --effort high rev-42 opus /path/to/wt rev.md
+  claude-worker.sh --account neatsoft fix-12 opus /path/to/wt brief.md
 EOF
 }
 
 HARNESS="agy"
 EFFORT=""
+ACCOUNT=""
 UNIT_PREFIX=""
 RUNTIME_SEC=3600
 MEMORY_MAX="6G"
@@ -46,6 +50,11 @@ while [ "$#" -gt 0 ]; do
     --harness)
       [ "$#" -ge 2 ] || { echo "Missing value for --harness" >&2; exit 2; }
       HARNESS=$2
+      shift 2
+      ;;
+    --account)
+      [ "$#" -ge 2 ] || { echo "Missing value for --account" >&2; exit 2; }
+      ACCOUNT=$2
       shift 2
       ;;
     --effort)
@@ -154,6 +163,17 @@ if ! [[ "$MEMORY_MAX" =~ ^[1-9][0-9]*([KMGTP]|%)?$ ]]; then
   exit 2
 fi
 
+if [ -n "$ACCOUNT" ]; then
+  if [ "$HARNESS" != claude ]; then
+    echo "--account works only with --harness claude" >&2
+    exit 2
+  fi
+  if ! [[ "$ACCOUNT" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+    echo "Invalid --account: $ACCOUNT (expected a claude-as profile name)" >&2
+    exit 2
+  fi
+fi
+
 if [ ! -d "$WORKDIR" ]; then
   echo "Working directory not found: $WORKDIR" >&2
   exit 1
@@ -201,12 +221,14 @@ case "$HARNESS" in
     ;;
   claude)
     DESC="Claude worker: ${UNIT} (${MODEL})"
+    CLAUDE_CMD=claude
+    [ -z "$ACCOUNT" ] || CLAUDE_CMD="claude-as $(printf %q "$ACCOUNT")"
     EFFORT_FLAG=""
     if [ -n "$EFFORT" ]; then
       Q_EFFORT=$(printf %q "$EFFORT")
       EFFORT_FLAG=" --effort ${Q_EFFORT}"
     fi
-    CMD=": >${Q_JSON}; : >${Q_ERR}; : >${Q_TXT}; cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} claude -p --dangerously-skip-permissions --model ${Q_MODEL}${EFFORT_FLAG} --output-format json <${Q_PROMPT} >${Q_JSON} 2>${Q_ERR}; RC=\$?; jq -jr 'if type == \"object\" and (.result | type) == \"string\" then .result else \"\" end' ${Q_JSON} >${Q_TXT} 2>/dev/null || : >${Q_TXT}; exit \$RC"
+    CMD=": >${Q_JSON}; : >${Q_ERR}; : >${Q_TXT}; cd ${Q_WORKDIR} && timeout ${INNER_TIMEOUT} ${CLAUDE_CMD} -p --dangerously-skip-permissions --model ${Q_MODEL}${EFFORT_FLAG} --output-format json <${Q_PROMPT} >${Q_JSON} 2>${Q_ERR}; RC=\$?; jq -jr 'if type == \"object\" and (.result | type) == \"string\" then .result else \"\" end' ${Q_JSON} >${Q_TXT} 2>/dev/null || : >${Q_TXT}; exit \$RC"
     ;;
 esac
 
