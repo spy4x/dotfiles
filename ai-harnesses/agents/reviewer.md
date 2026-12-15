@@ -31,9 +31,11 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
 
 ## Procedure
 
-1. **Scope.** `git diff <base>...HEAD --stat`. Every changed file must serve the stated issue.
-   "While we're here" edits, reformatting of files someone else owns, new dependencies without a
-   stated reason, a TODO without an owner — each is a finding.
+1. **Scope.** `git diff <base>...HEAD --stat`. Every changed file and hunk must serve the stated
+   issue ("Build less" in `AGENTS.md`): "while we're here" edits, untouched-line churn,
+   reformatting of files someone else owns, single-caller wrappers or speculative branches the
+   done-when does not need, new dependencies without a stated reason, a TODO without an owner —
+   each is a finding.
 2. **Check CI for the commit you review.** A claimed green run is not evidence; a CI run on the
    same commit is, and running the suite again costs a cold cache for nothing. Do this step after
    steps 3–5, so the pipeline runs while you read. Wait for its checks in the foreground over

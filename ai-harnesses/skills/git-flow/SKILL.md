@@ -53,6 +53,11 @@ dropped → remove the label.
 
 ## Reviewer gate
 
+Prefer a cross-vendor reviewer (for example, Claude or Codex reviewing a Gemini diff, or Gemini or
+Codex reviewing a Claude diff) whenever a second provider is signed in and allowed for that
+repository's account (`ai-memory/experiments/agy-vs-claude/`): same-family reviewers share blind
+spots and favour their own family's style. Never cross personal and client accounts to do so.
+
 Every decision the done-when names that a test guards needs one `Mutation:` line in the PR body; a
 decision no test guards needs none. A missing one goes back to the implementer before any reviewer
 is spent. Whether a change needs a security review is

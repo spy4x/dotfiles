@@ -321,6 +321,38 @@ Deno.test(`the psychologist agent runs at medium effort`, async () => {
   )
 })
 
+Deno.test(`implementer renders on standard trial models while escalations and reviewers stay strong`, async () => {
+  const source = await loadSource(ROOT)
+  const config = await loadConfig(join(ROOT, `config.jsonc`))
+  const claudeFiles = ADAPTERS.claude.render(source, config.harnesses.claude)
+  const agyFiles = ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+  const codexFiles = ADAPTERS.codex.render(source, config.harnesses.codex)
+
+  const find = (files: { path: string; content: string }[], path: string) =>
+    files.find((f) => f.path === path)?.content ?? ``
+
+  assert(find(claudeFiles, `agents/implementer.md`).includes(`\nmodel: sonnet\n`))
+  assert(find(agyFiles, `agents/implementer.md`).includes(`\nmodel: flash\n`))
+  assert(find(codexFiles, `agents/implementer.toml`).includes(`model = "gpt-6.3-astra"`))
+
+  for (const claudeStrong of [`implementer-xhigh`, `reviewer`, `design-reviewer`]) {
+    assert(
+      find(claudeFiles, `agents/${claudeStrong}.md`).includes(`\nmodel: opus\n`),
+      `claude ${claudeStrong} must stay on opus`,
+    )
+  }
+  for (const sharedStrong of [`reviewer`, `design-reviewer`]) {
+    assert(
+      find(codexFiles, `agents/${sharedStrong}.toml`).includes(`model = "gpt-6.3-astra"`),
+      `codex ${sharedStrong} must stay on gpt-6.3-astra`,
+    )
+    assert(
+      find(agyFiles, `agents/${sharedStrong}.md`).includes(`\nmodel: pro\n`),
+      `antigravity ${sharedStrong} must stay on pro (Neon)`,
+    )
+  }
+})
+
 /** Antigravity cuts each rules file after this many bytes, on a line boundary, and says nothing. */
 const ANTIGRAVITY_RULES_FILE_MAX_BYTES = 24_000
 

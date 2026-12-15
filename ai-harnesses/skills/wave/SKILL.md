@@ -79,6 +79,14 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   and leaves nothing running.
 - The brief names the files and the line ranges the lane needs, so the agent reads those parts
   instead of searching whole files for them.
+- Pre-digest what a strong lead sees so a `standard`-tier implementer does not guess:
+  1. **Edge cases and invariants** — boundary inputs, error/empty states, auth/CSP/escaping or
+     status-page paths, and what must keep holding.
+  2. **Callers and side-effects** — every caller or shared state the change touches, ordering or
+     idempotency risks, and migrations or lockfiles affected.
+  3. **Reuse and non-goals** — exact helpers/components from `ts-libs`, `preact-components` or the
+     repo to call, and what NOT to add (no extra wrappers, flags, exports or refactors outside the
+     done-when).
 - The brief names the e2e specs the lane runs: those for the screens and routes it changed, never
   the whole suite. CI runs the whole suite, and parallel full runs on one machine time out and get
   rerun.
@@ -91,9 +99,14 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Models and effort
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
-- Use the global "Subagents" model for implementation, fixes and reviews in each harness.
-  The trials behind that:
-  `~/sync/code/ai-memory/experiments/` (`model-comparison/`, `sonnet55-*.md`).
+- Use the global "Subagents" model for implementation, fixes and reviews in each harness. From
+  `2026-12-15` to `2026-12-22`, default `implementer` (`medium`) runs on `Gemini 4 Hydrogen`
+  (`flash`) in Antigravity and `Claude Sonnet 5.5` (`sonnet`) in Claude Code with the enriched
+  briefs above, except `spy4x/preact-components` and lanes needing a security review ("Reviewer
+  gate" in the `git-flow` skill), which pass `pro` (`Neon`) or `opus` (`Opus 5.5`). Evaluate
+  `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`
+  (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
+  `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
   tokens a Haiku 5.5 call costs five times as much
   (`~/sync/code/ai-memory/experiments/haiku55-and-mods.md`).

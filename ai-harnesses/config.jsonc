@@ -11,10 +11,10 @@
       "merge": ["settings.json"],
       // User-scope MCP servers live here, not in the home. A running Claude Code rewrites it.
       "mcpFile": "$CLAUDE_CONFIG_DIR/.claude.json|~/.claude.json",
-      // `strongest` is `fable` while Fable is the best model. Fable 5.1 is paused: Opus 5.5
+      // `strongest` is `fable` while Fable is the best model. Fable 5.1/5.2 is paused: Opus 5.5
       // matches it, faster and cheaper. Set it back to `fable` when the owner re-enables it.
-      // `standard` is `opus` too: Opus 5.5 costs about half what Sonnet 5 does per changed line.
-      "tiers": { "cheap": "haiku", "standard": "opus", "strong": "opus", "strongest": "opus" }
+      // `standard` is `sonnet` for the 2026-12-15..2026-12-22 enriched-brief implementer trial.
+      "tiers": { "cheap": "haiku", "standard": "sonnet", "strong": "opus", "strongest": "opus" }
     },
     // `~/.codex` for `codex login` in a shell, plus one home per ringmaster account
     // (`CODEX_HOME=~/.config/codex-<account>`), each rendered on its own. A set `$CODEX_HOME` is
@@ -27,23 +27,23 @@
       "merge": ["config.toml", "hooks.json"],
       "tiers": {
         "cheap": "gpt-6.1-terra",
-        "standard": "gpt-6.2-sol",
+        "standard": "gpt-6.3-astra",
         "strong": "gpt-6.3-astra",
         "strongest": "gpt-6.3-astra"
       }
     },
     // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`, while `agy`'s
-    // own settings live in `~/.gemini/antigravity-cli/settings.json`. The tiers match ringmaster's:
-    // Claude's haiku runs on Flash, sonnet and opus on Pro. `hooks.json` is merged so ringmaster's
-    // own hook entry there survives, and `settings.json` is merged so CLI-managed keys
-    // (`trustedWorkspaces`, `model`) survive.
+    // own settings live in `~/.gemini/antigravity-cli/settings.json`. `flash` is Gemini 4 Hydrogen
+    // and `pro` is Gemini 4 Neon (Carbon is never an implementer). `standard` is `flash` for the
+    // 2026-12-15..2026-12-22 enriched-brief implementer trial. `hooks.json` and `settings.json` are
+    // merged so ringmaster's hook entry and CLI-managed keys (`trustedWorkspaces`, `model`) survive.
     "antigravity": {
       "enabled": "auto",
       "home": "~/.gemini/config",
       "bin": "agy",
       "merge": ["hooks.json", "settings.json"],
       "settingsFile": "~/.gemini/antigravity-cli/settings.json",
-      "tiers": { "cheap": "flash", "standard": "pro", "strong": "pro", "strongest": "pro" }
+      "tiers": { "cheap": "flash", "standard": "flash", "strong": "pro", "strongest": "pro" }
     }
   }
 }

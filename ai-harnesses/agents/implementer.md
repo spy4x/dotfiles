@@ -2,7 +2,7 @@
 name: implementer
 description: Implements one fully-briefed, file-disjoint unit of work inside a worktree the lead already created. Use for volume work split into parallel units (one package/directory each). Not for cross-cutting changes or anything that needs the lead's conversation context.
 mode: subagent
-tier: strong
+tier: standard
 effort: medium
 harness:
   claude:
@@ -36,6 +36,11 @@ explore the repo to guess them.
   paid for on every later turn.
 - Match the surrounding code. Port behaviour, not dependencies; platform primitives and `@std/*`
   before anything new. A new dependency needs a reason in the PR body.
+- Write surgical diffs (`AGENTS.md`, "Build less"). Add no single-caller wrapper, speculative
+  branch, fallback for an impossible state, or unasked option, export or config knob, and leave
+  untouched lines alone. Cover every edge case, invariant and caller side-effect your brief names
+  with a focused test, and re-read your full `git diff` before `ship.sh pr` to cut every line the
+  done-when does not need.
 - Tests are behaviour-named, deterministic, colocated. A test that can silently skip must fail
   loudly instead.
 - Stuck on an ambiguity → decide, write the decision and its reason into the PR body, keep going.

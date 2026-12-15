@@ -19,11 +19,15 @@ export interface Spawn {
 }
 
 /** Agent types that run on Opus only (global CLAUDE.md, "Subagents"). */
-const OPUS_ONLY = new Set([`implementer`, `implementer-xhigh`, `reviewer`, `design-reviewer`])
+const OPUS_ONLY = new Set([`implementer-xhigh`, `reviewer`, `design-reviewer`])
+
+/** Agent types that run on Sonnet or Opus (global CLAUDE.md, "Subagents"). */
+const OPUS_OR_SONNET = new Set([`implementer`])
 
 /**
  * Judges a subagent spawn. A fork never starts: it copies the whole conversation. Every other
- * spawn must name its model, and implementers and reviewers must run on Opus.
+ * spawn must name its model; implementer runs on Sonnet or Opus, and escalations and reviewers
+ * run on Opus.
  */
 export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.fork) {
@@ -35,14 +39,23 @@ export function spawnVerdict(spawn: Spawn): Verdict {
   if (spawn.model === undefined) {
     return {
       deny: `Pass \`model\` on every Agent call: an omitted one inherits the lead's model. ` +
-        `Search and inventory: haiku. Everything else, implementers and reviewers ` +
-        `included: opus.`,
+        `Search and inventory: haiku; implementer: sonnet (or opus for strong exceptions); ` +
+        `escalations and reviewers: opus.`,
     }
   }
   if (OPUS_ONLY.has(spawn.subagentType) && !spawn.model.includes(`opus`)) {
     return {
-      deny: `${spawn.subagentType} runs on opus (global CLAUDE.md, "Subagents": implementers ` +
+      deny: `${spawn.subagentType} runs on opus (global CLAUDE.md, "Subagents": escalations ` +
         `and reviewers run on opus).`,
+    }
+  }
+  if (
+    OPUS_OR_SONNET.has(spawn.subagentType) &&
+    !spawn.model.includes(`opus`) &&
+    !spawn.model.includes(`sonnet`)
+  ) {
+    return {
+      deny: `${spawn.subagentType} runs on sonnet or opus (global CLAUDE.md, "Subagents").`,
     }
   }
   return ALLOW
