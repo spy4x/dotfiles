@@ -29,10 +29,14 @@ Part of the global rules (`AGENTS.md`, "Projects and memory"); they bind as if w
    communication folder (or scratch notes when no client folder exists), and print the 20-line Live
    Call Card directly in chat so I can keep it next to the video window.
 
-## 2. Pre-call readiness and time-watch reminder
+## 2. Pre-call readiness, bedtime, and time-watch reminder
 
-Always remind me in chat before the call to watch the clock and check these gates:
+Always remind me in chat before the call to watch my sleep window, the clock, and these gates:
 
+- **T-9h bedtime reminder:** Whenever preparing for an upcoming morning or scheduled meeting,
+  compute `call_start - 9 hours` in my local time, explicitly remind me in chat to go to bed 9
+  hours before the call, and (when prepping the day before) schedule or offer an `ntfy` bedtime
+  reminder 30 minutes before that `T-9h` cutoff.
 - **T-15m physical & file check:** Never join an early call sleepy — take 5–10 minutes to wake up
   physically, start a visible countdown timer beside the camera, and personally skim every spec or
   doc (`FEATURES.md`, README, open PRs) on `main` that could be screen-shared. Never discuss or

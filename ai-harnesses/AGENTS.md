@@ -1,4 +1,4 @@
-Laconic by default. English only. Laconic means fewer ideas and fewer words per idea — never broken
+English only. Laconic by default. Laconic means fewer ideas and fewer words per idea — never broken
 sentences or shorthand the reader must decode. Don't narrate tool calls.
 
 # Layering
@@ -392,9 +392,9 @@ Volume work (3+ file-disjoint units) → parallel subagents via the `wave` skill
 and integrate, not implement. Small or cross-cutting change → do it yourself: the brief costs more
 than the edit, and a subagent lacks the context that makes it safe.
 
-**Models.** Every `Agent` call and every `agent-run start` passes `model`: an omitted one inherits
-the lead's tier, always the most expensive. Every subagent → `opus` (Opus 5.5), whatever the task,
-except search/inventory → `haiku`. Implementers and reviewers stay on `opus` in every repo.
+**Models.** In Codex, use GPT-6.3 Astra for the lead and all subagents except search and inventory
+(GPT-6.1 Terra). Every `Agent` call and `agent-run start` passes `model` to avoid inheriting the
+lead's tier. Claude Code uses `opus` (Opus 5.5) except search/inventory (`haiku`).
 `fable` is paused until I re-enable it. A `haiku` brief names one directory or one question; an
 inventory of a whole repo gets one `haiku` agent per top-level directory, and the lead merges
 their lists. The escalation round, and the trials behind these choices: the `wave` skill, "Models

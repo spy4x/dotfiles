@@ -49,6 +49,28 @@ repositories and delete prose that a check could replace. So in a clone and in c
   match), never a count of commits or files. The number is evidence, not a goal: what to build is
   the shared rules' "Scope".
 
+## Peer audits, inherited maintenance, and eval suites
+
+When reviewing another developer's clone, maintaining an inherited codebase, or patching a shared
+evaluation harness:
+
+- **Critique failure modes, never the person.** In a peer audit (such as an ERP or finance clone),
+  report concrete failure modes, missing invariants, scale bottlenecks (large files, 10k+ item
+  search), malformed-seed crashes, MCP/REST drift, hardcoded test-seed shortcuts, and `file:line`
+  reproductions with fix cost — zero personal adjectives about the author, and no code edits until
+  the client asks for implementation after reading the audit.
+- **Fix financial bugs by invariant, not whack-a-mole.** In accounting or report-heavy maintenance
+  clones, enforce integer minor-unit money math, double-entry / trial-balance invariants, and
+  fiscal-period / timezone boundary tests before changing calculation code, one root-cause class per
+  PR with a failing test first.
+- **Fix eval false negatives without weakening grades.** When patching `app-clone-eval` or shared
+  graders, fix harness bugs (trial attribution, input-simulation mismatches, grading declared
+  `Stub`/`Absent` rows as failures, `.git`-stripped container checks) and add deterministic backend
+  scale and MCP-parity checks; never lower a real grading bar to make a clone pass.
+- **Human-read `FEATURES.md` and park stable clones.** Personally read every `FEATURES.md` diff
+  top-to-bottom before reporting it done, and stop churning pixel polish once the client declares a
+  clone stable and ready to wrap up.
+
 ## The reports site
 
 The client follows the clones on `spy4x/epsilab-reports` (`~/sync/code/epsilab-reports`). A

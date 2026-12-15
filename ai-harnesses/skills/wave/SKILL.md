@@ -91,8 +91,8 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Models and effort
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
-- Every implementer lane runs on `opus` (the global `AGENTS.md`, "Implementers and reviewers stay
-  on `opus`"), and so do its fix rounds and its reviewers. The trials behind that:
+- Use the global "Subagents" model for implementation, fixes and reviews in each harness.
+  The trials behind that:
   `~/sync/code/ai-memory/experiments/` (`model-comparison/`, `sonnet55-*.md`).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
   tokens a Haiku 5.5 call costs five times as much
