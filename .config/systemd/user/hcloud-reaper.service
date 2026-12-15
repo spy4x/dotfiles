@@ -1,0 +1,9 @@
+# Deletes expired temporary Hetzner Cloud servers. Runs from hcloud-reaper.timer.
+# Setup: docs/hcloud-reaper.md.
+[Unit]
+Description=Delete expired temporary Hetzner Cloud servers
+
+[Service]
+Type=oneshot
+ExecStart=%h/sync/code/dotfiles/tools/hcloud-reaper.sh
+TimeoutStartSec=300
