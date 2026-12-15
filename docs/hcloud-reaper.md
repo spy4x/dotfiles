@@ -4,7 +4,7 @@ An agent that rents a Hetzner Cloud server (a CI burst agent, a test machine) ca
 crash or be killed before it deletes the server, and the server then bills until the end of the
 month. A systemd user timer on mini runs [`tools/hcloud-reaper.sh`](../tools/hcloud-reaper.sh)
 every 10 minutes and deletes such servers once their time is up, whatever happened to the session
-that rented them. It survives reboots and catches up a missed run at the next start.
+that rented them. It survives reboots: the timer also runs 2 minutes after each boot.
 
 ## Marking a server as temporary
 
