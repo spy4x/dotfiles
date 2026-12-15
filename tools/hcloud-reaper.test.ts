@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@^1"
+import { assertEquals } from "jsr:@std/assert@1.0.19"
 
 const SCRIPT = new URL(`./hcloud-reaper.sh`, import.meta.url).pathname
 const HOUR = 3600

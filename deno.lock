@@ -23,7 +23,6 @@
     "jsr:@spy4x/time@^1.125.0": "1.125.0",
     "jsr:@spy4x/validation@1.9.0": "1.9.0",
     "jsr:@spy4x/validation@^1.118.0": "1.118.0",
-    "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/assert@1.0.19": "1.0.19",
     "jsr:@std/cli@1.0.32": "1.0.32",
     "jsr:@std/collections@^1.1.3": "1.4.0",
