@@ -102,9 +102,10 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 - Use the global "Subagents" model for implementation, fixes and reviews in each harness. From
   `2026-12-15` to `2026-12-22`, default `implementer` (`medium`) runs on `Gemini 4 Hydrogen`
   (`flash`) in Antigravity and `Claude Sonnet 5.5` (`sonnet`) in Claude Code with the enriched
-  briefs above, except `spy4x/preact-components` and lanes needing a security review ("Reviewer
-  gate" in the `git-flow` skill), which pass `pro` (`Neon`) or `opus` (`Opus 5.5`). Evaluate
-  `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`
+  briefs above, except articles and blog posts (`blog-post` skill — preferably Claude `opus` when
+  available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
+  and lanes needing a security review ("Reviewer gate" in the `git-flow` skill), which run on the
+  reviewer-tier model. Evaluate `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`
   (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
   `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
