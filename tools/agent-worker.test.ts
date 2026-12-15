@@ -197,7 +197,23 @@ Deno.test(`agent-worker refuses --account for a harness other than claude`, asyn
       { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
     )
     assertEquals(res.code, 2)
-    assertStringIncludes(res.stderr, `--account`)
+    assertStringIncludes(res.stderr, `works only with --harness claude`)
+  })
+})
+
+Deno.test(`claude-worker refuses an account name that is no claude-as profile`, async () => {
+  await withFakeBin(async (dir, binDir, logPath) => {
+    const prompt = join(dir, `brief.md`)
+    await Deno.writeTextFile(prompt, `Fix it`)
+
+    const res = await runScript(
+      CLAUDE_SCRIPT,
+      [`--account`, `x;touch y`, `w1`, `opus`, dir, prompt],
+      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+    )
+    assertEquals(res.code, 2)
+    assertStringIncludes(res.stderr, `Invalid --account`)
+    assertEquals(await Deno.readTextFile(logPath).catch(() => ``), ``)
   })
 })
 

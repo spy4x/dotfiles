@@ -222,7 +222,7 @@ case "$HARNESS" in
   claude)
     DESC="Claude worker: ${UNIT} (${MODEL})"
     CLAUDE_CMD=claude
-    [ -z "$ACCOUNT" ] || CLAUDE_CMD="claude-as $ACCOUNT"
+    [ -z "$ACCOUNT" ] || CLAUDE_CMD="claude-as $(printf %q "$ACCOUNT")"
     EFFORT_FLAG=""
     if [ -n "$EFFORT" ]; then
       Q_EFFORT=$(printf %q "$EFFORT")
