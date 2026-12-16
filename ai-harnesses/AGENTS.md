@@ -173,19 +173,26 @@ unasked option, flag or layer, or untouched-line churn; re-read `git diff` befor
 Deleting beats adding. Never trim boundary validation, data-loss handling, security, accessibility,
 tests, docs or cleanup.
 
-**Modules.** Keep each module focused on one responsibility, grouped under its feature or service
-with subfolders for distinct concerns, small public entry points, and shared helpers at the
-narrowest scope that covers their callers — so files stay readable and parallel agents do not
-collide.
+**Modules.** Keep each module single-purpose, grouped by feature or service with subfolders for
+distinct concerns, small public entry points, shared helpers at their callers' narrowest scope, and
+feature import boundaries enforced in lint or boundary tests.
+
+**Scale and browser limits.** Never use `fetch` `keepalive` over 32 KiB (Chromium silently aborts
+past its 64 KiB shared budget). Build and update full-text search indexes on init and writes,
+querying them directly from the first search; never scan whole tables in JS. Virtualize large
+lists, tables and galleries (slice to the visible window before hydrating rows), and use `Set` or
+`Map` for repeated lookups instead of quadratic scans. Put dialogs, modals and popovers in the top
+layer (`<dialog>.showModal()`, `popover`) or portal to `document.body` so containers cannot clip
+them; centralize CSS tokens.
 
 **Deps: own the small, keep the huge.** Platform primitives first (`<dialog>`, `<details>`, `Intl`,
 `crypto`, `URL`, `structuredClone`), then `@std/*`. Write anything small and opinionated whose
 defaults we'd fight — UI components especially (no shadcn/Radix/Headless UI/Material/Chakra). Keep
-the giant, well-solved ones: postgres.js, arktype, preact, wouter, tailwind, `@std/*`, signals,
-hono, qrcode, webpush, otpauth, playwright, axe-core, ioredis, vite, d3, leaflet, an SMTP
-lib, a date/tz lib — never reimplement these. Libraries are design references, never code sources:
-port markup and behaviour, not the dependency. Owning a component means owning its accessibility:
-roles, labels, keyboard handling, focus.
+the giant, well-solved ones: postgres.js, arktype, preact, wouter, tailwind, signals, hono, qrcode,
+webpush, otpauth, playwright, axe-core, ioredis, vite, d3, leaflet, an SMTP lib, a date/tz lib —
+never reimplement these. Libraries are design references, never code sources: port markup and
+behaviour, not the dependency. Owning a component means owning its accessibility: roles, labels,
+keyboard handling, focus.
 
 Runtime validation is arktype: no zod, no valibot, no hand-rolled validator, and no adapter that
 wraps a second one.
@@ -268,11 +275,9 @@ fail-closed.
 
 # Idempotency
 
-Make an operation idempotent wherever that is possible and makes sense: running it twice leaves
-the same result as running it once. Retries, crashes and reruns are normal, and an operation that
-repeats its effect corrupts data or acts twice. This covers scripts, setup and deploy tasks,
-migrations, and handlers of anything that can arrive twice (webhooks, payments, queue jobs,
-retried requests).
+Make operations idempotent where sensible (scripts, setup, deploys, migrations, webhooks,
+payments, queue jobs, retries) so reruns after retries or crashes match running once. Wrap
+multi-step or split writes in one transaction so any failure rolls back the whole change.
 
 # Network changes
 
@@ -352,12 +357,12 @@ Rule: any artifact you can put in config/script belongs there. No UI-clicked kno
 No semis. 2-space indent. **Backticks for strings.** 100 col. Prose-wrap preserved (matches `deno
 fmt`). Trailing commas where legal. Files: `+main.ts`, `+lib.ts`, kebab-case `.ts`, `*.test.ts`
 colocated. Imports: relative local → `jsr:` stdlib → `npm:` unavoidable. Aliases for shared monorepo
-scripts. Minimize deps. Types: `interface` for extensible shapes, `enum` for finite constants (start
-at 1), `type` for unions/intersections only. Money: `number` smallest unit. Never float. Functions:
-named exports, async/await, default export for config objects. Errors: explicit throw on missing
-required env. Structured result `{ success, output, error }` from commands. Tests come first, seen
-failing, then the code (the `tests` skill). JSDoc on non-trivial or >10-line
-functions/classes/interfaces.
+scripts. Minimize deps. Types: `interface` for extensible shapes, `enum` for finite constants
+(start at 1), `type` for unions/intersections only; avoid `as unknown as` double casts. Money:
+`number` smallest unit, never float. Functions: named exports, async/await, default export for
+configs. Errors: explicit throw on missing required env. Structured result `{ success, output,
+error }` from commands. Tests first, seen failing, then code (`tests` skill). JSDoc on
+non-trivial or >10-line functions/classes/interfaces.
 
 **Ids.** Every id is a version 7 UUID (record, device, request, idempotency key): `uuidV7()` from
 `@spy4x/platform/universal/uuid`, `generate` from `@std/uuid/v7` without ts-libs, or SQL
@@ -369,14 +374,10 @@ what guessing it gives, leaving it untouched meanwhile (a subagent asks its lead
 "Ask only when"). Non-id values (password hash, salt, nonce, key, code, `randomBase64Url()` token)
 stay as is without asking. Validators accept any UUID version; stored ids are never rewritten.
 
-**Local green is not CI evidence**: it hides `$HOME`, `DENO_DIR` and cache assumptions. Before you
-call a check green, run it as CI would: the command is in the `tests` skill, "CI evidence".
-
-Never delete or hand-edit `deno.lock`; fixing a stale one is in the `tests` skill, "CI evidence".
-
-A checkout you find whose only uncommitted change is a lockfile (`deno.lock`, `package-lock.json`
-and the like) that your task did not make → discard it with `git checkout -- <file>` and carry
-on; never report or file it. The committed lockfile is the source.
+**Local green is not CI evidence**: it hides `$HOME`, `DENO_DIR` and cache assumptions. Run checks
+as CI does and never delete or hand-edit `deno.lock` (`tests` skill, "CI evidence"). Discard an
+unintended lockfile diff (`deno.lock`, `package-lock.json`) found on checkout with `git checkout --
+<file>` without reporting or filing it; the committed lockfile is the source.
 
 Writing tests first, the test pyramid, failing or flaky checks, shared services, fake binaries,
 browser and accessibility checks, and when test tooling may change: the `tests` skill.
