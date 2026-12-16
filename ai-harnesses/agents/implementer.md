@@ -4,7 +4,10 @@ description: Implements one fully-briefed, file-disjoint unit of work inside a w
 mode: subagent
 tier: standard
 effort: medium
+tools: [read, search, shell, edit]
 harness:
+  antigravity:
+    tools: [read_file, run_command, edit_file, write_file]
   claude:
     color: blue
     # Only the tools an implementer calls. With no list it gets every tool the app offers (39
