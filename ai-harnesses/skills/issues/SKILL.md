@@ -46,6 +46,12 @@ Priority labels, six levels:
 - `p4-low`: small or rare work. Taken after every `p3-medium` issue.
 - `p5-someday`: ideas and nice-to-haves. Taken last.
 
+Effort labels estimate the work to complete an issue, including tests and review.
+
+- `effort-low`: a small, quick change.
+- `effort-medium`: a moderate change. Treat a missing effort label as `effort-medium`.
+- `effort-high`: a large change to the architecture or several connected parts.
+
 A backlog with no issue left to take is done: report it and stop.
 
 ## Filing issues
@@ -97,9 +103,9 @@ Before the final report:
    behaviour share it, and nothing else rides along. It takes that priority. Small fixes are grouped
    by kind: five contrast fixes on five screens are one issue, "fix contrast".
 
-Every issue you file gets a priority label and a type label. It also gets `needs-decision` when it
-waits on an answer only I may give (the "Ask only when" list in `AGENTS.md`; a choice you decide
-yourself never gets it), and `manual` when it is blocked on me or another person in any other way:
+Give each new issue one priority label, one effort label and a type label. Add `needs-decision`
+when it waits on an answer only I may give (the "Ask only when" list in `AGENTS.md`; a choice you
+decide yourself never gets it). Add `manual` for any other block on me or another person, such as
 an action of mine, a client's reply, someone's access or review. Type labels are the usual
 open-source ones (`bug`, `enhancement`, `documentation`, `refactoring`…); a type `spy4x/dotfiles`
 lacks is added there first. A repo without these labels → create them first, copying names, colours

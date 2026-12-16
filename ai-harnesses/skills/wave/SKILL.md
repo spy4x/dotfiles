@@ -13,11 +13,12 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 
 ## Picking the work
 
-- Take open issues by priority, `p1-critical` first, then `p1-tooling`; no priority label counts as
-  `p3-medium`; oldest first within a level, down to `p5-someday`; a backlog with no candidate left
-  ends the wave. Skip issues labelled `manual` or `needs-decision`, issues with an open PR by
-  `spy4x`, and issues another session claimed ("Claim an issue" in the `git-flow` skill). This lists
-  the candidates oldest first; group them by priority label yourself: `gh issue list --state open
+- Take the highest priority first. Within each priority, take `effort-low`, then `effort-medium`,
+  then `effort-high`. Break remaining ties oldest first. For priority order and missing labels,
+  see the `issues` skill, "Picking work yourself". End the wave when no candidates remain.
+  Skip issues labelled `manual` or `needs-decision`, issues with an open PR by `spy4x`, and issues
+  another session claimed ("Claim an issue" in the `git-flow` skill). Group this oldest-first list
+  by priority and then effort: `gh issue list --state open
   --limit 500 -S 'author:spy4x -label:manual -label:needs-decision -label:in-progress
   sort:created-asc'`.
 - One limit in the `issues` skill, "Picking work yourself", comes before priority. The repo has an
