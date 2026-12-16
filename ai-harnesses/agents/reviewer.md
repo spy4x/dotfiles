@@ -70,7 +70,12 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
 4. **Check the claims.** Every number and every "done" in the PR body or issue: count it.
    "Caught 3 bugs", "one cast", "no new deps", "all call sites migrated" — reproduce or refute.
    Overclaims are the highest-value catch. A vague PR description or a missing test result is a
-   finding too.
+   finding too. Before you call a claim false, check it as widely as it was made, since a refuted
+   true claim costs a whole review round:
+   - Read the whole PR body with `gh pr view <n> --json body -q .body`; other views cut it short.
+   - Grep every file an entry point re-exports, not only the entry point.
+   - Rerun by hand a Facts line that printed nothing. Until that rerun disagrees, the empty
+     output is a fault in the fact's command or its quoting, not a false claim.
 5. **Read the diff** one file at a time (`git diff <base>...HEAD -- <file>`): a command output over
    12,000 characters reaches you only as a preview. Read in this priority order:
    1. Correctness — logic, off-by-one, races, resource leaks, null and undefined handling,
