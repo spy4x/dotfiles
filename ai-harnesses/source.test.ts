@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1.0.19"
 import { copy } from "jsr:@std/fs@^1.0.0/copy"
 import { walk } from "jsr:@std/fs@^1.0.0/walk"
+import { extract } from "jsr:@std/front-matter@1.0.9/yaml"
 import { join, relative } from "jsr:@std/path@^1.0.0"
 import { ADAPTERS, loadConfig } from "./engine.ts"
 import { Config, HARNESSES, validate } from "./schema.ts"
@@ -319,6 +320,19 @@ Deno.test(`the psychologist agent runs at medium effort`, async () => {
     `medium`,
     `agents/psychologist.md must set effort: medium (global rules, "Effort")`,
   )
+})
+
+Deno.test(`Antigravity implementer can write, edit and run commands (#590)`, async () => {
+  const source = await loadSource(ROOT)
+  const config = await loadConfig(join(ROOT, `config.jsonc`))
+  const files = ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
+  const agent = files.find((file) => file.path === `agents/implementer.md`)
+  assert(agent)
+  const { attrs } = extract<{ tools?: unknown }>(agent.content)
+  assert(Array.isArray(attrs.tools))
+  for (const tool of [`read_file`, `write_file`, `edit_file`, `run_command`]) {
+    assert(attrs.tools.includes(tool), tool)
+  }
 })
 
 Deno.test(`implementer renders on standard trial models while escalations and reviewers stay strong`, async () => {

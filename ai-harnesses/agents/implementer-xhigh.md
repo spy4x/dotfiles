@@ -4,6 +4,7 @@ description: The implementer at xhigh effort, with the same procedure. Use only 
 mode: subagent
 tier: strong
 effort: xhigh
+tools: [read, search, shell, edit]
 targets: [claude]
 body-from: implementer
 harness:
