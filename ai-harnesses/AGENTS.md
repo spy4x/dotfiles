@@ -173,26 +173,25 @@ unasked option, flag or layer, or untouched-line churn; re-read `git diff` befor
 Deleting beats adding. Never trim boundary validation, data-loss handling, security, accessibility,
 tests, docs or cleanup.
 
-**Modules.** Keep each module single-purpose, grouped by feature or service with subfolders for
-distinct concerns, small public entry points, shared helpers at their callers' narrowest scope, and
+**Modules.** Keep modules single-purpose under feature or service folders with subfolders for
+distinct concerns, small public entry points, shared helpers at callers' narrowest scope, and
 feature import boundaries enforced in lint or boundary tests.
 
 **Scale and browser limits.** Never use `fetch` `keepalive` over 32 KiB (Chromium silently aborts
-past its 64 KiB shared budget). Build and update full-text search indexes on init and writes,
-querying them directly from the first search; never scan whole tables in JS. Virtualize large
-lists, tables and galleries (slice to the visible window before hydrating rows), and use `Set` or
-`Map` for repeated lookups instead of quadratic scans. Put dialogs, modals and popovers in the top
-layer (`<dialog>.showModal()`, `popover`) or portal to `document.body` so containers cannot clip
-them; centralize CSS tokens.
+past 64 KiB shared). Build and update full-text search indexes on init and writes and query them
+directly (no whole-table JS scans). Virtualize large lists, tables and galleries (slice to the
+visible window before hydrating rows) and use `Set`/`Map` instead of quadratic scans. Put dialogs,
+modals and popovers in the top layer (`<dialog>.showModal()`, `popover`) or portal to
+`document.body` to avoid clipping; centralize CSS tokens.
 
 **Deps: own the small, keep the huge.** Platform primitives first (`<dialog>`, `<details>`, `Intl`,
 `crypto`, `URL`, `structuredClone`), then `@std/*`. Write anything small and opinionated whose
 defaults we'd fight — UI components especially (no shadcn/Radix/Headless UI/Material/Chakra). Keep
-the giant, well-solved ones: postgres.js, arktype, preact, wouter, tailwind, signals, hono, qrcode,
-webpush, otpauth, playwright, axe-core, ioredis, vite, d3, leaflet, an SMTP lib, a date/tz lib —
-never reimplement these. Libraries are design references, never code sources: port markup and
-behaviour, not the dependency. Owning a component means owning its accessibility: roles, labels,
-keyboard handling, focus.
+the giant, well-solved ones: postgres.js, arktype, preact, wouter, tailwind, `@std/*`, signals,
+hono, qrcode, webpush, otpauth, playwright, axe-core, ioredis, vite, d3, leaflet, an SMTP
+lib, a date/tz lib — never reimplement these. Libraries are design references, never code sources:
+port markup and behaviour, not the dependency. Owning a component means owning its accessibility:
+roles, labels, keyboard handling, focus.
 
 Runtime validation is arktype: no zod, no valibot, no hand-rolled validator, and no adapter that
 wraps a second one.
@@ -277,7 +276,8 @@ fail-closed.
 
 Make operations idempotent where sensible (scripts, setup, deploys, migrations, webhooks,
 payments, queue jobs, retries) so reruns after retries or crashes match running once. Wrap
-multi-step or split writes in one transaction so any failure rolls back the whole change.
+multi-step or split writes within one store in one transaction so any failure rolls back the whole
+change.
 
 # Network changes
 
@@ -375,9 +375,10 @@ what guessing it gives, leaving it untouched meanwhile (a subagent asks its lead
 stay as is without asking. Validators accept any UUID version; stored ids are never rewritten.
 
 **Local green is not CI evidence**: it hides `$HOME`, `DENO_DIR` and cache assumptions. Run checks
-as CI does and never delete or hand-edit `deno.lock` (`tests` skill, "CI evidence"). Discard an
-unintended lockfile diff (`deno.lock`, `package-lock.json`) found on checkout with `git checkout --
-<file>` without reporting or filing it; the committed lockfile is the source.
+as CI does and never delete or hand-edit `deno.lock` (`tests` skill, "CI evidence"). If a
+checkout's only uncommitted change is a lockfile (`deno.lock`, `package-lock.json`, etc.) you did
+not touch, discard it (`git checkout -- <file>`) without reporting or filing it; the committed
+lockfile is the source.
 
 Writing tests first, the test pyramid, failing or flaky checks, shared services, fake binaries,
 browser and accessibility checks, and when test tooling may change: the `tests` skill.
