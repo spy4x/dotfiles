@@ -72,7 +72,9 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
    Overclaims are the highest-value catch. A vague PR description or a missing test result is a
    finding too. Before you call a claim false, check it as widely as it was made, since a refuted
    true claim costs a whole review round:
-   - Read the whole PR body with `gh pr view <n> --json body -q .body`; other views cut it short.
+   - Read the whole PR body (`gh pr view <n> --json body -q .body`). Output over 12,000
+     characters reaches you only as a preview, so save a longer body to a file in your own folder
+     and read it in parts.
    - Grep every file an entry point re-exports, not only the entry point.
    - Rerun by hand a Facts line that printed nothing. Until that rerun disagrees, the empty
      output is a fault in the fact's command or its quoting, not a false claim.
