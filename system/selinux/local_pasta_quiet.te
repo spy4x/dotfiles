@@ -6,13 +6,13 @@ require {
   type pasta_t;
   type cache_home_t;
   type spc_t;
-  class file { read write append getattr ioctl lock };
+  class file append;
   class lnk_file read;
 }
 
 # tools/heavy.sh holds its slot lock (~/.cache/heavy-slots/slot-<k>.lock) on a file descriptor that
 # every child inherits; pasta, started by Podman under a heavy check, is denied its use.
-dontaudit pasta_t cache_home_t:file { read write append getattr ioctl lock };
+dontaudit pasta_t cache_home_t:file append;
 
 # pasta reads /proc/<pid>/net of a container started with `--security-opt label=disable` (spc_t).
 dontaudit pasta_t spc_t:lnk_file read;
