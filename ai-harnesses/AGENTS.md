@@ -14,19 +14,19 @@ if they were written here. A skill the harness will not load for you is read fro
 
 # Direction
 
-`~/sync/code/ai-memory/direction.md` is my current direction: the business, the product approach,
-the stack, marketing, UI and UX, how I work, and what matters now. Claude Code loads it into every
-session (the `harness-rules` mod), Codex and Antigravity at session start (a hook). `directions/`
-holds one per product and client: read the `direction` skill before editing or reviewing one, or
-when working for a product or client whose direction the session did not show.
+`~/sync/code/ai-memory/direction.md` is my current direction; every harness loads it at session
+start. `directions/` holds one per product and client: read the `direction` skill before editing
+or reviewing one, or when working for a product or client whose direction the session did not show.
 
 A lead uses them to choose and brief work, and tells each subagent in its brief why its lane
 matters. Only I change one: an agent edits it only after I approve it in chat. The decision log
 `~/sync/code/ai-memory/decisions/` gets my choices and rule changes ("Rules about rules"), nothing
 else. When I settle a direction-level choice in chat (a product approach, a stack or vendor, a
 market, how agents work), the lead writes a file for it there, in the format of its `README.md`,
-and updates `direction.md` when the choice changes it. A subagent writes neither; it puts such a
-choice in its report.
+and updates `direction.md` when the choice changes it. When I say in chat that something was built
+differently from what I want, the lead adds how I want it to `ai-memory/taste.md` at once (the
+"Rules" of the `README.md` there). A subagent writes none of these; it reports the choice or
+correction.
 
 # Autonomy
 
