@@ -31,9 +31,10 @@ only what `preact-components` `docs/design-language.md` lists. A screen that nee
 language lacks adds it there first, as a library change, never as a one-app variant.
 
 **Pictures are code.** Draw every illustration a site or app needs (a blog cover, a hero, an empty
-state, a diagram) as hand-written SVG, drawn by Codex (`codex exec`) in the site's palette: it stays
-sharp at any size, weighs a few KB, and is diffed and recoloured like code
-(`~/sync/code/ai-memory/experiments/svg-illustrations.md`). Use a raster file only where the
+state, a diagram) as hand-written SVG in the site's palette: it stays sharp at any size, weighs a
+few KB, and is diffed and recoloured like code
+(`~/sync/code/ai-memory/experiments/svg-illustrations.md`). Codex (GPT-6.3 Astra) draws it; when
+Codex is unavailable, another provider's reviewer-tier model does (global "Subagents"). Use a raster file only where the
 content is raster by nature: a screenshot, a photo, a video frame or a meme. An SVG a site serves
 holds no script, event handler, `<foreignObject>`, embedded raster or external reference.
 
