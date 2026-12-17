@@ -98,10 +98,10 @@ are code"); never a plain screenshot or a text card. Its captions say only what 
 tooling: the repo's publishing doc (antonshubin.com: `docs/publishing.md` and
 `scripts/blog-cover.sh`).
 
-The body gets pictures with jokes too: about one meme or SVG illustration per section, each landing a
-point the text makes, with alt text that says what the picture shows and carries the joke. Its
-captions follow the same rule as the cover's. Real screenshots stay where the text shows the
-thing itself.
+The body gets pictures with jokes too: about one meme or SVG illustration per section, each landing
+a point the text makes, with alt text that says what the picture shows and carries the joke. Its
+captions follow the same rule as the cover's. Real screenshots stay where the text shows the thing
+itself.
 
 ## 5. Voice
 
