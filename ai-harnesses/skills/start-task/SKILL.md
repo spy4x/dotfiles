@@ -102,12 +102,12 @@ for the PR body and say so in the report.
 Follow Git Flow from `AGENTS.md` and the `git-flow` skill:
 
 1. Create the worktree and a `<type>/<slug>` branch from the latest default branch.
-2. Implement, then run the repo's checks and the CI emulation (the `tests` skill, "CI evidence").
+2. Implement (delegating per `AGENTS.md`, "Subagents"), then run the repo's checks and the CI
+   emulation (the `tests` skill, "CI evidence").
 3. Push and open the PR at once with `~/sync/code/dotfiles/tools/ship.sh pr "<commit subject>"`
    (`AGENTS.md`, "Git Flow"). The body later includes `Closes <issue URL>`, and the title keeps a
    `[WIP]` prefix until the gate passes (`git-flow` skill, "Merge").
-4. Volume work (three or more file-disjoint units) → parallel subagents, following the
-   `wave` skill.
+4. Parallel subagent lanes follow `AGENTS.md`, "Subagents" and the `wave` skill.
 5. Run the reviewer gate:
    - needs-fix → fix and run it again;
    - failed twice on the same cause → stop, leave the PR open, and report why;

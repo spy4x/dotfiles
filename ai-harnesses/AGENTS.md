@@ -385,19 +385,20 @@ browser and accessibility checks, and when test tooling may change: the `tests` 
 
 # Subagents
 
-Volume work (3+ file-disjoint units) → parallel subagents via the `wave` skill: you brief, review
-and integrate, not implement. Small or cross-cutting change → do it yourself: the brief costs more
-than the edit, and a subagent lacks the context that makes it safe.
+**Root session orchestrates by default** to keep context slim: plan, brief, integrate, merge, and
+hold architecture and final verdicts. Delegate implementation, multi-step research, audits and
+reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act directly only for a
+trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
 **Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
 Neon (`pro`) for leads and reviewers, Hydrogen (`flash`) for search/inventory, never Carbon as an
 implementer. Claude Code: `opus` (Opus 5.5) except search/inventory (`haiku`); `fable` is paused
-until I re-enable it. Through `2026-12-22`, default `implementer` runs on Hydrogen (`flash`) and
-Sonnet 5.5 (`sonnet`) with enriched briefs (`ai-memory/experiments/hydrogen-sonnet-trial/README.md`,
-evaluated separately on `2026-12-22`). Pass `model` on every `Agent` call and `agent-run start`. A
-`haiku` brief names one directory or question (one `haiku` per top-level directory for a repo
-inventory, merged by the lead). Escalations and trials: the `wave` skill. Architecture and final
-verdicts stay with the lead. Never fork an agent or session: a fork copies the whole conversation.
+until I re-enable it. Through `2026-12-22`
+(`ai-memory/experiments/hydrogen-sonnet-trial/README.md`), default `implementer` runs on Hydrogen
+(`flash`) and Sonnet 5.5 (`sonnet`) with enriched briefs. Pass `model` on every `Agent` call and
+`agent-run start`. A `haiku` brief names one directory or question (one `haiku` per top-level
+directory for a repo inventory, merged by the lead). Escalations and trials: the `wave` skill.
+Never fork an agent or session: a fork copies the whole conversation.
 
 **Effort.** `medium` for sessions, leads, implementers and every review, except the background
 lead's daily retro, which runs at `high`. Effort belongs to the agent type, not to the call.

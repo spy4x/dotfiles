@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one fully-briefed, file-disjoint unit of work inside a worktree the lead already created. Use for volume work split into parallel units (one package/directory each). Not for cross-cutting changes or anything that needs the lead's conversation context.
+description: Implements one fully-briefed unit of work inside a worktree the lead already created. Use for delegated implementation (single units or parallel file-disjoint lanes), passing all needed context in the brief.
 mode: subagent
 tier: standard
 effort: medium
