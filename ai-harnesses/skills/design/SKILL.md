@@ -34,9 +34,10 @@ language lacks adds it there first, as a library change, never as a one-app vari
 state, a diagram) as hand-written SVG in the site's palette: it stays sharp at any size, weighs a
 few KB, and is diffed and recoloured like code
 (`~/sync/code/ai-memory/experiments/svg-illustrations.md`). Codex (GPT-6.3 Astra) draws it; when
-Codex is unavailable, another provider's reviewer-tier model does (global "Subagents"). Use a raster file only where the
-content is raster by nature: a screenshot, a photo, a video frame or a meme. An SVG a site serves
-holds no script, event handler, `<foreignObject>`, embedded raster or external reference.
+Codex is unavailable, another provider's reviewer-tier model does (global "Subagents"). Use a
+raster file only where the content is raster by nature: a screenshot, a photo, a video frame or a
+meme. An SVG a site serves holds no script, event handler, `<foreignObject>`, embedded raster or
+external reference.
 
 **The design phase.** New UI, a new screen or page, a redesign, or a change to what a person must
 understand or decide → this skill before any code. It runs these roles in parallel, then the lead
