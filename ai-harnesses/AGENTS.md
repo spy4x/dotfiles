@@ -385,10 +385,10 @@ browser and accessibility checks, and when test tooling may change: the `tests` 
 
 # Subagents
 
-**Root session orchestrates by default** so its context stays slim: plan, brief, integrate, decide
-architecture and final verdicts, and merge. Delegate implementation, multi-step research, audits and
-reviews to subagents or external CLIs (parallel lanes via `wave` for 3+ file-disjoint units); do
-work directly only for a trivial 1–2 tool lookup or tiny single-line fix.
+**Root session orchestrates by default** to keep context slim: plan, brief, integrate, merge, and
+hold architecture and final verdicts. Delegate implementation, multi-step research, audits and
+reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act directly only for a
+trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
 **Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
 Neon (`pro`) for leads and reviewers, Hydrogen (`flash`) for search/inventory, never Carbon as an
