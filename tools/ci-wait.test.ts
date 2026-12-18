@@ -189,11 +189,37 @@ Deno.test(`uses only gh api`, async () => {
 })
 
 Deno.test(`returns 0 when the only CI is a green check run and prints its URL`, async () => {
-  for (const conclusion of [`success`, `skipped`, `neutral`]) {
-    const r = await wait([NONE], { checks: [[run(`completed`, conclusion)]] })
-    assertEquals(r.code, 0, `${conclusion}: ${r.stderr}`)
-    assertStringIncludes(r.stdout, `head ${SHA}\nsuccess\ncheck ${conclusion} ${URL_RUN}`)
-  }
+  const r = await wait([NONE], { checks: [[run(`completed`, `success`)]] })
+  assertEquals(r.code, 0, r.stderr)
+  assertStringIncludes(r.stdout, `head ${SHA}\nsuccess\ncheck success ${URL_RUN}`)
+})
+
+Deno.test(`WIP with only a skipped cla stays pending (spy4x/dotfiles#603)`, async () => {
+  const wip = one(`pending`)
+  wip.statuses[0].context = `ci/woodpecker/pr/wip`
+  const r = await wait([wip], {
+    checks: [[run(`completed`, `skipped`, `cla`)]],
+    env: { CI_WAIT_INTERVAL: `1` },
+  })
+  assertEquals(r.code, 2)
+  assertStringIncludes(r.stdout, `head ${SHA}\npending\ncla skipped ${URL_RUN}`)
+})
+
+Deno.test(`a skipped cla leaves a successful Woodpecker status green`, async () => {
+  const r = await wait([one(`success`)], {
+    checks: [[run(`completed`, `skipped`, `cla`)]],
+    env: { CI_WAIT_INTERVAL: `1` },
+  })
+  assertEquals(r.code, 0)
+  assertStringIncludes(r.stdout, `cla skipped ${URL_RUN}`)
+})
+
+Deno.test(`neutral checks alone stay pending`, async () => {
+  const r = await wait([NONE], {
+    checks: [[run(`completed`, `neutral`)]],
+    env: { CI_WAIT_INTERVAL: `1` },
+  })
+  assertEquals(r.code, 2)
 })
 
 Deno.test(`returns 1 when a check run ends red, even beside a green status`, async () => {
