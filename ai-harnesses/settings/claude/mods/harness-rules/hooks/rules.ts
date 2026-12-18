@@ -1344,11 +1344,14 @@ export const GH_SHIM_DIR = `.claude/mods/harness-rules/bin`
 /**
  * The command with `binDir` first on PATH, so every `gh` it runs, from a script or `xargs` too,
  * goes through the mod's shim, which scans what a post would send. Throws on a single quote in
- * `binDir`, which would end the quoted path.
+ * `binDir`, which would end the quoted path. A command that already starts with that line is
+ * kept as is: auto mode refuses a rewritten call and asks for the rewrite to be sent again, so
+ * adding the line again would refuse every resend (spy4x/dotfiles#604).
  */
 export function withGhShim(command: string, binDir: string): string {
   if (binDir.includes(`'`)) throw new Error(`The gh shim's directory holds a quote: ${binDir}`)
-  return `export PATH='${binDir}':"$PATH"\n${command}`
+  const line = `export PATH='${binDir}':"$PATH"\n`
+  return command.startsWith(line) ? command : line + command
 }
 
 /**

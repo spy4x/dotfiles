@@ -1029,6 +1029,13 @@ test(`puts the gh shim's directory first on PATH before the command`, () => {
   )
 })
 
+test(`keeps a command that already puts the gh shim first on PATH`, () => {
+  const once = withGhShim(`gh pr view 1`, `/home/u/bin`)
+  expect(withGhShim(once, `/home/u/bin`)).toBe(once)
+  const twice = `export PATH='/home/u/bin':"$PATH"\n${once}`
+  expect(withGhShim(twice, `/home/u/bin`)).toBe(twice)
+})
+
 test(`refuses a gh shim directory with a single quote`, () => {
   expect(() => withGhShim(`ls`, `/home/o'brien/bin`)).toThrow(`quote`)
 })
