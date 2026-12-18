@@ -92,16 +92,16 @@ A long post gets a contents list, so give it real headings.
 No "Welcome to", no background first, no stacked sales questions ("Are you tired of…?").
 
 Every post has a cover, shown in the post list and on the post page, so each post has a face of its
-own: a well-known meme whose joke is the post's point, or an AI-generated picture when an image
-model is at hand; never a plain screenshot or a text card. Its captions say only what the post says
+own: a well-known meme whose joke is the post's point, or an SVG illustration (`design`, "Pictures
+are code"); never a plain screenshot or a text card. Its captions say only what the post says
 (section 6), and its alt text says what the picture shows and quotes any captions. Size, files and
 tooling: the repo's publishing doc (antonshubin.com: `docs/publishing.md` and
 `scripts/blog-cover.sh`).
 
-The body gets pictures with jokes too: about one meme or AI picture per section, each landing a
-point the text makes, with alt text that says what the picture shows and carries the joke. Its
-captions follow the same rule as the cover's. Real screenshots stay where the text shows the
-thing itself.
+The body gets pictures with jokes too: about one meme or SVG illustration per section, each landing
+a point the text makes, with alt text that says what the picture shows and carries the joke. Its
+captions follow the same rule as the cover's. Real screenshots stay where the text shows the thing
+itself.
 
 ## 5. Voice
 
