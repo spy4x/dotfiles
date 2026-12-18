@@ -6,6 +6,8 @@ tier: strong
 effort: medium
 tools: [read, search, shell, edit]
 harness:
+  antigravity:
+    tools: [read_file, run_command, edit_file, write_file]
   claude:
     color: red
     # Re-reviews arrive more than five minutes apart; a 1-hour cache keeps them from rewriting it.
