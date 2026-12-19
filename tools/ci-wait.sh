@@ -6,8 +6,9 @@
 # combined commit status and its check runs, with `gh api` only, every CI_WAIT_INTERVAL seconds
 # (default 60), until CI_WAIT_DEADLINE seconds (default 540, so a foreground call fits the harness's
 # 10-minute limit) have passed. Woodpecker reports through commit statuses, GitHub Actions through
-# check runs. Green: at least one source reports and every source that reports is green (a check run
-# completed with success, skipped or neutral). Red: a status fails or errs, or a current check
+# check runs. Green requires at least one successful status or check run, all statuses successful,
+# and all current checks completed with success, skipped or neutral. Skipped and neutral checks
+# alone count as no result. Red: a status fails or errs, or a current check
 # run ends with failure, cancelled, timed_out or action_required. Anything else is pending. A check
 # run is current unless it belongs to a GitHub Actions workflow run that a newer run of the same
 # workflow and event on the same head replaced, such as one a concurrency group cancelled; replaced
@@ -46,7 +47,7 @@ api() {
 sha=$(api "repos/$repo/pulls/$number" --jq .head.sha) || fail "cannot read PR #$number of $repo."
 echo "head $sha"
 
-# Each filter prints its source's state first: none (nothing reported), success, failure or pending,
+# Each filter prints its source's state first: none (no result), success, failure or pending,
 # then one line per entry. Each is one line, so a logged gh call stays on one line.
 # `ci/woodpecker/pr/wip` is left out (as in `pr-is-mine.sh`), and the status state is computed from
 # the remaining entries so a green or cancelled WIP run never decides the result.
@@ -62,7 +63,8 @@ status_jq+=' (.statuses[] | "\(.context) \(.state) \(.target_url // "")")'
 replaced_jq='[.workflow_runs | group_by([.workflow_id, .event])[] | sort_by(.id)[:-1][]'
 replaced_jq+=' | .check_suite_id]'
 replaced_jq+=' | map(tostring) | join(",")'
-checks_jq=' (if .check_runs == [] then "none"'
+checks_jq=' (if all(.check_runs[]; .status == "completed" and'
+checks_jq+=' (.conclusion | IN("skipped", "neutral"))) then "none"'
 checks_jq+=' elif any(.check_runs[]; .conclusion |'
 checks_jq+=' IN("failure", "cancelled", "timed_out", "action_required")) then "failure"'
 checks_jq+=' elif all(.check_runs[]; .status == "completed" and'
