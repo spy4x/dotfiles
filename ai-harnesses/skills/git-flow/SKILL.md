@@ -97,9 +97,9 @@ title for `[WIP]` (as Seed's do), a push while `[WIP]` is on runs only the light
 removing it starts the pull request's one full CI run. In a repository without that check, every
 push runs the full pipeline and the title edit starts nothing. In either case, when the head's
 last run was cancelled or skipped, restart it once the title is clean (`tools/woodpecker-api.sh`,
-`POST repos/<id>/pipelines/<n>`). Every push after `[WIP]` is gone (a fix or a merge of
-`origin/main`) goes out with `[WIP]` back on the title, which `ship.sh pr` does itself in such a
-repository; remove it again once the reviewer gate passes on the new head. A push without it
+`POST repos/<id>/pipelines/<n>`). In a repository with that check, every push after `[WIP]` is
+gone (a fix or a merge of `origin/main`) goes out with `[WIP]` back on the title (`ship.sh pr`
+does this itself); remove it again once the reviewer gate passes on the new head. A push without it
 starts a full run, and the body edit after it starts a second one (spy4x/issuemill#1527).
 
 Before every merge, run `~/sync/code/dotfiles/tools/pr-is-mine.sh <owner>/<repo> <n> <worktree>`.

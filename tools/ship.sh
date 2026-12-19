@@ -190,14 +190,16 @@ pr() {
   # Fails open: the push never waits on this.
   if git grep -q -F '[WIP]' HEAD -- .woodpecker .woodpecker.yml .woodpecker.yaml 2>/dev/null; then
     local open number sha title
-    open=$(gh_api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
-      --jq '.[0] | select(.) | "\(.number)\t\(.head.sha)\t\(.title)"') || open=error
+    # Plain `gh api`: `gh_api` sleeps through rate limits and spends the wait budget.
+    open=$(gh api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
+      --jq '.[0] | select(.) | "\(.number)\t\(.head.sha)\t\(.title)"' 2>/dev/null) || open=error
     if [ "$open" = error ]; then
       echo "warning: could not look up the PR title, pushing as is" >&2
     elif [ -n "$open" ]; then
       IFS=$'\t' read -r number sha title <<<"$open"
       if [[ $title != '[WIP]'* ]] && [ "$sha" != "$(git rev-parse HEAD)" ]; then
-        if gh_api "repos/{owner}/{repo}/pulls/$number" -X PATCH -f title="[WIP] $title" >/dev/null; then
+        if gh api "repos/{owner}/{repo}/pulls/$number" -X PATCH -f title="[WIP] $title" \
+          >/dev/null 2>&1; then
           echo "put [WIP] back on the PR title: remove it once the reviewer gate passes on the new head"
         else
           echo "warning: could not put [WIP] back on the PR title, pushing as is" >&2
