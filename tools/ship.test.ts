@@ -20,7 +20,10 @@ const exists = (path: string) => Deno.stat(path).then(() => true, () => false)
  * and a reset 30 seconds from now. While `not-found` holds a count above zero, each call fails
  * with a 404 the same way. While `server-error` holds a count above zero, each call (or only calls
  * whose endpoint equals `server-error-on`) fails with `server-error-msg` (default 500) and lowers
- * it by one. The real `gh` is never reached.
+ * it by one. The list also answers the call that asks for `.head.sha` with the PR's number, head
+ * sha and title (`pr-number`, `pr-sha`, `pr-title`) tab-separated. A PATCH to `pulls/<n>` stores
+ * its title in `pr-title` and the remote's `feat/x` sha at that moment in `patch-remote-sha`; it
+ * fails with a 422 while `patch-fails` exists. The real `gh` is never reached.
  */
 const FAKE_GH = `#!/bin/sh
 d=$FAKE_GH_DIR
@@ -64,7 +67,19 @@ case "$2" in
       *'&state=closed&'*) [ "$(cat "$d/pr-state")" != OPEN ] || exit 0 ;;
       *) [ "$(cat "$d/pr-state")" = OPEN ] || exit 0 ;;
     esac
-    cat "$d/pr-url"
+    case "$*" in
+      *'.head.sha'*) printf '%s\\t%s\\t%s\\n' "$(cat "$d/pr-number")" "$(cat "$d/pr-sha")" "$(cat "$d/pr-title")" ;;
+      *) cat "$d/pr-url" ;;
+    esac
+    ;;
+  'repos/{owner}/{repo}/pulls/'*)
+    [ "$3" = -X ] && [ "$4" = PATCH ] || exit 1
+    if [ -f "$d/patch-fails" ]; then
+      echo 'gh: Validation Failed (HTTP 422)' >&2
+      exit 1
+    fi
+    echo "\${6#title=}" >"$d/pr-title"
+    git --git-dir="$d/../remote.git" rev-parse feat/x >"$d/patch-remote-sha" 2>/dev/null || echo none >"$d/patch-remote-sha"
     ;;
   'repos/{owner}/{repo}/pulls')
     while [ $# -gt 0 ]; do
@@ -142,6 +157,9 @@ async function withRepo(
     await Deno.writeTextFile(join(root, `gh`, `pr-url`), prUrl)
     await Deno.writeTextFile(join(root, `gh`, `pr-state`), prState)
     await Deno.writeTextFile(join(root, `gh`, `pr-head`), `feat/x`)
+    await Deno.writeTextFile(join(root, `gh`, `pr-number`), `1`)
+    await Deno.writeTextFile(join(root, `gh`, `pr-sha`), `0000000000000000000000000000000000000000`)
+    await Deno.writeTextFile(join(root, `gh`, `pr-title`), `feat: x`)
     await git(root, `init`, `-q`, `--bare`, `-b`, `main`, `remote.git`)
     await git(root, `init`, `-q`, `-b`, `main`, `work`)
     await git(work, `config`, `user.name`, `Test`)
@@ -431,6 +449,100 @@ for (const state of [`MERGED`, `CLOSED`]) {
     )
   })
 }
+
+const PUT_BACK =
+  `put [WIP] back on the PR title: remove it once the reviewer gate passes on the new head`
+const isPatch = (call: string) => call.includes(` -X PATCH `)
+const prFile = (root: string, name: string) => Deno.readTextFile(join(root, `gh`, name))
+
+/** Commits a Woodpecker file that checks the title for `[WIP]`, unless `wip` is false. */
+async function withWoodpecker(work: string, wip: boolean) {
+  if (!wip) return
+  await Deno.mkdir(join(work, `.woodpecker`))
+  await Deno.writeTextFile(join(work, `.woodpecker`, `ci.yaml`), `when: "[WIP]"\n`)
+  await git(work, `add`, `.`)
+  await git(work, `commit`, `-q`, `-m`, `ci`)
+}
+
+Deno.test(`pr puts [WIP] back on the title before it pushes to an open PR that lost it`, async () => {
+  await withRepo(async ({ root, work, ship, write, calls }) => {
+    await withWoodpecker(work, true)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `${PUT_BACK}\npushed feat/x\n`)
+    const patches = (await calls()).filter(isPatch)
+    assertEquals(patches, [`api repos/{owner}/{repo}/pulls/1 -X PATCH -f title=[WIP] feat: x`])
+    assertEquals((await prFile(root, `pr-title`)).trim(), `[WIP] feat: x`)
+    // At PATCH time the remote branch did not exist yet: the title changed before the push.
+    assertEquals((await prFile(root, `patch-remote-sha`)).trim(), `none`)
+    assertEquals(
+      await git(join(root, `remote.git`), `rev-parse`, `feat/x`),
+      await git(work, `rev-parse`, `HEAD`),
+    )
+  }, URL_1)
+})
+
+Deno.test(`pr leaves a title that has [WIP] alone`, async () => {
+  await withRepo(async ({ root, work, ship, write, calls }) => {
+    await withWoodpecker(work, true)
+    await Deno.writeTextFile(join(root, `gh`, `pr-title`), `[WIP] feat: x`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertEquals((await calls()).filter(isPatch), [])
+  }, URL_1)
+})
+
+Deno.test(`pr leaves the title alone when the PR already has the local head`, async () => {
+  await withRepo(async ({ root, work, ship, calls }) => {
+    await withWoodpecker(work, true)
+    await Deno.writeTextFile(join(root, `gh`, `pr-sha`), await git(work, `rev-parse`, `HEAD`))
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `nothing to commit`)
+    assertEquals((await calls()).filter(isPatch), [])
+  }, URL_1)
+})
+
+Deno.test(`pr without an open PR makes no title edit and creates the PR`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    await withWoodpecker(work, true)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stdout, `PR: ${URL_1}\n`)
+    assertEquals((await calls()).filter(isPatch), [])
+    assertEquals((await calls()).filter(isCreate).length, 1)
+  })
+})
+
+Deno.test(`pr in a repository without the [WIP] check makes no extra gh call`, async () => {
+  await withRepo(async ({ work, ship, write, calls }) => {
+    await withWoodpecker(work, false)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertEquals(await calls(), [
+      `api repos/{owner}/{repo}/pulls?head={owner}:feat/x&state=open --jq .[0].html_url // empty`,
+    ])
+  }, URL_1)
+})
+
+Deno.test(`pr warns on stderr and still pushes when the title edit fails`, async () => {
+  await withRepo(async ({ root, work, ship, write }) => {
+    await withWoodpecker(work, true)
+    await Deno.writeTextFile(join(root, `gh`, `patch-fails`), ``)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `warning: could not put [WIP] back on the PR title`)
+    assertEquals(
+      await git(join(root, `remote.git`), `rev-parse`, `feat/x`),
+      await git(work, `rev-parse`, `HEAD`),
+    )
+  }, URL_1)
+})
 
 Deno.test(`pr stops with the log's tail and no gh call when the pre-push hook fails`, async () => {
   await withRepo(async ({ root, work, ship, write, calls }) => {
