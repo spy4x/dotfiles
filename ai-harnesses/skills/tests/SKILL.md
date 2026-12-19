@@ -33,6 +33,11 @@ Test behaviour through public interfaces, never private helpers or internal stat
 leaves the tests green. Tests are deterministic and named after the behaviour
 (`t("rejects expired token")`).
 
+- **Never pin prompt wording in unit tests.** Test prompt assembly only for structure and mechanics
+  (filled placeholders, required inputs, valid output schemas), never exact sentences or phrases:
+  wording assertions break on every prompt edit and prove nothing about how an LLM behaves or
+  grades.
+
 ## Failing checks
 
 - **A failing test is a question about the intended behaviour.** Answer it: fix the code, or change
