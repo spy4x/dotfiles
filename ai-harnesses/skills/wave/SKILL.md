@@ -101,10 +101,13 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
 - Use the global "Subagents" model for implementation, fixes and reviews in each harness.
-  Antigravity default `implementer` (`medium`) runs on `Gemini Helium` (`flash` /
-  `gemini-helium-medium`, `~/sync/code/ai-memory/experiments/helium-vs-hydrogen/README.md`) with
-  the enriched briefs above; from `2026-12-15` to `2026-12-22`, Claude Code default `implementer`
-  (`medium`) runs on `Claude Sonnet 5.5` (`sonnet`), evaluated on `2026-12-22`
+  Antigravity default `implementer` (`medium`) runs on `Gemini Helium`: pass
+  `Model: "Gemini Helium (Medium)"` on `invoke_subagent` (frontmatter `model: flash` still resolves
+  to Hydrogen in Antigravity 1.6.0, and explicit model names in `agents/*.md` prevent the agent from
+  loading) and `--model gemini-helium-medium` in headless `agy`
+  (`~/sync/code/ai-memory/experiments/helium-vs-hydrogen/README.md`) with the enriched briefs above.
+  From `2026-12-15` to `2026-12-22`, Claude Code default `implementer` (`medium`) runs on
+  `Claude Sonnet 5.5` (`sonnet`), evaluated on `2026-12-22`
   (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
   `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`). Exceptions that stay on the
   reviewer-tier model: articles and blog posts (`blog-post` skill — preferably Claude `opus` when
