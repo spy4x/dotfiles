@@ -393,11 +393,11 @@ trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fi
 **Models** (pass `model` on every `Agent`/`invoke_subagent`/`agent-run start`; detail: `wave`):
 
 - **Leads, reviewers, articles, security, `preact-components`:** Claude `opus` (Opus 5.5),
-  Antigravity `pro` (Neon), Codex `gpt-6.3-astra` — highest rigor (`fable` paused, never Carbon).
+  Antigravity `pro` (Neon), Codex `gpt-6.3-astra` — highest rigor (`fable` paused).
 - **Default `implementer`:** Claude `sonnet` (trial to `2026-12-22`), Antigravity
-  `Gemini Helium (Medium)`, Codex `gpt-6.3-astra` — cheaper and faster with enriched briefs.
-- **Search and inventory:** Claude `haiku` (one directory or question), Antigravity `flash`, Codex
-  `gpt-6.1-terra` — cheap read-only sweeps; Haiku costs 5x past 100K tokens.
+  `Gemini Helium (Medium)`, Codex `gpt-6.3-astra` — cheaper and faster; never Carbon as implementer.
+- **Search and inventory:** Claude `haiku` (one directory or question; one per top-level directory
+  for an inventory, merged by the lead), Antigravity `flash`, Codex `gpt-6.1-terra` — cheap sweeps.
 
 Never fork an agent or session: a fork copies the whole conversation.
 
