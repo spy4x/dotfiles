@@ -139,7 +139,8 @@ is only behind, run `git merge --ff-only origin/main` in that checkout.
   the helper's curl arguments: they print the token or send it to that URL.
 - `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`: my Telegram user-API app. Send from my own account with
   `~/sync/code/dotfiles/tools/telegram.ts`: `find <name>` gives a chat's id, and
-  `send <id> [--md]` sends the text on stdin. Each machine signs in once, when I type the codes
+  `send <id> [--md]` sends the text on stdin. It also has `read`, `unread`, `reply` and
+  `mark-read`; `read` does not mark messages read. Each machine signs in once, when I type the codes
   into `telegram.ts login`.
 
 They are not in the shell environment. Load only the one a command needs, in that command, into a
