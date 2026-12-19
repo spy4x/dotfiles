@@ -33,10 +33,11 @@
       }
     },
     // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`, while `agy`'s
-    // own settings live in `~/.gemini/antigravity-cli/settings.json`. `flash` is Gemini 4 Hydrogen
-    // and `pro` is Gemini 4 Neon (Carbon is never an implementer). `standard` is `flash` for the
-    // 2026-12-15..2026-12-22 enriched-brief implementer trial. `hooks.json` and `settings.json` are
-    // merged so ringmaster's hook entry and CLI-managed keys (`trustedWorkspaces`, `model`) survive.
+    // own settings live in `~/.gemini/antigravity-cli/settings.json`. Frontmatter `model:` accepts
+    // only `inherit`, `flash` (currently Hydrogen), `pro` (Neon), or `flash_lite`, so `standard`
+    // stays `flash` here and leads pass `Model: "Gemini Helium (Medium)"` on `invoke_subagent` (or
+    // `--model gemini-helium-medium` in `agy`). `hooks.json` and `settings.json` are merged so
+    // ringmaster's hook entry and CLI-managed keys (`trustedWorkspaces`, `model`) survive.
     "antigravity": {
       "enabled": "auto",
       "home": "~/.gemini/config",
