@@ -100,22 +100,24 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Models and effort
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
-- Use the global "Subagents" model for implementation, fixes and reviews in each harness.
-  Antigravity default `implementer` (`medium`) runs on `Gemini Helium`: pass
-  `Model: "Gemini Helium (Medium)"` on `invoke_subagent` (frontmatter `model: flash` still resolves
-  to Hydrogen in Antigravity 1.6.0, and explicit model names in `agents/*.md` prevent the agent from
-  loading) and `--model gemini-helium-medium` in headless `agy`
-  (`~/sync/code/ai-memory/experiments/helium-vs-hydrogen/README.md`) with the enriched briefs above.
-  From `2026-12-15` to `2026-12-22`, Claude Code default `implementer` (`medium`) runs on
-  `Claude Sonnet 5.5` (`sonnet`), evaluated on `2026-12-22`
-  (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
-  `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`). Exceptions that stay on the
-  reviewer-tier model: articles and blog posts (`blog-post` skill — preferably Claude `opus` when
-  available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
-  and lanes needing a security review ("Reviewer gate" in the `git-flow` skill).
-- A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
-  tokens a Haiku 5.5 call costs five times as much
-  (`~/sync/code/ai-memory/experiments/haiku55-and-mods.md`).
+- Follow the model table in the global `AGENTS.md` ("Subagents") with the enriched briefs above:
+  - **Antigravity default `implementer`:** pass `Model: "Gemini Helium (Medium)"` explicitly on
+    `invoke_subagent` (frontmatter `model: flash` still resolves to Hydrogen in Antigravity 1.6.0,
+    and explicit model names in `agents/*.md` prevent the agent from loading) and
+    `--model gemini-helium-medium` in headless `agy`
+    (`~/sync/code/ai-memory/experiments/helium-vs-hydrogen/README.md`).
+  - **Claude Code default `implementer`:** `sonnet` (`Claude Sonnet 5.5`) is on trial from
+    `2026-12-15` to `2026-12-22`, evaluated on `2026-12-22`
+    (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
+    `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
+  - **Why strong tier stays for articles, `preact-components`, and security:** articles need
+    reviewer-tier writing (`blog-post` skill — preferably Claude `opus`, else `pro` Neon or
+    `gpt-6.3-astra`), `preact-components` and security lanes ("Reviewer gate" in the `git-flow`
+    skill) punish missed edge cases or guessed flags more than a cheaper model saves.
+  - **Why `haiku` stays one directory or question:** past 100,000 prompt tokens a Haiku 5.5 call
+    costs five times as much (`~/sync/code/ai-memory/experiments/haiku55-and-mods.md`).
+  - **Why never Carbon:** Carbon wrote 299-line diffs at 4.2x Neon's cost and lower blind quality
+    (`~/sync/code/ai-memory/experiments/agy-vs-claude/README.md`).
 - Escalate once. When a PR's second `needs-fix` verdict, whatever the first was about, names a
   behaviour defect (the code does the wrong thing, not a false claim or a failing check),
   and the fix is bigger than the ones you apply yourself, send that one fix round one step up, to a

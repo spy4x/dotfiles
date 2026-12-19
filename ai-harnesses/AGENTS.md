@@ -390,15 +390,16 @@ hold architecture and final verdicts. Delegate implementation, multi-step resear
 reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act directly only for a
 trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
-**Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Neon
-(`pro`) for leads/reviewers, `Gemini Helium (Medium)` on `invoke_subagent` for default
-`implementer`, `flash` for search/inventory, never Carbon as implementer. Claude Code: `opus`
-(Opus 5.5) except search/inventory (`haiku`); `fable` is paused until I re-enable it. Through
-`2026-12-22` (`ai-memory/experiments/hydrogen-sonnet-trial/README.md`), Claude `implementer` runs
-on Sonnet 5.5 (`sonnet`) with enriched briefs. Pass `model` on every `Agent`/`invoke_subagent`
-call and `agent-run start`. A `haiku` brief names one directory or question (one per top-level
-dir for inventory, merged by lead). Escalations/trials: `wave` skill. Never fork an agent or
-session (copies the whole conversation).
+**Models** (pass `model` on every `Agent`/`invoke_subagent`/`agent-run start`; detail: `wave`):
+
+- **Leads, reviewers, articles, security, `preact-components`:** Claude `opus` (Opus 5.5),
+  Antigravity `pro` (Neon), Codex `gpt-6.3-astra` — highest rigor (`fable` paused, never Carbon).
+- **Default `implementer`:** Claude `sonnet` (trial to `2026-12-22`), Antigravity
+  `Gemini Helium (Medium)`, Codex `gpt-6.3-astra` — cheaper and faster with enriched briefs.
+- **Search and inventory:** Claude `haiku` (one directory or question), Antigravity `flash`, Codex
+  `gpt-6.1-terra` — cheap read-only sweeps; Haiku costs 5x past 100K tokens.
+
+Never fork an agent or session: a fork copies the whole conversation.
 
 **Effort.** `medium` for sessions, leads, implementers and every review, except the background
 lead's daily retro, which runs at `high`. Effort belongs to the agent type, not to the call.
