@@ -8,6 +8,13 @@
 //   send <peer> [--md] < text  Send stdin as one message. <peer> is a numeric id from
 //                              `find`, an @username, a phone number, or `me`.
 //                              --md parses Markdown (code blocks, bold, links).
+//   read <peer> [limit]        Last messages of a chat, oldest first (default 30, max 200).
+//                              Never marks them read: friends see read receipts.
+//   unread [limit]             Chats with unread messages among the latest [limit] dialogs
+//                              (default 50), with a 200-character preview of the last message.
+//   reply <peer> <id> [--md] < text
+//                              Send stdin as a reply to message <id>.
+//   mark-read <peer>           Mark the chat read. Only on an explicit call.
 //
 // The app credentials (TELEGRAM_API_ID, TELEGRAM_API_HASH) come from the account tokens,
 // ~/sync/code/homelab/.env.accounts. The session lives only on this machine, in
@@ -49,6 +56,56 @@ export function parseCredentials(text: string): Credentials {
 /** Turns a peer argument into what mtcute resolves: a number for an id, else the text. */
 export function parsePeer(arg: string): number | string {
   return /^-?\d{5,}$/.test(arg) ? Number(arg) : arg
+}
+
+/** Reads an optional limit argument: the default when absent, else clamped to 1..max. */
+export function parseLimit(arg: string | undefined, fallback: number, max: number): number {
+  if (arg === undefined) return fallback
+  const n = Number(arg)
+  if (!Number.isInteger(n)) throw new Error(`limit must be a whole number, got ${arg}`)
+  return Math.min(Math.max(n, 1), max)
+}
+
+/** The parts of an mtcute `Message` that `read` prints. */
+export interface MessageLike {
+  id: number
+  date: Date
+  isOutgoing: boolean
+  sender: { displayName: string }
+  text: string
+  media: { type: string } | null
+  replyToMessage: { id: number | null } | null
+}
+
+/** One line of `read` output: `media` and `replyTo` appear only when the message has them. */
+export function messageToJson(m: MessageLike) {
+  return {
+    id: m.id,
+    date: m.date.toISOString(),
+    out: m.isOutgoing,
+    from: m.sender.displayName,
+    text: m.text,
+    ...(m.media && { media: m.media.type }),
+    ...(m.replyToMessage?.id != null && { replyTo: m.replyToMessage.id }),
+  }
+}
+
+/** The parts of an mtcute `Dialog` that `unread` prints. */
+export interface DialogLike {
+  peer: { id: number; displayName: string; username: string | null }
+  unreadCount: number
+  lastMessage: { text: string } | null
+}
+
+/** One line of `unread` output, with the last message cut to 200 characters. */
+export function dialogToJson(d: DialogLike) {
+  return {
+    id: d.peer.id,
+    name: d.peer.displayName,
+    username: d.peer.username,
+    unread: d.unreadCount,
+    last: (d.lastMessage?.text ?? ``).slice(0, 200),
+  }
 }
 
 async function client(): Promise<TelegramClient> {
@@ -145,7 +202,46 @@ async function run(args: string[]): Promise<Result> {
       const msg = await tg.sendText(parsePeer(peer), rest.includes(`--md`) ? md(text) : text)
       return { success: true, output: { id: msg.id, chat: msg.chat.displayName } }
     }
-    throw new Error(`unknown command: use login, find or send`)
+    if (command === `read`) {
+      const peer = rest[0]
+      if (!peer) throw new Error(`usage: read <peer> [limit]`)
+      const limit = parseLimit(rest[1], 30, 200)
+      await signedIn(tg)
+      const messages = []
+      for await (const m of tg.iterHistory(parsePeer(peer), { limit })) {
+        messages.push(messageToJson(m))
+      }
+      return { success: true, output: messages.reverse() }
+    }
+    if (command === `unread`) {
+      const limit = parseLimit(rest[0], 50, 500)
+      await signedIn(tg)
+      const unread = []
+      for await (const d of tg.iterDialogs({ limit })) {
+        if (d.unreadCount > 0) unread.push(dialogToJson(d))
+      }
+      return { success: true, output: unread }
+    }
+    if (command === `reply`) {
+      const [peer, id] = rest.filter((a) => !a.startsWith(`--`))
+      if (!peer || !/^\d+$/.test(id ?? ``)) {
+        throw new Error(`usage: reply <peer> <messageId> [--md] < message`)
+      }
+      const text = await readStdin()
+      if (!text) throw new Error(`empty message on stdin`)
+      await signedIn(tg)
+      const msg = await tg.sendText(parsePeer(peer), rest.includes(`--md`) ? md(text) : text, {
+        replyTo: Number(id),
+      })
+      return { success: true, output: { id: msg.id, chat: msg.chat.displayName } }
+    }
+    if (command === `mark-read`) {
+      if (!rest[0]) throw new Error(`usage: mark-read <peer>`)
+      await signedIn(tg)
+      await tg.readHistory(parsePeer(rest[0]))
+      return { success: true, output: { read: rest[0] } }
+    }
+    throw new Error(`unknown command: use login, find, read, unread, send, reply or mark-read`)
   } finally {
     await tg.destroy()
   }
