@@ -100,15 +100,16 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Models and effort
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
-- Use the global "Subagents" model for implementation, fixes and reviews in each harness. From
-  `2026-12-15` to `2026-12-22`, default `implementer` (`medium`) runs on `Gemini 4 Hydrogen`
-  (`flash`) in Antigravity and `Claude Sonnet 5.5` (`sonnet`) in Claude Code with the enriched
-  briefs above, except articles and blog posts (`blog-post` skill — preferably Claude `opus` when
-  available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
-  and lanes needing a security review ("Reviewer gate" in the `git-flow` skill), which run on the
-  reviewer-tier model. Evaluate `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`
+- Use the global "Subagents" model for implementation, fixes and reviews in each harness.
+  Antigravity default `implementer` (`medium`) runs on `Gemini Helium` (`flash` /
+  `gemini-helium-medium`, `~/sync/code/ai-memory/experiments/helium-vs-hydrogen/README.md`) with
+  the enriched briefs above; from `2026-12-15` to `2026-12-22`, Claude Code default `implementer`
+  (`medium`) runs on `Claude Sonnet 5.5` (`sonnet`), evaluated on `2026-12-22`
   (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
-  `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
+  `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`). Exceptions that stay on the
+  reviewer-tier model: articles and blog posts (`blog-post` skill — preferably Claude `opus` when
+  available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
+  and lanes needing a security review ("Reviewer gate" in the `git-flow` skill).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt
   tokens a Haiku 5.5 call costs five times as much
   (`~/sync/code/ai-memory/experiments/haiku55-and-mods.md`).

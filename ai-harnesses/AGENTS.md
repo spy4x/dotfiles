@@ -391,14 +391,14 @@ reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act d
 trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
 **Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
-Neon (`pro`) for leads and reviewers, Hydrogen (`flash`) for search/inventory, never Carbon as an
-implementer. Claude Code: `opus` (Opus 5.5) except search/inventory (`haiku`); `fable` is paused
-until I re-enable it. Through `2026-12-22`
-(`ai-memory/experiments/hydrogen-sonnet-trial/README.md`), default `implementer` runs on Hydrogen
-(`flash`) and Sonnet 5.5 (`sonnet`) with enriched briefs. Pass `model` on every `Agent` call and
-`agent-run start`. A `haiku` brief names one directory or question (one `haiku` per top-level
-directory for a repo inventory, merged by the lead). Escalations and trials: the `wave` skill.
-Never fork an agent or session: a fork copies the whole conversation.
+Neon (`pro`) for leads and reviewers, Helium (`flash`) for search/inventory and default
+`implementer`, never Carbon as an implementer. Claude Code: `opus` (Opus 5.5) except
+search/inventory (`haiku`); `fable` is paused until I re-enable it. Through `2026-12-22`
+(`ai-memory/experiments/hydrogen-sonnet-trial/README.md`), Claude `implementer` runs on Sonnet 5.5
+(`sonnet`) with enriched briefs. Pass `model` on every `Agent` call and `agent-run start`. A
+`haiku` brief names one directory or question (one per top-level directory for a repo inventory,
+merged by the lead). Escalations and trials: the `wave` skill. Never fork an agent or session: a
+fork copies the whole conversation.
 
 **Effort.** `medium` for sessions, leads, implementers and every review, except the background
 lead's daily retro, which runs at `high`. Effort belongs to the agent type, not to the call.
