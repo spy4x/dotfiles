@@ -544,6 +544,20 @@ Deno.test(`pr warns on stderr and still pushes when the title edit fails`, async
   }, URL_1)
 })
 
+Deno.test(`pr warns on stderr and still pushes when the PR lookup fails`, async () => {
+  await withRepo(async ({ root, work, ship, write, calls }) => {
+    await withWoodpecker(work, true)
+    // Only the first call, the lookup before the push, gets the 404.
+    await Deno.writeTextFile(join(root, `gh`, `not-found`), `1`)
+    await write(`a.txt`, `changed\n`)
+    const r = await ship(`pr`, `fix: y`)
+    assertEquals(r.code, 0, r.stdout + r.stderr)
+    assertStringIncludes(r.stderr, `warning: could not look up the PR title, pushing as is`)
+    assertStringIncludes(r.stdout, `PR: ${URL_1}\n`)
+    assertEquals((await calls()).filter(isPatch), [])
+  }, URL_1)
+})
+
 Deno.test(`pr stops with the log's tail and no gh call when the pre-push hook fails`, async () => {
   await withRepo(async ({ root, work, ship, write, calls }) => {
     await hook(work, `echo noise; echo "FAIL: check broke"; exit 1\n`)
