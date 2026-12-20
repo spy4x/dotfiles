@@ -230,6 +230,7 @@ if [ "$noun" = pr ] && { [ "$verb" = checkout ] || [ "$verb" = co ]; }; then
   target=
   words=0
   skip=
+  bad=
   for arg; do
     if [ -n "$skip" ]; then
       [ "$skip" = repo ] && repo=$arg
@@ -238,9 +239,10 @@ if [ "$noun" = pr ] && { [ "$verb" = checkout ] || [ "$verb" = co ]; }; then
     fi
     case $arg in
       -R | --repo) skip=repo ;;
-      -R?*) repo=${arg#-R} ;;
       --repo=*) repo=${arg#--repo=} ;;
       -b | --branch | --worktree) skip=1 ;;
+      # A combined or attached short flag (`-fb`, `-Rx`) hides which value a flag takes.
+      -[!-]?*) bad=1 ;;
       -*) ;;
       *)
         words=$((words + 1))
@@ -249,7 +251,7 @@ if [ "$noun" = pr ] && { [ "$verb" = checkout ] || [ "$verb" = co ]; }; then
     esac
   done
   cross=unknown
-  [ "$words" -eq 3 ] && cross=$("$real" pr view "$target" ${repo:+--repo "$repo"} \
+  [ -z "$bad" ] && [ "$words" -eq 3 ] && cross=$("$real" pr view "$target" ${repo:+--repo "$repo"} \
     --json isCrossRepository --jq .isCrossRepository)
   if [ "$cross" != false ]; then
     echo "harness-rules: \`gh pr checkout\` needs exactly one explicit PR, and it must come from" \

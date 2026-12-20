@@ -415,6 +415,21 @@ Deno.test(`refuses a checkout with no explicit PR or with more than one`, async 
   })
 })
 
+Deno.test(`refuses a checkout with a combined or attached short flag`, async () => {
+  await withDir(async (dir) => {
+    for (
+      const command of [
+        `gh pr checkout -fRother/repo 5`,
+        `gh pr checkout -fb 5`,
+        `gh pr checkout -Rother/repo 5`,
+        `gh pr checkout -R=other/repo 5`,
+      ]
+    ) {
+      refused(await run(dir, command, { cross: `false` }), `exactly one explicit PR`)
+    }
+  })
+})
+
 Deno.test(`looks up the PR it checks out, never a flag's value`, async () => {
   await withDir(async (dir) => {
     // The fake knows PR 5 only: a lookup of `/tmp/wt` or of a branch name would fail and refuse.
