@@ -441,6 +441,7 @@ Deno.test(`refuses a flag other than --repo before the noun or a pr verb`, async
         `gh -b repo pr merge 5`,
         `gh pr -b -R merge`,
         `gh -b -R pr -b -R merge --squash`,
+        `gh issue -F view comment 5`,
       ]
     ) {
       refused(await run(dir, command, { cross: `true` }), `before the verb`)

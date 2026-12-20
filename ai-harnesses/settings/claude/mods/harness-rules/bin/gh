@@ -34,9 +34,9 @@ for arg; do
     case $arg in
       -R | --repo) skip=1 ;;
       --repo=* | -R?* | -h | --help | --version) ;;
-      # gh skips any other flag before the noun or a pr verb (`gh -b repo pr merge 5` and
+      # gh skips any other flag before the noun or a pr or issue verb (`gh -b repo pr merge 5` and
       # `gh pr -b view checkout 5` run merge and checkout), so this loop would misread them.
-      -*) if [ -z "$noun" ] || [ "$noun" = pr ]; then early=1; fi ;;
+      -*) case $noun in "" | pr | issue) early=1 ;; esac ;;
       *)
         if [ -n "$noun" ]; then
           verb=$arg
