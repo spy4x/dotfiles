@@ -33,7 +33,7 @@ for arg; do
     # A flag may sit between the noun and the verb too (`gh pr -R o/r merge 5`).
     case $arg in
       -R | --repo) skip=1 ;;
-      --repo=* | -R?* | -h | --help) ;;
+      --repo=* | -R?* | -h | --help | --version) ;;
       # gh skips any other flag before the noun or a pr verb (`gh -b repo pr merge 5` and
       # `gh pr -b view checkout 5` run merge and checkout), so this loop would misread them.
       -*) if [ -z "$noun" ] || [ "$noun" = pr ]; then early=1; fi ;;
@@ -47,7 +47,7 @@ for arg; do
     esac
   fi
 done
-if [ -n "$early" ] && [ -n "$noun" ]; then
+if [ -n "$early" ]; then
   echo "harness-rules: only -R/--repo may come before the verb; put other flags after it" \
     "(they can make gh run a different verb than the one this guard checks). Nothing ran." >&2
   exit 1
