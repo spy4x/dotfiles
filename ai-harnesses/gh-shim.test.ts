@@ -35,7 +35,8 @@ esac
 case "$*" in
   *"--json isCrossRepository --jq .isCrossRepository")
     echo "$*" >> "$LOG_DIR/gh.reads"
-    [ -n "$FAKE_CROSS" ] || exit 1
+    # Only PR 5 is known: a lookup of any other target fails, as one of a PR never named would.
+    [ -n "$FAKE_CROSS" ] && [ "$3" = 5 ] || exit 1
     echo "$FAKE_CROSS"
     exit 0
     ;;
@@ -388,14 +389,48 @@ Deno.test(`sends a REST post whose body only mentions a merge`, async () => {
 Deno.test(`refuses to check out a fork PR and checks out one from the same repository`, async () => {
   await withDir(async (dir) => {
     for (
-      const command of [`gh pr checkout 5`, `gh pr checkout -R a/b 5`, `gh pr checkout 5 -b x`]
+      const command of [
+        `gh pr checkout 5`,
+        `gh pr co 5`,
+        `gh pr checkout -R a/b 5`,
+        `gh pr checkout 5 -b x`,
+      ]
     ) {
       refused(await run(dir, command, { cross: `true` }), `outside-contributions`)
     }
-    refused(await run(dir, `gh pr checkout 5`), `Cannot tell whether PR`)
-    const result = await run(dir, `gh pr checkout -R a/b 5`, { cross: `false` })
-    assertEquals(result.code, 0, result.stderr)
-    assertEquals(result.ghArgs, `pr\ncheckout\n-R\na/b\n5\n`)
+    refused(await run(dir, `gh pr checkout 5`), `outside-contributions`)
+    for (const command of [`gh pr checkout -R a/b 5`, `gh pr co 5 --detach`]) {
+      const result = await run(dir, command, { cross: `false` })
+      assertEquals(result.code, 0, result.stderr)
+      assertEquals(result.ghArgs, command.slice(3).split(` `).join(`\n`) + `\n`)
+    }
+  })
+})
+
+Deno.test(`refuses a checkout with no explicit PR or with more than one`, async () => {
+  await withDir(async (dir) => {
+    for (const command of [`gh pr checkout`, `gh pr checkout --detach`, `gh pr checkout 5 6`]) {
+      refused(await run(dir, command, { cross: `false` }), `exactly one explicit PR`)
+    }
+  })
+})
+
+Deno.test(`looks up the PR it checks out, never a flag's value`, async () => {
+  await withDir(async (dir) => {
+    // The fake knows PR 5 only: a lookup of `/tmp/wt` or of a branch name would fail and refuse.
+    for (
+      const command of [
+        `gh pr checkout --worktree /tmp/wt 5`,
+        `gh pr checkout 5 --worktree /tmp/wt`,
+        `gh pr checkout -b mine 5 --repo a/b`,
+      ]
+    ) {
+      const result = await run(dir, command, { cross: `false` })
+      assertEquals(result.code, 0, `${command}: ${result.stderr}`)
+    }
+  })
+  await withDir(async (dir) => {
+    refused(await run(dir, `gh pr checkout --worktree /tmp/wt 6`, { cross: `false` }), `explicit`)
   })
 })
 

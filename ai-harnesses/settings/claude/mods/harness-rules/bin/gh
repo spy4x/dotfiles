@@ -223,8 +223,9 @@ if [ "$noun" = pr ] && [ "$verb" = merge ]; then
 fi
 
 # A fork PR is never checked out: outside code is audited as a ref first (`outside-contributions`
-# skill). The PR is looked up by the same target and repo flag; a failed lookup refuses too.
-if [ "$noun" = pr ] && [ "$verb" = checkout ]; then
+# skill). The one explicit target is looked up with the same repo flag; no target (gh would ask
+# interactively), a second one or a failed lookup refuses too.
+if [ "$noun" = pr ] && { [ "$verb" = checkout ] || [ "$verb" = co ]; }; then
   repo=${GH_REPO:-}
   target=
   words=0
@@ -239,7 +240,7 @@ if [ "$noun" = pr ] && [ "$verb" = checkout ]; then
       -R | --repo) skip=repo ;;
       -R?*) repo=${arg#-R} ;;
       --repo=*) repo=${arg#--repo=} ;;
-      -b | --branch) skip=1 ;;
+      -b | --branch | --worktree) skip=1 ;;
       -*) ;;
       *)
         words=$((words + 1))
@@ -247,11 +248,12 @@ if [ "$noun" = pr ] && [ "$verb" = checkout ]; then
         ;;
     esac
   done
-  cross=$("$real" pr view ${target:+"$target"} ${repo:+--repo "$repo"} \
-    --json isCrossRepository --jq .isCrossRepository) || cross=unknown
+  cross=unknown
+  [ "$words" -eq 3 ] && cross=$("$real" pr view "$target" ${repo:+--repo "$repo"} \
+    --json isCrossRepository --jq .isCrossRepository)
   if [ "$cross" != false ]; then
-    echo "harness-rules: Cannot tell whether PR \"${target:-current branch}\" is from the same" \
-      "repository, or it is from a fork. Never check out outside code before its audit: load the" \
+    echo "harness-rules: \`gh pr checkout\` needs exactly one explicit PR, and it must come from" \
+      "this repository, not a fork. Never check out outside code before its audit: load the" \
       "\`outside-contributions\` skill. Nothing was checked out." >&2
     exit 1
   fi
@@ -259,7 +261,7 @@ fi
 
 # Only issue and pr calls post a body; a read-only verb sends nothing worth scanning.
 case $noun in issue | pr) ;; *) exec "$real" "$@" ;; esac
-case $verb in view | list | status | diff | checks | checkout) exec "$real" "$@" ;; esac
+case $verb in view | list | status | diff | checks | checkout | co) exec "$real" "$@" ;; esac
 
 # The scan text: each argument on its own line, then each body file's content.
 text=
