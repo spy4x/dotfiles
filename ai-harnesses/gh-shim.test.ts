@@ -430,10 +430,17 @@ Deno.test(`refuses a checkout with a combined or attached short flag`, async () 
   })
 })
 
-Deno.test(`refuses a pr command with a flag other than --repo before its verb`, async () => {
+Deno.test(`refuses a flag other than --repo before the noun or a pr verb`, async () => {
   await withDir(async (dir) => {
     // gh skips `-b view` here and runs `checkout`; the shim must not take `view` for the verb.
-    for (const command of [`gh pr -b view checkout 5`, `gh pr -b view merge 5`]) {
+    for (
+      const command of [
+        `gh pr -b view checkout 5`,
+        `gh pr -b view merge 5`,
+        `gh -b repo pr checkout 5`,
+        `gh -b repo pr merge 5`,
+      ]
+    ) {
       refused(await run(dir, command, { cross: `true` }), `before the verb`)
     }
   })
