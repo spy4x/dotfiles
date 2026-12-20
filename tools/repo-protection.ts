@@ -350,7 +350,8 @@ export const liveApi: Api = {
     need(list.length < limit, `gh repo list hit its ${limit} repo limit`)
     return list.map(({ defaultBranchRef, ...r }) => {
       need(
-        defaultBranchRef !== undefined,
+        defaultBranchRef === null ||
+          (typeof defaultBranchRef?.name === `string` && defaultBranchRef.name !== ``),
         `${r.nameWithOwner}: gh response has no defaultBranchRef`,
       )
       return { ...r, defaultBranch: defaultBranchRef?.name ?? null }

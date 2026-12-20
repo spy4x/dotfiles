@@ -440,6 +440,9 @@ Deno.test(`listRepos fails when gh omits defaultBranchRef but accepts an explici
   await withGh(`echo '[${repo}}]'`, async () => {
     await assertRejects(() => liveApi.listRepos(), Error, `no defaultBranchRef`)
   })
+  await withGh(`echo '[${repo},"defaultBranchRef":{}}]'`, async () => {
+    await assertRejects(() => liveApi.listRepos(), Error, `no defaultBranchRef`)
+  })
   await withGh(`echo '[${repo},"defaultBranchRef":null}]'`, async () => {
     assertEquals((await liveApi.listRepos())[0].defaultBranch, null)
   })
