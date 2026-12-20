@@ -25,6 +25,7 @@ real=$(PATH=$path && command -v gh) || {
 noun=
 verb=
 skip=
+early=
 for arg; do
   if [ -n "$skip" ]; then
     skip=
@@ -32,7 +33,10 @@ for arg; do
     # A flag may sit between the noun and the verb too (`gh pr -R o/r merge 5`).
     case $arg in
       -R | --repo) skip=1 ;;
-      -*) ;;
+      --repo=* | -R?* | -h | --help | --version) ;;
+      # gh skips any other flag before the noun or a pr or issue verb (`gh -b repo pr merge 5` and
+      # `gh pr -b view checkout 5` run merge and checkout), so this loop would misread them.
+      -*) case $noun in "" | pr | issue) early=1 ;; esac ;;
       *)
         if [ -n "$noun" ]; then
           verb=$arg
@@ -43,6 +47,11 @@ for arg; do
     esac
   fi
 done
+if [ -n "$early" ]; then
+  echo "harness-rules: only -R/--repo may come before the verb; put other flags after it" \
+    "(they can make gh run a different verb than the one this guard checks). Nothing ran." >&2
+  exit 1
+fi
 
 # The merge lock (spy4x/dotfiles#435): `gh pr merge` runs only for a PR whose current head
 # tools/pr-is-mine.sh recorded, and only at that head. Every other way to merge is refused.
@@ -222,9 +231,48 @@ if [ "$noun" = pr ] && [ "$verb" = merge ]; then
   set -- "$@" --match-head-commit "$sha"
 fi
 
+# A fork PR is never checked out: outside code is audited as a ref first (`outside-contributions`
+# skill). The one explicit target is looked up with the same repo flag; no target (gh would ask
+# interactively), a second one or a failed lookup refuses too.
+if [ "$noun" = pr ] && { [ "$verb" = checkout ] || [ "$verb" = co ]; }; then
+  repo=${GH_REPO:-}
+  target=
+  words=0
+  skip=
+  bad=
+  for arg; do
+    if [ -n "$skip" ]; then
+      [ "$skip" = repo ] && repo=$arg
+      skip=
+      continue
+    fi
+    case $arg in
+      -R | --repo) skip=repo ;;
+      --repo=*) repo=${arg#--repo=} ;;
+      -b | --branch | --worktree) skip=1 ;;
+      # A combined or attached short flag (`-fb`, `-Rx`) hides which value a flag takes.
+      -[!-]?*) bad=1 ;;
+      -*) ;;
+      *)
+        words=$((words + 1))
+        [ "$words" -eq 3 ] && target=$arg
+        ;;
+    esac
+  done
+  cross=unknown
+  [ -z "$bad" ] && [ "$words" -eq 3 ] && cross=$("$real" pr view "$target" ${repo:+--repo "$repo"} \
+    --json isCrossRepository --jq .isCrossRepository)
+  if [ "$cross" != false ]; then
+    echo "harness-rules: \`gh pr checkout\` needs exactly one explicit PR, and it must come from" \
+      "this repository, not a fork. Never check out outside code before its audit: load the" \
+      "\`outside-contributions\` skill. Nothing was checked out." >&2
+    exit 1
+  fi
+fi
+
 # Only issue and pr calls post a body; a read-only verb sends nothing worth scanning.
 case $noun in issue | pr) ;; *) exec "$real" "$@" ;; esac
-case $verb in view | list | status | diff | checks | checkout) exec "$real" "$@" ;; esac
+case $verb in view | list | status | diff | checks | checkout | co) exec "$real" "$@" ;; esac
 
 # The scan text: each argument on its own line, then each body file's content.
 text=

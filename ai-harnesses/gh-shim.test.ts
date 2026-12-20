@@ -32,6 +32,15 @@ case "$1 $2 $3 $4" in
     exit 0
     ;;
 esac
+case "$*" in
+  *"--json isCrossRepository --jq .isCrossRepository")
+    echo "$*" >> "$LOG_DIR/gh.reads"
+    # Only PR 5 is known: a lookup of any other target fails, as one of a PR never named would.
+    [ -n "$FAKE_CROSS" ] && [ "$3" = 5 ] || exit 1
+    echo "$FAKE_CROSS"
+    exit 0
+    ;;
+esac
 [ -n "$FAKE_GH_DEPTH" ] && exit 99
 export FAKE_GH_DEPTH=1
 printf '%s\\n' "$@" > "$LOG_DIR/gh.args"
@@ -60,6 +69,8 @@ interface Options {
   headSha?: string
   /** What the fake `gh alias list` prints. */
   aliases?: string
+  /** What the fake gh reports as a PR's isCrossRepository: `true` or `false`. */
+  cross?: string
 }
 
 /** Each test's own folder: `fakes/` for the two fakes, `tools/` for cat and xargs, its files. */
@@ -98,6 +109,7 @@ async function run(dir: string, script: string, options: Options = {}): Promise<
       PR_IS_MINE_STATE: `${dir}/locks`,
       ...(options.headSha === undefined ? {} : { FAKE_HEAD_SHA: options.headSha }),
       ...(options.aliases === undefined ? {} : { FAKE_ALIASES: options.aliases }),
+      ...(options.cross === undefined ? {} : { FAKE_CROSS: options.cross }),
       ...(options.gitleaksExit === undefined ? {} : { GITLEAKS_EXIT: `${options.gitleaksExit}` }),
     },
     stdin: `piped`,
@@ -371,6 +383,88 @@ Deno.test(`sends a REST post whose body only mentions a merge`, async () => {
       const result = await run(dir, command)
       assertEquals(result.code, 0, `${command}: ${result.stderr}`)
     }
+  })
+})
+
+Deno.test(`refuses to check out a fork PR and checks out one from the same repository`, async () => {
+  await withDir(async (dir) => {
+    for (
+      const command of [
+        `gh pr checkout 5`,
+        `gh pr co 5`,
+        `gh pr checkout -R a/b 5`,
+        `gh pr checkout 5 -b x`,
+      ]
+    ) {
+      refused(await run(dir, command, { cross: `true` }), `outside-contributions`)
+    }
+    refused(await run(dir, `gh pr checkout 5`), `outside-contributions`)
+    for (const command of [`gh pr checkout -R a/b 5`, `gh pr co 5 --detach`]) {
+      const result = await run(dir, command, { cross: `false` })
+      assertEquals(result.code, 0, result.stderr)
+      assertEquals(result.ghArgs, command.slice(3).split(` `).join(`\n`) + `\n`)
+    }
+  })
+})
+
+Deno.test(`refuses a checkout with no explicit PR or with more than one`, async () => {
+  await withDir(async (dir) => {
+    for (const command of [`gh pr checkout`, `gh pr checkout --detach`, `gh pr checkout 5 6`]) {
+      refused(await run(dir, command, { cross: `false` }), `exactly one explicit PR`)
+    }
+  })
+})
+
+Deno.test(`refuses a checkout with a combined or attached short flag`, async () => {
+  await withDir(async (dir) => {
+    for (
+      const command of [
+        `gh pr checkout -fRother/repo 5`,
+        `gh pr checkout -fb 5`,
+        `gh pr checkout -Rother/repo 5`,
+        `gh pr checkout -R=other/repo 5`,
+      ]
+    ) {
+      refused(await run(dir, command, { cross: `false` }), `exactly one explicit PR`)
+    }
+  })
+})
+
+Deno.test(`refuses a flag other than --repo before the noun or a pr verb`, async () => {
+  await withDir(async (dir) => {
+    // gh skips `-b view` here and runs `checkout`; the shim must not take `view` for the verb.
+    for (
+      const command of [
+        `gh pr -b view checkout 5`,
+        `gh pr -b view merge 5`,
+        `gh -b repo pr checkout 5`,
+        `gh -b repo pr merge 5`,
+        `gh pr -b -R merge`,
+        `gh -b -R pr -b -R merge --squash`,
+        `gh issue -F view comment 5`,
+      ]
+    ) {
+      refused(await run(dir, command, { cross: `true` }), `before the verb`)
+    }
+  })
+})
+
+Deno.test(`looks up the PR it checks out, never a flag's value`, async () => {
+  await withDir(async (dir) => {
+    // The fake knows PR 5 only: a lookup of `/tmp/wt` or of a branch name would fail and refuse.
+    for (
+      const command of [
+        `gh pr checkout --worktree /tmp/wt 5`,
+        `gh pr checkout 5 --worktree /tmp/wt`,
+        `gh pr checkout -b mine 5 --repo a/b`,
+      ]
+    ) {
+      const result = await run(dir, command, { cross: `false` })
+      assertEquals(result.code, 0, `${command}: ${result.stderr}`)
+    }
+  })
+  await withDir(async (dir) => {
+    refused(await run(dir, `gh pr checkout --worktree /tmp/wt 6`, { cross: `false` }), `explicit`)
   })
 })
 
