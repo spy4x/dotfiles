@@ -230,6 +230,11 @@ export async function apply(api: Api): Promise<Result> {
   return { ...after, output: [...changed, after.output].join(`\n`) }
 }
 
+/** Turns `gh api --paginate --slurp` pages into one list, or the one object a path returns. */
+export function flattenPages(pages: unknown[]): unknown {
+  return pages.every(Array.isArray) ? pages.flat() : pages[0]
+}
+
 async function run(cmd: string, args: string[], stdin?: string): Promise<string> {
   const p = new Deno.Command(cmd, {
     args,
@@ -274,9 +279,14 @@ export const liveApi: Api = {
     }))
   },
   async gh(path, init) {
-    const args = [`api`, path]
-    if (init?.method) args.push(`-X`, init.method, `--input`, `-`)
-    const text = await run(`gh`, args, init?.method ? JSON.stringify(init.body) : undefined)
+    if (!init?.method) {
+      return flattenPages(JSON.parse(await run(`gh`, [`api`, `--paginate`, `--slurp`, path])))
+    }
+    const text = await run(
+      `gh`,
+      [`api`, path, `-X`, init.method, `--input`, `-`],
+      JSON.stringify(init.body),
+    )
     return text ? JSON.parse(text) : null
   },
   async wp(path, init) {

@@ -1,5 +1,13 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19"
-import { type Api, apply, check, type GhRepo } from "./repo-protection.ts"
+import { type Api, apply, check, flattenPages, type GhRepo } from "./repo-protection.ts"
+
+Deno.test(`flattenPages joins every page of a paginated list, not only the first`, () => {
+  assertEquals(flattenPages([[1, 2], [3], [4]]), [1, 2, 3, 4])
+})
+
+Deno.test(`flattenPages returns a single object response as it is`, () => {
+  assertEquals(flattenPages([{ enabled: true }]), { enabled: true })
+})
 
 type State = Record<string, unknown>
 
@@ -81,6 +89,16 @@ Deno.test(`check fails and names the repo when Woodpecker does not require fork 
   const r = await check(fake([APP], s).api)
   assertEquals(r.success, false)
   assertStringIncludes(r.output, `spy4x/app: woodpecker require_approval is "none", want "forks"`)
+})
+
+Deno.test(`check treats every require_approval other than forks as drift`, async () => {
+  for (const value of [`none`, `pull_requests`, `all_events`]) {
+    const s = cleanState()
+    s["repos/1"] = { ...CLEAN_WP_REPO, require_approval: value }
+    const r = await check(fake([APP], s).api)
+    assertEquals(r.success, false, value)
+    assertStringIncludes(r.output, `require_approval is "${value}", want "forks"`)
+  }
 })
 
 Deno.test(`check fails when Woodpecker lets named users skip fork approval`, async () => {
