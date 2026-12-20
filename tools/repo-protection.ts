@@ -104,18 +104,33 @@ const POLICIES = [`none`, `forks`, `pull_requests`, `all_events`]
 export const WP_PAGE_SIZE = 50
 
 /** Every row of a Woodpecker list: pages until a short or empty one comes back. */
-async function wpList<T>(api: Api, path: string): Promise<T[]> {
+async function wpList<T>(api: Api, path: string, nullIsEmpty = false): Promise<T[]> {
   const all: T[] = []
   for (let page = 1;; page++) {
-    // Woodpecker sends `null` for an empty list (seen live on `repos/6/secrets`).
-    const rows = (await api.wp(`${path}?page=${page}&per_page=${WP_PAGE_SIZE}`)) ?? []
+    const body = await api.wp(`${path}?page=${page}&perPage=${WP_PAGE_SIZE}`)
+    // Woodpecker sends an explicit JSON `null` for an empty secret list (seen live).
+    const rows = body === null && nullIsEmpty ? [] : body
     need(Array.isArray(rows), `Woodpecker ${path} did not return a list`)
     all.push(...rows)
     if (rows.length < WP_PAGE_SIZE) return all
   }
 }
 
-/** Compares each wanted key of `have`, adding one drift per mismatch that `fix` repairs. */
+/** Values GitHub documents for the enumerated settings; anything else is not written over. */
+const KNOWN: Record<string, string[]> = {
+  approval_policy: [
+    `first_time_contributors_new_to_github`,
+    `first_time_contributors`,
+    `all_external_contributors`,
+  ],
+  default_workflow_permissions: [`read`, `write`],
+}
+
+/**
+ * Compares each wanted key of `have`, adding one drift per mismatch that `fix` repairs. Every
+ * wanted key must be present with the wanted type and, when enumerated, a known value; otherwise
+ * it throws before anything is scheduled.
+ */
 function compare(
   repo: string,
   have: Record<string, unknown>,
@@ -123,7 +138,10 @@ function compare(
   fix: () => Promise<unknown>,
   out: Drift[],
 ) {
+  need(have && typeof have === `object`, `${repo}: response is not an object`)
   for (const [key, value] of Object.entries(want)) {
+    need(typeof have[key] === typeof value, `${repo}: response has no ${key}`)
+    need(!KNOWN[key] || KNOWN[key].includes(have[key] as string), `${repo}: unknown ${key}`)
     if (have[key] !== value) {
       out.push({
         line: `${repo}: ${key} is ${JSON.stringify(have[key])}, want ${JSON.stringify(value)}`,
@@ -179,7 +197,7 @@ async function woodpecker(api: Api, out: Findings) {
     ...repos.map((r) => ({ scope: `${r.full_name}: repo`, path: `repos/${r.id}/secrets` })),
   ]
   for (const { scope, path } of scopes) {
-    for (const s of await wpList<WpSecret>(api, path)) {
+    for (const s of await wpList<WpSecret>(api, path, true)) {
       need(Array.isArray(s.events), `Woodpecker ${scope} secret ${s.name} has no events`)
       if (s.events.some((e) => FORK_EVENTS.includes(e))) {
         out.report.push(`${scope} secret ${s.name} events ${s.events} reaches pull requests`)
@@ -266,9 +284,11 @@ export async function check(api: Api): Promise<Result> {
 export async function apply(api: Api): Promise<Result> {
   const { drift } = await collect(api)
   const changed: string[] = []
+  const written = new Set<() => Promise<unknown>>()
   for (const d of drift) {
     if (!d.fix) continue
-    await d.fix()
+    if (!written.has(d.fix)) await d.fix()
+    written.add(d.fix)
     changed.push(`CHANGED ${d.line}`)
   }
   const after = await check(api)
@@ -328,10 +348,13 @@ export const liveApi: Api = {
       ]),
     ) as (Omit<GhRepo, `defaultBranch`> & { defaultBranchRef: { name: string } | null })[]
     need(list.length < limit, `gh repo list hit its ${limit} repo limit`)
-    return list.map(({ defaultBranchRef, ...r }) => ({
-      ...r,
-      defaultBranch: defaultBranchRef?.name ?? null,
-    }))
+    return list.map(({ defaultBranchRef, ...r }) => {
+      need(
+        defaultBranchRef !== undefined,
+        `${r.nameWithOwner}: gh response has no defaultBranchRef`,
+      )
+      return { ...r, defaultBranch: defaultBranchRef?.name ?? null }
+    })
   },
   async gh(path, init) {
     if (!init?.method) {
@@ -357,7 +380,9 @@ export const liveApi: Api = {
       )
     }
     const text = await stdout(WOODPECKER_API, args)
-    return text ? JSON.parse(text) : null
+    if (text) return JSON.parse(text)
+    need(init?.method, `Woodpecker ${path} returned an empty body`)
+    return null
   },
 }
 

@@ -99,7 +99,7 @@ function fake(repos: GhRepo[], state: State): Fake {
       const [base, query] = path.split(`?`)
       if (init || !query?.startsWith(`page=`)) return call(path, init)
       calls.push(`GET ${path}`)
-      const list = base === `repos` && !state.repos
+      const list = base === `repos` && !(`repos` in state)
         ? Object.keys(state).filter((k) => /^repos\/\d+$/.test(k)).map((k) => state[k])
         : state[base]
       if (!Array.isArray(list)) return Promise.resolve(list)
@@ -219,6 +219,19 @@ Deno.test(`check fails instead of reporting no drift on a response that lacks a 
     "missing require_approval": withRepo({ require_approval: undefined }),
     "missing trusted": withRepo({ trusted: undefined }),
     "string global secrets": (s) => (s["secrets"] = `oops`),
+    "null repo list": (s) => (s["repos"] = null),
+    "unknown approval policy": (
+      s,
+    ) => (s["repos/spy4x/app/actions/permissions/fork-pr-contributor-approval"] = {
+      approval_policy: `mystery`,
+    }),
+    "missing workflow permission": (s) => (s["repos/spy4x/app/actions/permissions/workflow"] = {
+      can_approve_pull_request_reviews: false,
+    }),
+    "unknown workflow permission": (s) => (s["repos/spy4x/app/actions/permissions/workflow"] = {
+      default_workflow_permissions: `admin`,
+      can_approve_pull_request_reviews: false,
+    }),
     "non-array org secrets": (s) => (s["orgs/7/secrets"] = { name: `x` }),
     "secret without events": (s) => (s["repos/1/secrets"] = [{ name: `X` }]),
     "missing enabled": (s) => (s["repos/spy4x/app/actions/permissions"] = {}),
@@ -330,6 +343,35 @@ Deno.test(`apply does not write an unknown require_approval and still fails`, as
   assertEquals(f.calls.filter((c) => !c.startsWith(`GET`)), [])
 })
 
+Deno.test(`check accepts an explicit null secret list`, async () => {
+  const s = cleanState()
+  s["repos/1/secrets"] = null
+  const r = await check(fake([APP], s).api)
+  assert(r.success, r.output)
+})
+
+Deno.test(`apply makes no write when a GitHub policy is unknown or missing`, async () => {
+  for (const have of [{ approval_policy: `mystery` }, {}]) {
+    const s = cleanState()
+    s["repos/1"] = { ...CLEAN_WP_REPO, require_approval: `none` }
+    s["repos/spy4x/app/actions/permissions/fork-pr-contributor-approval"] = have
+    const f = fake([APP], s)
+    await assertRejects(() => apply(f.api), Error)
+    assertEquals(f.calls.filter((c) => !c.startsWith(`GET`)), [])
+  }
+})
+
+Deno.test(`apply writes one PUT when two settings of the same endpoint drift`, async () => {
+  const s = cleanState()
+  s["repos/spy4x/app/actions/permissions/workflow"] = {
+    default_workflow_permissions: `write`,
+    can_approve_pull_request_reviews: true,
+  }
+  const f = fake([APP], s)
+  await apply(f.api)
+  assertEquals(f.calls.filter((c) => c.startsWith(`PUT`)).length, 1)
+})
+
 Deno.test(`apply fixes every drift, changes nothing on a second run, and ends with a clean check`, async () => {
   const s = cleanState()
   s["repos/1"] = { ...CLEAN_WP_REPO, require_approval: `none`, approval_allowed_users: [`x`] }
@@ -376,14 +418,12 @@ Deno.test(`apply fixes every drift, changes nothing on a second run, and ends wi
 
 const LEAK = `ghp_tokenlikeSTRING0123456789`
 
-/** Runs `body` with a fake `gh` first on PATH that prints LEAK to stderr and exits 3. */
-async function withLeakyGh(body: () => Promise<void>) {
+/** Runs `body` with a fake `gh` running `script` first on PATH. */
+async function withGh(script: string, body: () => Promise<void>) {
   const dir = await Deno.makeTempDir()
   const oldPath = Deno.env.get(`PATH`)!
   try {
-    await Deno.writeTextFile(join(dir, `gh`), `#!/bin/sh\necho ${LEAK} >&2\nexit 3\n`, {
-      mode: 0o755,
-    })
+    await Deno.writeTextFile(join(dir, `gh`), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
     Deno.env.set(`PATH`, `${dir}:${oldPath}`)
     await body()
   } finally {
@@ -391,6 +431,27 @@ async function withLeakyGh(body: () => Promise<void>) {
     await Deno.remove(dir, { recursive: true })
   }
 }
+
+/** A fake `gh` that prints LEAK to stderr and exits 3. */
+const withLeakyGh = (body: () => Promise<void>) => withGh(`echo ${LEAK} >&2\nexit 3`, body)
+
+Deno.test(`listRepos fails when gh omits defaultBranchRef but accepts an explicit null`, async () => {
+  const repo = `{"nameWithOwner":"spy4x/x","isPrivate":false,"isArchived":false`
+  await withGh(`echo '[${repo}}]'`, async () => {
+    await assertRejects(() => liveApi.listRepos(), Error, `no defaultBranchRef`)
+  })
+  await withGh(`echo '[${repo},"defaultBranchRef":null}]'`, async () => {
+    assertEquals((await liveApi.listRepos())[0].defaultBranch, null)
+  })
+})
+
+Deno.test(`listRepos fails when gh returns as many repos as its limit`, async () => {
+  const repo =
+    `{"nameWithOwner":"spy4x/x","isPrivate":false,"isArchived":false,"defaultBranchRef":null}`
+  await withGh(`yes '${repo}' | head -n 1000 | paste -sd, | sed 's/^/[/;s/$/]/'`, async () => {
+    await assertRejects(() => liveApi.listRepos(), Error, `limit`)
+  })
+})
 
 Deno.test(`run reports the command name and exit code, never the subprocess stderr`, async () => {
   await withLeakyGh(async () => {
