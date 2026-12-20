@@ -136,7 +136,7 @@ const IMPLEMENTER_SKILLS = new Set([
 /**
  * The only skills an adviser's listing keeps: the two advisers loaded in the 30 days before
  * spy4x/dotfiles#528, `blog-post` (named by `marketing-seo`), and the model-invoked skills named
- * by the adviser's kept rules headings (`issues`, `leave-nothing-running`).
+ * by the adviser's kept rules (`issues`, `leave-nothing-running`, `outside-contributions`).
  */
 const ADVISER_SKILLS = new Set([
   `design`,
@@ -144,6 +144,7 @@ const ADVISER_SKILLS = new Set([
   `blog-post`,
   `issues`,
   `leave-nothing-running`,
+  `outside-contributions`,
 ])
 
 /** What each role keeps (spy4x/dotfiles#371, #528 and #543). */

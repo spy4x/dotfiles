@@ -32,6 +32,14 @@ case "$1 $2 $3 $4" in
     exit 0
     ;;
 esac
+case "$*" in
+  *"--json isCrossRepository --jq .isCrossRepository")
+    echo "$*" >> "$LOG_DIR/gh.reads"
+    [ -n "$FAKE_CROSS" ] || exit 1
+    echo "$FAKE_CROSS"
+    exit 0
+    ;;
+esac
 [ -n "$FAKE_GH_DEPTH" ] && exit 99
 export FAKE_GH_DEPTH=1
 printf '%s\\n' "$@" > "$LOG_DIR/gh.args"
@@ -60,6 +68,8 @@ interface Options {
   headSha?: string
   /** What the fake `gh alias list` prints. */
   aliases?: string
+  /** What the fake gh reports as a PR's isCrossRepository: `true` or `false`. */
+  cross?: string
 }
 
 /** Each test's own folder: `fakes/` for the two fakes, `tools/` for cat and xargs, its files. */
@@ -98,6 +108,7 @@ async function run(dir: string, script: string, options: Options = {}): Promise<
       PR_IS_MINE_STATE: `${dir}/locks`,
       ...(options.headSha === undefined ? {} : { FAKE_HEAD_SHA: options.headSha }),
       ...(options.aliases === undefined ? {} : { FAKE_ALIASES: options.aliases }),
+      ...(options.cross === undefined ? {} : { FAKE_CROSS: options.cross }),
       ...(options.gitleaksExit === undefined ? {} : { GITLEAKS_EXIT: `${options.gitleaksExit}` }),
     },
     stdin: `piped`,
@@ -371,6 +382,20 @@ Deno.test(`sends a REST post whose body only mentions a merge`, async () => {
       const result = await run(dir, command)
       assertEquals(result.code, 0, `${command}: ${result.stderr}`)
     }
+  })
+})
+
+Deno.test(`refuses to check out a fork PR and checks out one from the same repository`, async () => {
+  await withDir(async (dir) => {
+    for (
+      const command of [`gh pr checkout 5`, `gh pr checkout -R a/b 5`, `gh pr checkout 5 -b x`]
+    ) {
+      refused(await run(dir, command, { cross: `true` }), `outside-contributions`)
+    }
+    refused(await run(dir, `gh pr checkout 5`), `Cannot tell whether PR`)
+    const result = await run(dir, `gh pr checkout -R a/b 5`, { cross: `false` })
+    assertEquals(result.code, 0, result.stderr)
+    assertEquals(result.ghArgs, `pr\ncheckout\n-R\na/b\n5\n`)
   })
 })
 

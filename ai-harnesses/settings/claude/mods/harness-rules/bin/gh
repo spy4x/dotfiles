@@ -222,6 +222,41 @@ if [ "$noun" = pr ] && [ "$verb" = merge ]; then
   set -- "$@" --match-head-commit "$sha"
 fi
 
+# A fork PR is never checked out: outside code is audited as a ref first (`outside-contributions`
+# skill). The PR is looked up by the same target and repo flag; a failed lookup refuses too.
+if [ "$noun" = pr ] && [ "$verb" = checkout ]; then
+  repo=${GH_REPO:-}
+  target=
+  words=0
+  skip=
+  for arg; do
+    if [ -n "$skip" ]; then
+      [ "$skip" = repo ] && repo=$arg
+      skip=
+      continue
+    fi
+    case $arg in
+      -R | --repo) skip=repo ;;
+      -R?*) repo=${arg#-R} ;;
+      --repo=*) repo=${arg#--repo=} ;;
+      -b | --branch) skip=1 ;;
+      -*) ;;
+      *)
+        words=$((words + 1))
+        [ "$words" -eq 3 ] && target=$arg
+        ;;
+    esac
+  done
+  cross=$("$real" pr view ${target:+"$target"} ${repo:+--repo "$repo"} \
+    --json isCrossRepository --jq .isCrossRepository) || cross=unknown
+  if [ "$cross" != false ]; then
+    echo "harness-rules: Cannot tell whether PR \"${target:-current branch}\" is from the same" \
+      "repository, or it is from a fork. Never check out outside code before its audit: load the" \
+      "\`outside-contributions\` skill. Nothing was checked out." >&2
+    exit 1
+  fi
+fi
+
 # Only issue and pr calls post a body; a read-only verb sends nothing worth scanning.
 case $noun in issue | pr) ;; *) exec "$real" "$@" ;; esac
 case $verb in view | list | status | diff | checks | checkout) exec "$real" "$@" ;; esac
