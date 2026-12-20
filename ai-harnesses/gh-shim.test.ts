@@ -430,6 +430,15 @@ Deno.test(`refuses a checkout with a combined or attached short flag`, async () 
   })
 })
 
+Deno.test(`refuses a pr command with a flag other than --repo before its verb`, async () => {
+  await withDir(async (dir) => {
+    // gh skips `-b view` here and runs `checkout`; the shim must not take `view` for the verb.
+    for (const command of [`gh pr -b view checkout 5`, `gh pr -b view merge 5`]) {
+      refused(await run(dir, command, { cross: `true` }), `before the verb`)
+    }
+  })
+})
+
 Deno.test(`looks up the PR it checks out, never a flag's value`, async () => {
   await withDir(async (dir) => {
     // The fake knows PR 5 only: a lookup of `/tmp/wt` or of a branch name would fail and refuse.

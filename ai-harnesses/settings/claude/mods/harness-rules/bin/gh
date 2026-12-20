@@ -25,6 +25,7 @@ real=$(PATH=$path && command -v gh) || {
 noun=
 verb=
 skip=
+early=
 for arg; do
   if [ -n "$skip" ]; then
     skip=
@@ -32,7 +33,10 @@ for arg; do
     # A flag may sit between the noun and the verb too (`gh pr -R o/r merge 5`).
     case $arg in
       -R | --repo) skip=1 ;;
-      -*) ;;
+      --repo=*) ;;
+      # gh skips any other flag before a pr verb (`gh pr -b view checkout 5` runs checkout), so
+      # such a flag would make this loop take its value for the verb.
+      -*) [ "$noun" = pr ] && early=1 ;;
       *)
         if [ -n "$noun" ]; then
           verb=$arg
@@ -43,6 +47,11 @@ for arg; do
     esac
   fi
 done
+if [ -n "$early" ]; then
+  echo "harness-rules: in \`gh pr\`, only -R/--repo may come before the verb; put other flags" \
+    "after it. Nothing ran." >&2
+  exit 1
+fi
 
 # The merge lock (spy4x/dotfiles#435): `gh pr merge` runs only for a PR whose current head
 # tools/pr-is-mine.sh recorded, and only at that head. Every other way to merge is refused.
