@@ -313,12 +313,12 @@ Deno.test(`Config rejects an opencode harness block`, async () => {
   assertThrows(() => validate(Config, withOpencode, `config.jsonc`), Error, `opencode`)
 })
 
-Deno.test(`the psychologist agent runs at medium effort`, async () => {
+Deno.test(`the psychologist agent runs at high effort`, async () => {
   const agent = (await loadSource(ROOT)).agents.find((a) => a.meta.name === `psychologist`)
   assertEquals(
     agent?.meta.effort,
-    `medium`,
-    `agents/psychologist.md must set effort: medium (global rules, "Effort")`,
+    `high`,
+    `agents/psychologist.md must set effort: high (global rules, "Effort")`,
   )
 })
 

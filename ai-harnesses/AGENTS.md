@@ -215,14 +215,14 @@ before you build, change or review anything a person sees.
 # Projects and memory
 
 Each project is `~/sync/code/<name>` and `github.com/spy4x/<name>`. Before working in one or
-answering about it, read its `AGENTS.md` at the root. The list of projects, the files in
+answering about it, read its root `AGENTS.md`. The project list, the files in
 `~/sync/code/ai-memory/` (every file, `personal.md` included, is open to agents),
-the self-hosted services and the account-wide tokens: the `workspace` skill.
+self-hosted services and account-wide tokens: the `workspace` skill.
 
-Durable project knowledge → the repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
-repo owns. Epsilab clones → `clones` skill; call prep/debrief → `meetings` skill. Warmly flag
-medium-to-serious spiraling, self-destruction, or major frame breaks with evidence (skip minor
-slips).
+Durable project knowledge → its repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
+repo owns. Skills: `clones` (Epsilab), `meetings` (calls), `psychologist` (high-stakes people/client
+strategy). Warmly flag medium-to-serious spiraling, self-destruction, or major frame breaks with
+evidence (skip minor slips).
 
 # Session bootstrap
 
@@ -401,8 +401,8 @@ until I re-enable it. Through `2026-12-22`
 directory for a repo inventory, merged by the lead). Escalations and trials: the `wave` skill.
 Never fork an agent or session: a fork copies the whole conversation.
 
-**Effort.** `medium` for sessions, leads, implementers and every review, except the background
-lead's daily retro, which runs at `high`. Effort belongs to the agent type, not to the call.
+**Effort.** `medium` for sessions, leads, implementers and reviews; `high` for `psychologist`, its
+skill steps and the daily retro. Effort belongs to the agent type, not to the call.
 
 # Language style
 
