@@ -16,11 +16,10 @@ Part of the global rules (`AGENTS.md`, "Projects and memory"); they bind as if w
    `~/sync/code/ai-memory/profile.md`, and `~/sync/code/ai-memory/personal.md` ("Frames I train").
    Verify recent PRs, metrics, and any file on `main` likely to appear on screen.
 2. **Run the `psychologist` workflow** (follow the `psychologist` skill: verified evidence packet
-   from step 1, then Opus `high` on the owner's account). Pass the evidence packet alongside the
-   person's profile, recent messages/friction,
-   settled decisions never to re-ask, contract incentives (hourly vs fixed, tracker visibility),
-   local call hour (sleep/fatigue risk), target call length, and the 1–2 outcomes I need. Ask it
-   for:
+   from step 1, then Opus `high` on the owner's account). Include recent messages/friction, settled
+   decisions never to re-ask, contract incentives (hourly vs fixed, tracker visibility), local call
+   hour (sleep/fatigue risk), target call length, and the 1–2 outcomes I need inside the evidence
+   packet. Ask it for:
    - stakeholder state, unspoken tests, and off-limits tripwires (at most 5 lines);
    - my top 3 predicted failure modes for _this_ call and the 2 business frames to hold;
    - 2–3 natural warm check-in openers matched to their recent week and energy;
@@ -63,10 +62,9 @@ Whenever I ask to evaluate how a call went or share a transcript, run the full d
 automatically without waiting for me to repeat these steps:
 
 1. **Outcome-first psychological debrief (`psychologist`).** Run the `psychologist` workflow on the
-   verified evidence packet and transcript plus relationship context
-   (`~/sync/code/ai-memory/people/`,
-   `~/sync/code/ai-memory/directions/`, `profile.md`, `personal.md`, recent messages). Require the
-   debrief to:
+   verified evidence packet (including recent messages) and transcript plus relationship context
+   (`~/sync/code/ai-memory/people/`, `~/sync/code/ai-memory/directions/`, `profile.md`,
+   `personal.md`). Require the debrief to:
    - **Lead with the Objective Outcome Scoreboard** — what the other person actually _did_ or
      granted (revealed behavior, scope/trust signals, wins) before listing any slips, so
      concentrated critique never creates an availability illusion or "everything is bad" spiral.
