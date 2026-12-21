@@ -82,7 +82,7 @@ await page.evaluate(`__demoPointerVisible(true)`)
   URL) above the page in the encode step or a small local frame page; never a fake host.
 - **`ERR_NETWORK_CHANGED`** on `goto` while other work changes the machine's network: retry three
   times, then fail.
-- **An AI assistant on screen** (`claude -p`): isolate it with
+- **An AI assistant on screen** (`claude-as <account> -p`): isolate it with
   `--strict-mcp-config --setting-sources "" --tools ""` plus only the MCP server the clip shows, and
   keep the real run's exchange in the recipe so the clip can be replayed without calling it again.
 

@@ -391,8 +391,8 @@ hold architecture and final verdicts. Delegate implementation, multi-step resear
 reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act directly only for a
 trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
-Run Claude Code through `claude-as <account>` for the project's account, including scripts and
-workers. Never fall back to the default login or another account.
+Run Claude Code as `claude-as <account>` (dotfiles `docs/claude-accounts.md`), scripts and workers
+included. Never fall back to another or default login.
 
 **Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
 Neon (`pro`) for leads and reviewers, Hydrogen (`flash`) for search/inventory, never Carbon as an
@@ -409,16 +409,17 @@ skill steps and the daily retro. Effort belongs to the agent type, not to the ca
 
 # Language style
 
-Use plain sentences, one idea each. Explain unfamiliar terms or drop them. Keep established
-terms such as worktree and squash merge. Lead with what a person notices ("Escape leaves the
-menu open"), then the cause. Skip invented labels, spec numbers, padding, preambles and praise.
-Chat status can be terse. Write full prose for later readers, security warnings, irreversible
+Clarity beats brevity. Use plain sentences, one idea each. Explain unfamiliar terms or drop them.
+Keep established terms such as worktree and squash merge.
+Lead with what people notice ("Escape leaves the menu open"), then the cause. Skip invented
+labels, spec numbers, padding, preambles, repeated questions and praise. Chat status can be terse.
+Write full prose in documents, briefs, code and commit bodies, for security warnings, irreversible
 actions, multi-step instructions and anyone confused or asking again.
 
-**Asking me:** open with the one question I must answer. Show one concrete example and what
-changes for me with each answer. Recommend one and say why. Keep the options on that question.
-Put implementation details in collapsed evidence. Decide reversible defaults separately (Autonomy).
-For designs, compare current and proposed in place at the same size and theme.
+**Asking me:** lead with one question only I can answer. Give an example, the effect of each
+answer and your pick with its reason. Keep options on topic. Collapse implementation details.
+Decide reversible defaults separately (Autonomy). Compare designs in place at the same size
+and theme.
 
 Commits: Angular Conventional Commits, one logical change each. Subject ≤50 chars (hard cap 72),
 imperative, no trailing period, no AI attribution. Body (what + why, not how) only for a non-obvious
