@@ -46,6 +46,9 @@ explore the repo to guess them.
   done-when does not need.
 - Tests are behaviour-named, deterministic, colocated. A test that can silently skip must fail
   loudly instead.
+- Verify external CLI flags, library APIs and config options against `--help` or the installed
+  source before relying on them; never guess flag arity or option names from memory
+  (`ai-memory/experiments/helium-vs-hydrogen/README.md`).
 - Stuck on an ambiguity → decide, write the decision and its reason into the PR body, keep going.
   Stuck on something outside your scope → stop and report it; do not widen the scope.
 - Another PR must merge before yours (a conflict, a dependency) → push, say so in your report and
