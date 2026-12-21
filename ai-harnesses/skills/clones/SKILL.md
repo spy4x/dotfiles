@@ -75,6 +75,7 @@ evaluation harness:
 
 The client follows the clones on `spy4x/epsilab-reports` (`~/sync/code/epsilab-reports`). A
 clone's Screens page there is set by `screenMatch` in `src/clones.ts`. A clone without one gets
-one, and a new screen goes on it once the clone has it. Clones also report **Behaviour fidelity**
-(multi-step API, MCP and UI scenarios against recorded expected results), set by `behaviourMatch`
-in `src/clones.ts`, reading `contracts/goldens/behaviour.json` or a clone's journey manifests.
+one, and a new screen goes on it once the clone has it. Clones also track **Behaviour fidelity**
+(multi-step API, MCP and UI scenarios against recorded expected results), planned on the reports
+site via `behaviourMatch` in `src/clones.ts` (`contracts/goldens/behaviour.json` or journey
+manifests).
