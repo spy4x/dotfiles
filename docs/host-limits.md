@@ -4,6 +4,35 @@ Running a dozen or more agent sessions at once pushes kernel and daemon limits t
 single-user desktop never reaches. The files under `system/` are the tracked copies. Nothing
 installs them automatically — copy them by hand on a new machine.
 
+**Desktop CPU on the 16-CPU mini.** The user slice `app-issuemill.slice` normally limits
+background work to ten CPUs (`CPUQuota=1000%`). The user timer polls logind every five seconds
+with one second of scheduling leeway. While all local graphical sessions are locked or logged
+out, it clears the runtime quota so workers can use all CPUs. Any unlocked desktop restores
+the cap, even when idle. An unreadable session or quota also restores the cap and reports a
+service failure. The timer retries on the next poll. CPU weight and quota period stay intact.
+
+Install from the main checkout on a host with the slice already configured. The user manager
+must keep running after logout for background work to continue.
+
+```bash
+mkdir -p ~/.config/systemd/user
+ln -s ~/sync/code/dotfiles/.config/systemd/user/desktop-activity.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now desktop-activity.timer
+systemctl --user show app-issuemill.slice -p CPUQuotaPerSecUSec
+```
+
+To undo, stop polling before restoring the normal cap and removing the two links.
+
+```bash
+systemctl --user disable --now desktop-activity.timer
+systemctl --user stop desktop-activity.service
+systemctl --user set-property --runtime app-issuemill.slice CPUQuota=1000%
+unlink ~/.config/systemd/user/desktop-activity.timer
+unlink ~/.config/systemd/user/desktop-activity.service
+systemctl --user daemon-reload
+```
+
 **inotify instances.** Every editor, file watcher, dev server and agent session opens its own
 inotify instance, and each one counts against `fs.inotify.max_user_instances`. On Fedora with
 Plasma, `kde-inotify-survey` notices the limit filling up, raises it a little, writes
