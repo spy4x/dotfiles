@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the desktop lock state every five seconds
+
+[Timer]
+OnStartupSec=1s
+OnUnitActiveSec=5s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

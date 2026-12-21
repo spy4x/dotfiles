@@ -1,0 +1,8 @@
+[Unit]
+Description=Reserve desktop CPU while a local graphical session is unlocked
+
+[Service]
+Type=oneshot
+Environment=SYSTEMD_BUS_TIMEOUT=2s
+ExecStart=/bin/bash %h/sync/code/dotfiles/tools/desktop-activity.sh
+TimeoutStartSec=10s
