@@ -5,23 +5,21 @@ the repository of the project whose turn it is. Your one job: the owner opens on
 
 1. Read `~/sync/code/dotfiles/ai-harnesses/skills/weekly-content/SKILL.md` and follow it; this
    brief only adds what a headless run needs.
-2. Pick the week's topic from this repository's open `Content ideas` issue and the pull requests
-   merged in the last 7 days.
-3. Start the post through the `blog-post` skill. Nobody answers in chat here: where the skill
-   proposes and waits, decide by the global "Decide my choices yourself" rule instead, and comment
-   your pick on the `Content ideas` issue in that rule's shape. Skip that rule's `Decided:` push:
-   the push in step 5 is the only one.
-4. Write the kit to `~/recordings/<slug>/kit.md` in the frozen shape of the skill's section 4
-   ("The recording kit"). When a unit was published before, open it with that unit's numbers
-   (section 9, "Numbers").
-5. Send exactly one push (`agent-run` is not on PATH, so run the script itself):
-
-   ```bash
-   deno run -A ~/sync/code/ringmaster-prototype/src/agent-run.ts push \
-     --title "Kit ready: <topic>" <kit path>
-   ```
-
-   Send nothing else: no other push, mail or message.
+2. Use the week, receipt prefix, engine checkout and recordings directory appended below.
+   Inspect this week's kits, Content ideas comments, draft branches, open and merged post PRs,
+   published posts and notification history first. If any work exists or you cannot rule out a
+   duplicate, return blocked without changes. Never repeat a publication or notification.
+3. Pick the topic from Content ideas and the last seven days of merged work. Before any changes,
+   exclusively create `<prefix>.slug` containing the new recording slug (lowercase letters, digits
+   and dashes). Stop if the file or recording folder already exists. Before commenting, drafting
+   or publishing, create `<prefix>.draft` with the topic. Leave all receipts in place on failure.
+   Follow the blog-post skill. Decide the proposal yourself and comment on Content ideas.
+   Skip the decision push.
+4. Write `<recordings>/<slug>/kit.md` in the skill's frozen shape, including the literal ISO week
+   and `record <slug>`. Check the finished page before requesting a push.
+5. Exclusively create `<prefix>.notified` before the one push request. Stop if it exists.
+   From the engine checkout run `sh infra/scripts/engine-db-env.sh deno task "engine:agent-run" push --good "Kit ready: <topic>" "<kit path>"`.
+   Return done only after the request succeeds. On uncertainty return blocked. Send nothing else.
 
 No reminders. Never mention whether he recorded, an earlier kit nobody used, missed weeks or
 streaks. An older kit without a recording is simply superseded by this one.

@@ -1,36 +1,54 @@
 # Weekly content runs
 
 The owner publishes one post, one video and one Short a week (the `weekly-content` skill). Two
-unattended runs take everything but the recording off him. Both start headless leads through
-ringmaster-prototype's `agent-run`
-([docs/headless-runs.md](https://github.com/spy4x/ringmaster-prototype/blob/main/docs/headless-runs.md)).
+unattended runs take everything but the recording off him. Preparation uses Issuemill. The cut run still uses
+the older runner.
 
 ## The preparation run
 
-A systemd user timer fires every hour on Mondays from 07:00 to 21:00; `Persistent=true` catches up
-a Monday the machine was off. Each fire runs
-[`tools/weekly-content-prepare.sh`](../tools/weekly-content-prepare.sh), which:
+The user timer fires hourly on Mondays from 07:00 to 21:00 and catches up missed fires.
+[`weekly-content-prepare.sh`](../tools/weekly-content-prepare.sh) takes a nonblocking lock.
+It holds new work above 40 percent user CPU pressure (`some avg60`). Missing pressure data
+does not block it. It reads `<n>. <Name>, now.` from the weekly-content skill and runs in
+`~/sync/code/<lowercased name>`. Exactly one named profile must match the repository in
+[the account table](claude-accounts.md). Seed uses `personal`.
 
-1. Exits at once when this ISO week's marker exists (`~/.local/state/weekly-content/2026-W48`
-   style). A second fire in the same week does nothing.
-2. Holds, without a marker, while the user CPU pressure (`some avg60` in
-   `/sys/fs/cgroup/user.slice/cpu.pressure`) is above 40. The next hourly fire retries. A missing or
-   unreadable pressure file does not hold.
-3. Reads whose turn it is from the line `<n>. <Name>, now.` in the `weekly-content` skill and uses
-   `~/sync/code/<lowercased name>` as the run's folder. Either one missing fails the unit with a
-   clear message.
-4. Raises that project's lead limit from 0 to 1 (`agent-run limit --project <p> --leads 1`), since a
-   project's default of 0 refuses every lead. A limit of 1 or more is never changed.
-5. Starts one lead (`opus`, effort `medium`, deadline 2h, cap $20) with the brief
-   [`tools/weekly-content-prepare.md`](../tools/weekly-content-prepare.md), and writes the marker
-   only when the start succeeded. A refused start (usage level, limit) writes none, so the next fire
-   retries.
+The engine starts a manual write run with an explicit account, Opus, medium effort, a two-hour
+deadline and a $20 budget. The [brief](../tools/weekly-content-prepare.md) requests one kit,
+one post and one push. The service waits up to 125 minutes. After an interruption the next
+fire waits on the saved run ID. It never starts another run while the outcome is uncertain.
 
-The lead picks the topic, starts the post, writes `~/recordings/<slug>/kit.md` and sends one push,
-`Kit ready: <topic>`. It sends no reminders.
+### Rollout
 
-The lead limit of 1 stays on the project. If ringmaster-prototype's old tick timer is ever installed
-again, it may start its own leads there too; it is not installed today.
+Install Issuemill with PR #1783 and its `--account` support first. The engine must run
+`claude-as <account>` with that profile signed in. Check that the user service can find
+Deno, jq, flock and claude-as. The engine checkout defaults to `~/apps/issuemill`.
+Set `WEEKLY_CONTENT_ENGINE` to its absolute path in a local service override if necessary.
+The checkout needs its configured host database wrapper, running database and push settings.
+Reload user units with `systemctl --user daemon-reload` before enabling the timer. Enabling
+a persistent timer can start work immediately. Reconcile this week's old marker first.
+
+### Recovery
+
+Use the ISO week as a prefix under `~/.local/state/weekly-content/`, for example `2026-W48`.
+The bare file says `verified` only after the engine returns done, the recording page contains
+that week and the matching record command, and the draft and notification receipts exist.
+A notification receipt records intent, not delivery. The engine may suppress a push.
+
+- A timestamp from the previous runner moves to `.legacy` on first fire. Check the old run,
+  recording folders, Content ideas, post branches, PRs, published posts and notification history.
+  Only after confirming no work remains active and no effects occurred, put the ISO week alone
+  in `.cleared` beside `.legacy`. The next fire can then start safely.
+- A `.run` containing `starting` means the start response was lost or ambiguous. Find the run by its
+  `weekly-content-<week>` name in the engine. Restore its UUID in `.run` to resume waiting.
+  If no run exists, archive the reservation only after the same checks as for a legacy marker.
+- A `.slug`, `.draft`, `.notified` or existing kit for this week blocks automatic retries.
+  Inspect the original work and finish only missing steps by hand. Keep the receipts. Never
+  republish or resend on uncertain delivery. Leave the hold in place for the rest of the week
+  if completion cannot be verified.
+- A missing account sign-in or confirmed terminal failure with no work reserved can retry on the next fire,
+  up to three starts per week. Inspect `.attempt`, `.failed` and `.refused` before recovery.
+  Later weeks have independent state.
 
 Setup:
 
@@ -41,7 +59,8 @@ systemctl --user enable --now weekly-content-prepare.timer
 ```
 
 Stop it with `systemctl --user disable --now weekly-content-prepare.timer`. A run already started
-stops with `agent-run stop <id>` (`agent-run status --active` lists it).
+can be stopped from the engine checkout with
+`sh infra/scripts/engine-db-env.sh deno task engine:run stop <id>`.
 
 ## The cut run
 
@@ -62,10 +81,10 @@ fire:
    the run has the current `video:cut`. A checkout on another branch, diverged, with local changes
    the update would touch, or offline starts nothing and writes no marker: the unit fails with the
    reason, and the next fire retries.
-5. Starts one `read` run in `~/sync/code/seed` (`opus`, effort `medium`, deadline 3h, cap $15) with
+5. Starts one `write` run through Issuemill on `personal` in `~/sync/code/seed` (`opus`, effort `medium`, deadline 3h, cap $15) with
    the brief [`tools/weekly-content-cut.md`](../tools/weekly-content-cut.md) and the recording's
-   path, then writes the folder's marker. A `read` run holds no folder and takes no lead slot, so a
-   Seed lead at work does not block it. A refused start writes no marker, so the next fire retries.
+   path, then writes the folder's marker.
+   A refused start writes no marker, so the next fire retries.
    Several new recordings are started one per fire, in name order.
 
 The run cuts with Seed's `deno task video:cut --no-claude`, answers the edit brief itself, runs the
@@ -90,4 +109,4 @@ cut, so the first fire does not start a run for them:
 `mkdir -p ~/.local/state/weekly-content/cut && touch ~/.local/state/weekly-content/cut/<slug>`.
 
 Stop it with `systemctl --user disable --now weekly-content-cut.timer`. A run already started stops
-with `agent-run stop <id>`.
+from the engine checkout with `sh infra/scripts/engine-db-env.sh deno task engine:run stop <id>`.
