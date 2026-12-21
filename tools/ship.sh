@@ -2,6 +2,7 @@
 # Collapses an agent's routine shell calls into one each:
 #   ship.sh check <log file> <command> [args...]  runs a check into a log, prints only what matters
 #   ship.sh pr <commit subject> [path...]         stages, commits, pushes, opens or finds the PR
+#     (puts `[WIP]` back on an open PR's title first when the repo's Woodpecker files check it)
 # SHIP_RATE_LIMIT_MAX_WAIT (seconds, default 900) caps how long `pr` waits out GitHub rate limits;
 # SHIP_SLEEP (default `sleep`) is the command it waits with.
 # A push that runs a pre-push hook takes a machine-wide slot first (heavy.sh); one without, none.
@@ -184,6 +185,28 @@ pr() {
 
   logs=$(mktemp -d)
   branch=$(git rev-parse --abbrev-ref HEAD)
+  # Where Woodpecker files check the title for `[WIP]`, a push while it is off starts a full run,
+  # and the body edit after it a second one. Putting it back first makes the push a light run.
+  # Fails open: the push never waits on this.
+  if git grep -q -F '[WIP]' HEAD -- .woodpecker .woodpecker.yml .woodpecker.yaml 2>/dev/null; then
+    local open number sha title
+    # Plain `gh api`: `gh_api` sleeps through rate limits and spends the wait budget.
+    open=$(gh api "repos/{owner}/{repo}/pulls?head={owner}:$branch&state=open" \
+      --jq '.[0] | select(.) | "\(.number)\t\(.head.sha)\t\(.title)"' 2>/dev/null) || open=error
+    if [ "$open" = error ]; then
+      echo "warning: could not look up the PR title, pushing as is" >&2
+    elif [ -n "$open" ]; then
+      IFS=$'\t' read -r number sha title <<<"$open"
+      if [[ $title != '[WIP]'* ]] && [ "$sha" != "$(git rev-parse HEAD)" ]; then
+        if gh api "repos/{owner}/{repo}/pulls/$number" -X PATCH -f title="[WIP] $title" \
+          >/dev/null 2>&1; then
+          echo "put [WIP] back on the PR title: remove it once the reviewer gate passes on the new head"
+        else
+          echo "warning: could not put [WIP] back on the PR title, pushing as is" >&2
+        fi
+      fi
+    fi
+  fi
   push=(git push -u origin HEAD)
   # `--git-path` honours core.hooksPath. The hook runs a check, so the push waits for a slot.
   [ ! -x "$(git rev-parse --git-path hooks/pre-push)" ] || push=("$HERE/heavy.sh" "${push[@]}")
