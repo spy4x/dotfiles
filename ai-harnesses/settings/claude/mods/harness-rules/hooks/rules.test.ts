@@ -683,6 +683,7 @@ test(`refuses a body gitleaks flags and one it failed to scan`, () => {
 
 test(`refuses ulimit -u in any spelling and allows other ulimit flags`, () => {
   expect(bashVerdict(`ulimit -u 500`).deny).toContain(`ulimit -u`)
+  expect(bashVerdict(`ulimit -u 500`).deny).toContain(`--slice-inherit`)
   expect(bashVerdict(`ulimit -Su 500 && make`).deny).toContain(`ulimit -u`)
   expect(bashVerdict(`(ulimit -u 100; ./x)`).deny).toContain(`ulimit -u`)
   expect(bashVerdict(`ulimit -n 4096`).deny).toBeUndefined()
