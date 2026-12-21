@@ -2,166 +2,190 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.
 import { fromFileUrl, join } from "jsr:@std/path@^1.0.0"
 
 const SCRIPT = fromFileUrl(new URL(`./weekly-content-prepare.sh`, import.meta.url))
-const BRIEF = fromFileUrl(new URL(`./weekly-content-prepare.md`, import.meta.url))
 const ROOT = await Deno.makeTempDir({ prefix: `weekly-content-prepare-` })
 globalThis.addEventListener(`unload`, () => Deno.removeSync(ROOT, { recursive: true }))
 const WEEK = `2026-W48`
-const TURN = `1. Seed, now.\n2. The owner's blog, once antonshubin.com runs on Seed.\n`
+const ID = `01940000-0000-7000-8000-000000000001`
 
-interface Case {
-  /** The weekly-content skill's text. */
-  skill?: string
-  /** The pressure file's text; `null` leaves the file out. */
-  pressure?: string | null
-  /** What the fake `agent-run limit` prints. */
-  limits?: string
-  /** The fake `agent-run start` exit code. */
-  startExit?: number
-  /** Whether this week's marker exists before the run. */
-  marked?: boolean
-  /** Whether the project folder `<code>/seed` exists. */
-  project?: boolean
-  /** Whether `AGENT_RUN` is set; unset runs the script's default command through a fake `deno`. */
-  agentRun?: boolean
-}
-
-/**
- * Runs the script in a fresh folder with a fake `agent-run` first on PATH that logs each call's
- * arguments, one line per call, to `calls`. With `AGENT_RUN` unset, a fake `deno` logs its own
- * arguments to `deno-calls` and hands everything after the first three to the fake `agent-run`;
- * with it set, no `deno` is on PATH, so a script that ignored `AGENT_RUN` would fail.
- */
-async function prepare(c: Case) {
+/** A private home, checkout and engine. Only the fake DB wrapper can invoke the fake Deno. */
+async function fixture(project = `Seed`) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
-  const bin = join(dir, `bin`)
+  const engine = join(dir, `apps/issuemill`)
   const state = join(dir, `state`)
-  await Deno.mkdir(bin)
-  await Deno.mkdir(join(dir, `code`))
-  if (c.project ?? true) await Deno.mkdir(join(dir, `code`, `seed`))
-  if (c.marked) {
-    await Deno.mkdir(state)
-    await Deno.writeTextFile(join(state, WEEK), `earlier\n`)
-  }
-  await Deno.writeTextFile(join(dir, `skill.md`), c.skill ?? TURN)
-  if (c.pressure !== null) {
-    await Deno.writeTextFile(
-      join(dir, `pressure`),
-      c.pressure ?? `some avg10=6.76 avg60=4.58 avg300=16.77 total=1\nfull avg10=0 avg60=0\n`,
-    )
-  }
-  await Deno.writeTextFile(join(dir, `limits`), c.limits ?? `seed: 0 of 0 lead runs\n`)
-  await Deno.writeTextFile(
-    join(bin, `agent-run`),
-    `#!/bin/sh\necho "$*" >>"${dir}/calls"\n` +
-      `[ "$1 $#" = "limit 1" ] && cat "${dir}/limits"\n` +
-      `[ "$1" = start ] && exit ${c.startExit ?? 0}\nexit 0\n`,
-    { mode: 0o755 },
+  const marker = join(state, WEEK)
+  const folder = join(dir, `code`, project.toLowerCase())
+  const write = (name: string, text = `x`) => Deno.writeTextFile(join(dir, name), text)
+  await Deno.mkdir(join(engine, `infra/scripts`), { recursive: true })
+  await Deno.mkdir(folder, { recursive: true })
+  await Deno.mkdir(state)
+  await write(`skill`, `1. ${project}, now.\n`)
+  await write(`calls`, ``)
+  await write(`apps/issuemill/infra/scripts/engine-db-env.sh`, `export WRAPPED=yes; exec "$@"\n`)
+  await write(
+    `deno`,
+    `#!/bin/bash
+set -eu
+if [[ $1 == run ]]; then shift 3; echo "$*" >> "$HOME/calls"; exit 0; fi
+[[ -z \${FAKE_DEPTH:-} && \${WRAPPED:-} == yes && $PWD == "$HOME/apps/issuemill" ]]
+export FAKE_DEPTH=1
+[[ "$1 $2" == "task engine:run" ]]
+shift 2
+echo "$*" >> "$HOME/calls"
+week="$HOME/state/${WEEK}"
+case $1 in
+ start)
+   cat > "$HOME/brief"
+   case $RESULT in
+     refused) echo '{"success":false,"error":"No sign-in for account personal: missing"}'; exit 1 ;;
+     lost) echo '{"success":false,"error":"the run could not start: connection lost"}'; exit 1 ;;
+     concurrent) "$SCRIPT" ;;
+   esac
+   echo '{"success":true,"output":{"id":"${ID}"}}' ;;
+ wait)
+   [[ $2 == ${ID} && $3 == --timeout && $4 == 125m ]]
+   status=done
+   code=0
+   case $RESULT in
+     running) exit 124 ;;
+     failed) status=failed; code=4 ;;
+     draft|notified|slug) touch "$week.$RESULT"; status=timeout; code=4 ;;
+     missing) ;;
+     *)
+       echo demo > "$week.slug"
+       touch "$week.draft" "$week.notified"
+       mkdir -p "$HOME/recordings/demo"
+       echo "record demo-extra" > "$HOME/recordings/demo/kit.md"
+       if [[ $RESULT != wrong ]]; then echo "record demo" >> "$HOME/recordings/demo/kit.md"; fi
+       if [[ $RESULT != stale ]]; then echo "${WEEK}" >> "$HOME/recordings/demo/kit.md"; fi ;;
+   esac
+   echo '{"success":true,"output":{"id":"${ID}","status":"'"$status"'"}}'
+   exit "$code" ;;
+ *) exit 8 ;;
+esac
+`,
   )
-  if (c.agentRun === false) {
-    await Deno.writeTextFile(
-      join(bin, `deno`),
-      `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
-      { mode: 0o755 },
-    )
+  await Deno.chmod(join(dir, `deno`), 0o700)
+  const run = async (result = `done`) => {
+    const out = await new Deno.Command(`timeout`, {
+      args: [`5`, SCRIPT],
+      clearEnv: true,
+      env: {
+        HOME: dir,
+        PATH: `${dir}:/usr/bin:/bin`,
+        SCRIPT,
+        RESULT: result,
+        WEEKLY_CONTENT_STATE: state,
+        WEEKLY_CONTENT_CODE: join(dir, `code`),
+        WEEKLY_CONTENT_WEEK: WEEK,
+        WEEKLY_CONTENT_SKILL: join(dir, `skill`),
+        WEEKLY_CONTENT_PRESSURE: join(dir, `pressure`),
+      },
+    }).output()
+    const calls = (await Deno.readTextFile(join(dir, `calls`))).trim().split(`\n`).filter(Boolean)
+    return {
+      code: out.code,
+      output: new TextDecoder().decode(out.stdout) + new TextDecoder().decode(out.stderr),
+      calls,
+      starts: calls.filter((c) => c.startsWith(`start `)).length,
+      marked: await Deno.stat(marker).then(() => true, () => false),
+    }
   }
-  const out = await new Deno.Command(SCRIPT, {
-    clearEnv: true,
-    env: {
-      PATH: `${bin}:/usr/bin:/bin`,
-      HOME: dir,
-      ...(c.agentRun ?? true ? { AGENT_RUN: `agent-run` } : {}),
-      WEEKLY_CONTENT_STATE: state,
-      WEEKLY_CONTENT_SKILL: join(dir, `skill.md`),
-      WEEKLY_CONTENT_CODE: join(dir, `code`),
-      WEEKLY_CONTENT_PRESSURE: join(dir, `pressure`),
-      WEEKLY_CONTENT_WEEK: WEEK,
-    },
-    stdout: `piped`,
-    stderr: `piped`,
-  }).output()
-  const read = (name: string) =>
-    Deno.readTextFile(join(dir, name)).then(
-      (t) => t.split(`\n`).filter(Boolean),
-      (): string[] => [],
-    )
-  return {
-    dir,
-    code: out.code,
-    output: new TextDecoder().decode(out.stdout) + new TextDecoder().decode(out.stderr),
-    calls: await read(`calls`),
-    denoCalls: await read(`deno-calls`),
-    marked: await Deno.stat(join(state, WEEK)).then(() => true, () => false),
-  }
+  return { run, write, folder, dir }
 }
 
-const starts = (calls: string[]) => calls.filter((c) => c.startsWith(`start `))
-const raises = (calls: string[]) => calls.filter((c) => c.includes(`--leads`))
-
-Deno.test(`does nothing when this week's kit run already started`, async () => {
-  const r = await prepare({ marked: true })
-  assertEquals([r.code, r.calls], [0, []])
+Deno.test(`#627 a started run without a kit never completes the week`, async () => {
+  const { run } = await fixture()
+  const r = await run(`missing`)
+  assertEquals([r.starts, r.marked], [1, false])
+  assert(r.code !== 0)
 })
 
-Deno.test(`holds without a marker while the user CPU pressure is above 40`, async () => {
-  const r = await prepare({ pressure: `some avg10=90.00 avg60=41.20 avg300=30.00 total=1\n` })
+Deno.test(`uses the project's explicit account and marks a verified kit only once`, async () => {
+  for (const [project, account] of [[`Seed`, `personal`], [`Pursekin`, `neatsoft`]]) {
+    const { run, folder, dir } = await fixture(project)
+    const r = await run()
+    assertEquals([r.code, r.marked], [0, true])
+    assertEquals(r.calls, [
+      `start --account ${account} --cwd ${folder} --model opus --effort medium --mode write --name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief -`,
+      `wait ${ID} --timeout 125m`,
+    ])
+    const brief = await Deno.readTextFile(join(dir, `brief`))
+    assertStringIncludes(brief, join(dir, `state`, WEEK))
+    assertStringIncludes(brief, `"engine:agent-run" push`)
+    assertEquals((await run()).calls, r.calls)
+  }
+})
+
+Deno.test(`resumes a pending run and excludes concurrent starts`, async () => {
+  for (const result of [`running`, `concurrent`]) {
+    const { run } = await fixture()
+    const r = await run(result)
+    assertEquals([r.starts, r.marked], [1, result === `concurrent`])
+    const next = await run()
+    assertEquals([next.starts, next.marked], [1, true])
+  }
+})
+
+Deno.test(`never repeats possible side effects or an uncertain start`, async () => {
+  for (const result of [`lost`, `draft`, `notified`, `slug`, `stale`, `wrong`]) {
+    const { run } = await fixture()
+    const r = await run(result)
+    assertEquals([r.starts, r.marked], [1, false])
+    assertEquals((await run()).starts, 1)
+  }
+})
+
+Deno.test(`clean failures and refusals get at most three attempts`, async () => {
+  for (const result of [`failed`, `refused`]) {
+    const { run } = await fixture()
+    for (const n of [1, 2, 3, 3]) {
+      const r = await run(result)
+      assertEquals([r.starts, r.marked], [n, false])
+      assert(r.code !== 0)
+    }
+  }
+})
+
+Deno.test(`legacy marker requires reconciliation before recovery`, async () => {
+  const { run, write } = await fixture()
+  await write(`state/${WEEK}`, `earlier\n`)
+  const r = await run()
+  assertEquals([r.starts, r.marked], [0, false])
+  assert(r.code !== 0)
+  assertEquals((await run()).starts, 0)
+  await write(`state/${WEEK}.cleared`, WEEK)
+  assertEquals((await run()).marked, true)
+})
+
+Deno.test(`holds above 40 and proceeds with missing pressure data`, async () => {
+  const { run, write } = await fixture()
+  await write(`pressure`, `some avg10=90 avg60=41.20 avg300=30\n`)
+  const r = await run()
   assertEquals([r.code, r.calls, r.marked], [0, [], false])
   assertStringIncludes(r.output, `avg60=41.20`)
+  assertEquals((await (await fixture()).run()).starts, 1)
 })
 
-Deno.test(`carries on when the pressure file is missing`, async () => {
-  const r = await prepare({ pressure: null })
-  assertEquals([r.code, starts(r.calls).length, r.marked], [0, 1, true])
-})
-
-Deno.test(`fails clearly when the skill names no project on turn`, async () => {
-  const r = await prepare({ skill: `1. Seed, later.\n` })
-  assertEquals([r.code, r.calls, r.marked], [1, [], false])
-  assertStringIncludes(r.output, `cannot tell whose turn it is`)
-})
-
-Deno.test(`fails clearly when the project on turn has no folder`, async () => {
-  const r = await prepare({ project: false })
-  assertEquals([r.code, r.calls, r.marked], [1, [], false])
-  assertStringIncludes(r.output, `has no folder`)
-})
-
-Deno.test(`raises a lead limit of 0 to 1 before starting`, async () => {
-  const r = await prepare({ limits: `antonshubin.com: 0 of 3 lead runs\nseed: 0 of 0 lead runs\n` })
-  assertEquals(r.calls.slice(0, 2), [`limit`, `limit --project seed --leads 1`])
-  assertEquals(starts(r.calls).length, 1)
-  assert(r.calls.indexOf(raises(r.calls)[0]) < r.calls.indexOf(starts(r.calls)[0]))
-})
-
-Deno.test(`never changes a lead limit that is already 1 or more`, async () => {
-  for (const limit of [1, 4]) {
-    const r = await prepare({ limits: `seed: 0 of ${limit} lead runs\n` })
-    assertEquals([r.code, raises(r.calls), starts(r.calls).length], [0, [], 1])
+Deno.test(`rejects unmapped projects, missing turns and missing folders`, async () => {
+  for (
+    const [skill, reason] of [[`1. Other, now.`, `account`], [`1. Seed, later.`, `cannot tell`], [
+      `1. Seed, now.`,
+      `has no folder`,
+    ]]
+  ) {
+    const { run, write } = await fixture(`Other`)
+    await write(`skill`, skill)
+    const r = await run()
+    assertEquals([r.code, r.calls, r.marked], [1, [], false])
+    assertStringIncludes(r.output, reason)
   }
 })
 
-Deno.test(`writes no marker when agent-run refuses the start`, async () => {
-  const r = await prepare({ startExit: 2 })
-  assertEquals([r.code === 0, starts(r.calls).length, r.marked], [false, 1, false])
-})
-
-Deno.test(`starts the week's lead and marks the week once it started`, async () => {
-  const r = await prepare({})
-  assertEquals([r.code, r.marked], [0, true])
-  assertEquals(starts(r.calls), [
-    `start --cwd ${r.dir}/code/seed --model opus --effort medium --mode lead ` +
-    `--name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief ${BRIEF}`,
-  ])
-})
-
-Deno.test(`runs ringmaster-prototype's agent-run with deno when AGENT_RUN is unset`, async () => {
-  const r = await prepare({ agentRun: false })
-  const command = `run -A ${r.dir}/sync/code/ringmaster-prototype/src/agent-run.ts`
-  assertEquals([r.code, r.marked], [0, true])
-  assertEquals(r.denoCalls, r.calls.map((call) => `${command} ${call}`))
-  assertEquals(r.calls, [
-    `limit`,
-    `limit --project seed --leads 1`,
-    `start --cwd ${r.dir}/code/seed --model opus --effort medium --mode lead ` +
-    `--name weekly-content-${WEEK} --deadline 2h --budget-usd 20 --brief ${BRIEF}`,
-  ])
+Deno.test(`a kit outside the receipt log prevents a clean retry`, async () => {
+  const { run, write, dir } = await fixture()
+  assertEquals((await run(`failed`)).starts, 1)
+  await Deno.mkdir(join(dir, `recordings/demo`), { recursive: true })
+  await write(`recordings/demo/kit.md`, WEEK)
+  const r = await run()
+  assertEquals([r.starts, r.marked], [1, false])
 })
