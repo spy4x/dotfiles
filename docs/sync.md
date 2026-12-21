@@ -45,12 +45,13 @@ systemctl --user enable --now claude-desktop-update.timer
 ## Code Mode release check
 
 The global Claude Code settings turn on Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`). For now
-it works only in the interactive terminal: headless runs (`claude -p`, Ringmaster's leads, the
+it works only in the interactive terminal: headless runs (`claude-as personal -p`, Issuemill, the
 desktop Code tab) print a warning and use the ordinary tools. They switch to Code Mode by themselves
 once a release allows it. A systemd user timer runs
 [`tools/code-mode-check.sh`](../tools/code-mode-check.sh) every night at 03:30 and sends one ntfy
 notification when that happens. While the installed binary still contains the refusal text, the
-check costs nothing; otherwise it confirms with one small Haiku run. After the notification it
+check costs nothing. Otherwise it confirms with one small Haiku run through `claude-as personal`.
+[Set up the personal profile](claude-accounts.md#set-up-on-a-new-machine) first. Then it
 writes `~/.local/state/code-mode-check/notified` and does nothing more; the timer can then be
 disabled.
 

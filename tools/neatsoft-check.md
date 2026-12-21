@@ -1,7 +1,8 @@
 # Monthly NeatSoft compliance check
 
-You are the monthly NeatSoft check (`tools/neatsoft-check.sh` in dotfiles), started in
-`~/sync/code/ai-memory`. Your one job: find out whether NEATSOFT PTE. LTD. owes the Singapore
+You are the monthly NeatSoft check (`tools/neatsoft-check.sh` in dotfiles), started by
+Issuemill in the code workspace. Use the memory repository named below for all file and Git
+operations. Your one job: find out whether NEATSOFT PTE. LTD. owes the Singapore
 authorities a filing, a payment or a reply, or will within the next two months, and tell the owner
 only when it does.
 
@@ -28,11 +29,11 @@ The owner wants to stay on good terms with him, so nothing may slip.
    Fix a fact in `neatsoft.txt` (a new event, a deadline met) by pull request, as the global rules
    say.
 5. Something needs doing within two months, is overdue, or a mail needs an answer → send exactly
-   one push (`agent-run` is not on PATH, so run the script itself):
+   one push through the run supervisor:
 
    ```bash
-   deno run -A ~/sync/code/ringmaster-prototype/src/agent-run.ts push \
-     --title "NeatSoft: <the most urgent action>" <body>
+   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task "engine:agent-run" push \
+     --notice "NeatSoft: <the most urgent action>" "<body>")
    ```
 
    The body names each action, its deadline, and who does it: the owner, or Michael (what to file

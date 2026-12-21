@@ -2,6 +2,20 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.
 import { fromFileUrl, join } from "jsr:@std/path@^1.0.0"
 
 const DESKTOP = fromFileUrl(new URL(`./claude-desktop-as.sh`, import.meta.url))
+const inherited = {
+  ANTHROPIC_API_KEY: `other`,
+  ANTHROPIC_CUSTOM_HEADERS: `other`,
+  CLAUDE_CONFIG_DIR: `other`,
+  ANTHROPIC_AUTH_TOKEN: `other`,
+  ANTHROPIC_BASE_URL: `https://other.example.com`,
+  CLAUDE_CODE_OAUTH_TOKEN: `other`,
+  CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: `5`,
+  CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: `6`,
+  token: `inherited`,
+  CLAUDE_CODE_USE_BEDROCK: `1`,
+  CLAUDE_CODE_USE_VERTEX: `1`,
+  CLAUDE_CODE_USE_FOUNDRY: `1`,
+}
 const CLI = fromFileUrl(new URL(`./claude-as.sh`, import.meta.url))
 
 /** A temp home with a fake binary that prints its arguments and its token, removed afterwards. */
@@ -9,9 +23,15 @@ async function withHome(body: (home: string, fake: string) => Promise<void>): Pr
   const home = await Deno.makeTempDir({ prefix: `claude-accounts-` })
   try {
     const fake = join(home, `fake-bin`)
+    await Deno.writeTextFile(join(home, `claude`), `#!/bin/sh\nexit 99\n`, { mode: 0o755 })
     await Deno.writeTextFile(
       fake,
-      `#!/usr/bin/env bash\nprintf '%s\\n' "args: $*" "token: \${CLAUDE_CODE_OAUTH_TOKEN:-none}"\n`,
+      `#!/usr/bin/env bash
+if [[ -n "$ANTHROPIC_CUSTOM_HEADERS$CLAUDE_CONFIG_DIR" ]]; then exit 96; fi
+if [[ -n "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$ANTHROPIC_BASE_URL" ]]; then exit 98; fi
+if [[ -n "$CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR$CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR$token" ]]; then exit 97; fi
+if [[ -n "$CLAUDE_CODE_USE_BEDROCK$CLAUDE_CODE_USE_VERTEX$CLAUDE_CODE_USE_FOUNDRY" ]]; then exit 98; fi
+printf '%s\\n' "args: $*" "token: \${CLAUDE_CODE_OAUTH_TOKEN:-none}"\n`,
       { mode: 0o755 },
     )
     await body(home, fake)
@@ -23,7 +43,7 @@ async function withHome(body: (home: string, fake: string) => Promise<void>): Pr
 async function run(script: string, args: string[], env: Record<string, string>, input = ``) {
   const child = new Deno.Command(script, {
     args,
-    env: { PATH: Deno.env.get(`PATH`) ?? ``, ...env },
+    env: { PATH: `${env.HOME}:/usr/bin:/bin`, ...env },
     clearEnv: true,
     stdin: `piped`,
     stdout: `piped`,
@@ -79,9 +99,14 @@ Deno.test(`refuses a CLI profile name that reaches a token outside its folder`, 
 
 Deno.test(`--setup stores the token in a folder and file only you can read`, async () => {
   await withHome(async (home, fake) => {
-    const out = await run(CLI, [`work`, `--setup`], { HOME: home, CLAUDE_BIN: fake }, `tok\n`)
+    const out = await run(
+      CLI,
+      [`work`, `--setup`],
+      { HOME: home, CLAUDE_BIN: fake, ...inherited },
+      `tok\n`,
+    )
     assertEquals(out.code, 0, out.stderr)
-    assertStringIncludes(out.stdout, `args: setup-token\n`)
+    assertStringIncludes(out.stdout, `args: setup-token\ntoken: none\n`)
     const dir = join(home, `.config/claude-work`)
     assertEquals(await mode(dir), 0o700)
     assertEquals(await mode(join(dir, `token`)), 0o600)
@@ -137,7 +162,11 @@ Deno.test(`runs the CLI with the profile's stored token`, async () => {
   await withHome(async (home, fake) => {
     await Deno.mkdir(join(home, `.config/claude-work`), { recursive: true })
     await Deno.writeTextFile(join(home, `.config/claude-work/token`), `test-token`)
-    const out = await run(CLI, [`work`, `auth`, `status`], { HOME: home, CLAUDE_BIN: fake })
+    const out = await run(CLI, [`work`, `auth`, `status`], {
+      HOME: home,
+      CLAUDE_BIN: fake,
+      ...inherited,
+    })
     assertEquals(out.code, 0, out.stderr)
     assertEquals(out.stdout, `args: auth status\ntoken: test-token\n`)
   })
@@ -149,5 +178,15 @@ Deno.test(`refuses to run the CLI on a profile that has no token yet`, async () 
     assert(out.code !== 0)
     assertEquals(out.stdout, ``)
     assertStringIncludes(out.stderr, `claude-as work --setup`)
+  })
+})
+
+Deno.test(`a blank profile token cannot fall back to the active login`, async () => {
+  await withHome(async (home, fake) => {
+    await Deno.mkdir(join(home, `.config/claude-work`), { recursive: true })
+    await Deno.writeTextFile(join(home, `.config/claude-work/token`), `  \n`)
+    const out = await run(CLI, [`work`], { HOME: home, CLAUDE_BIN: fake })
+    assertEquals(out.code, 1)
+    assertEquals(out.stdout, ``)
   })
 })
