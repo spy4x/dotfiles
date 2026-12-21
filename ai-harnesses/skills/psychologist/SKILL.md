@@ -29,7 +29,7 @@ Keep fact-gathering separate from psychological analysis so raw tool logs never 
 3. Distill the result into a compact verified evidence packet (~2–4 KB): confirmed facts with exact
    dates, quotes, and file or PR links, plus a separate list of unverified claims and open gaps.
 
-## 2. Run analysis and drafting on Opus 5.5 (`high` effort)
+## 2. Run analysis and drafting on Opus 5.6 (`high` effort)
 
 Use a fresh context (`AGENTS.md`, "Subagents" — never fork) and pass only the verified evidence
 packet (plus the call transcript when running a debrief) and:
