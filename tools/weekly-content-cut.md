@@ -18,7 +18,7 @@ repository; the recording is named on the last line of this brief, in its folder
 5. Send exactly one push through the Issuemill run supervisor:
 
    ```bash
-   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task engine:agent-run push \
+   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task "engine:agent-run" push \
      --notice "Cut ready: <slug>" "<body>")
    ```
 

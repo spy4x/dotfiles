@@ -32,7 +32,7 @@ The owner wants to stay on good terms with him, so nothing may slip.
    one push through the run supervisor:
 
    ```bash
-   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task engine:agent-run push \
+   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task "engine:agent-run" push \
      --notice "NeatSoft: <the most urgent action>" "<body>")
    ```
 
