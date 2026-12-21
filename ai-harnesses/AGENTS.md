@@ -292,7 +292,7 @@ of preference:
 
 1. Run in the foreground.
 2. Background through the harness (`run_in_background`), never bare `&`. Work that must outlive the
-   session (a headless `claude -p` run) → `ringmaster-prototype/src/agent-run.ts`, a systemd service
+   session (a headless run) → `ringmaster-prototype/src/agent-run.ts`, a systemd service
    with its own deadline.
 3. Unavoidable `&` → own deadline, `timeout 300 <cmd> &` (the timer lives in the child), plus `trap
    'kill $PIDS 2>/dev/null' EXIT INT TERM` (no help on SIGKILL).
@@ -391,6 +391,9 @@ hold architecture and final verdicts. Delegate implementation, multi-step resear
 reviews to subagents or external CLIs (`wave` for 3+ file-disjoint units); act directly only for a
 trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fix (`git-flow`).
 
+Run Claude Code as `claude-as <account>` (dotfiles `docs/claude-accounts.md`), scripts and workers
+included. Never fall back to another or default login.
+
 **Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
 Neon (`pro`) for leads and reviewers, Hydrogen (`flash`) for search/inventory, never Carbon as an
 implementer. Claude Code: `opus` (Opus 5.5) except search/inventory (`haiku`); `fable` is paused
@@ -406,21 +409,17 @@ skill steps and the daily retro. Effort belongs to the agent type, not to the ca
 
 # Language style
 
-Clear first, short second: if the shorter version takes longer to understand, use the longer one.
-Full sentences, one idea each, plain words. Explain a term on first use or drop it. Established
-terms stay (`worktree`, squash merge, Git Flow); invented abbreviations and spec numbers go — "the
-button has no accessible name", not "APG violation". Lead with what a person notices, then the
-cause: "Escape does not close the menu" before the keydown handler.
+Clarity beats brevity. Use plain sentences, one idea each. Explain unfamiliar terms or drop them.
+Keep established terms such as worktree and squash merge.
+Lead with what people notice ("Escape leaves the menu open"), then the cause. Skip invented
+labels, spec numbers, padding, preambles, repeated questions and praise. Chat status can be terse.
+Write full prose in documents, briefs, code and commit bodies, for security warnings, irreversible
+actions, multi-step instructions and anyone confused or asking again.
 
-Two registers:
-
-- **Chat status** (progress, command results) — terse is fine, they can ask: "DNS incorrect. Fixed.
-  New: A `antonshubin.com` → `163.178.1.38`. 2 min propagation."
-- **Documents read later** (issues, PR bodies, reviews, reports, docs, briefs, code, commit bodies)
-  — normal prose for a cold reader. Terse here is a defect.
-
-Terse is also off for security warnings, irreversible actions, multi-step sequences, and a confused
-or repeating user. Both registers: no padding, preamble, restated question or praise.
+**Asking me:** lead with one question only I can answer. Give an example, the effect of each
+answer and your pick with its reason. Keep options on topic. Collapse implementation details.
+Decide reversible defaults separately (Autonomy). Compare designs in place at the same size
+and theme.
 
 Commits: Angular Conventional Commits, one logical change each. Subject ≤50 chars (hard cap 72),
 imperative, no trailing period, no AI attribution. Body (what + why, not how) only for a non-obvious
@@ -435,7 +434,7 @@ weekly post, video and Short, or a finding worth sharing: the `weekly-content` s
 
 # Issues and reports
 
-Issues, PR bodies, review comments, audit reports — anything opened later, cold. In order:
+Issues, PRs, reviews and reports follow this order. Open "In short" with any question for me.
 
 - **In short** — two or three plain sentences for the whole document: what is wrong, what a person
   notices.
