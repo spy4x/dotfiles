@@ -401,8 +401,8 @@ until I re-enable it. Through `2026-12-22`
 directory for a repo inventory, merged by the lead). Escalations and trials: the `wave` skill.
 Never fork an agent or session: a fork copies the whole conversation.
 
-**Effort.** `medium` for sessions, leads, implementers and reviews; `high` for `psychologist` and
-the background lead's daily retro. Effort belongs to the agent type, not to the call.
+**Effort.** `medium` for sessions, leads, implementers and reviews; `high` for `psychologist`, its
+skill steps and the daily retro. Effort belongs to the agent type, not to the call.
 
 # Language style
 

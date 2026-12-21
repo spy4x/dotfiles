@@ -15,9 +15,9 @@ Part of the global rules (`AGENTS.md`, "Projects and memory"); they bind as if w
    questions (`~/sync/code/upwork-guide/docs/clients/<client>/communication/` when it exists),
    `~/sync/code/ai-memory/profile.md`, and `~/sync/code/ai-memory/personal.md` ("Frames I train").
    Verify recent PRs, metrics, and any file on `main` likely to appear on screen.
-2. **Spawn the `psychologist` subagent** (follow the `psychologist` skill for multi-vendor
-   fact-gathering and high-effort Opus analysis). Pass the person's profile, recent
-   messages/friction,
+2. **Run the `psychologist` workflow** (follow the `psychologist` skill: verified evidence packet
+   from step 1, then Opus `high` on the owner's account). Pass the evidence packet alongside the
+   person's profile, recent messages/friction,
    settled decisions never to re-ask, contract incentives (hourly vs fixed, tracker visibility),
    local call hour (sleep/fatigue risk), target call length, and the 1–2 outcomes I need. Ask it
    for:
@@ -62,8 +62,9 @@ Always remind me in chat before the call to watch my sleep window, the clock, an
 Whenever I ask to evaluate how a call went or share a transcript, run the full debrief
 automatically without waiting for me to repeat these steps:
 
-1. **Outcome-first psychological debrief (`psychologist`).** Spawn the `psychologist` subagent on
-   the transcript plus relationship context (`~/sync/code/ai-memory/people/`,
+1. **Outcome-first psychological debrief (`psychologist`).** Run the `psychologist` workflow on the
+   verified evidence packet and transcript plus relationship context
+   (`~/sync/code/ai-memory/people/`,
    `~/sync/code/ai-memory/directions/`, `profile.md`, `personal.md`, recent messages). Require the
    debrief to:
    - **Lead with the Objective Outcome Scoreboard** — what the other person actually _did_ or

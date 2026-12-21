@@ -10,7 +10,8 @@ written here. Use `agents/psychologist.md` for psychological frameworks, output 
 ethical guardrails, and the `owner-voice` skill for writing style. Do not duplicate them here.
 
 Run this three-step multi-vendor workflow for high-stakes client messages, call prep or debriefs,
-negotiations, reputation recovery, and sensitive interpersonal strategy.
+negotiations, reputation recovery, and sensitive interpersonal strategy. Step 1 and Step 3 run at
+`high` effort as declared exceptions in `AGENTS.md`, "Effort".
 
 ## 1. Gather and verify facts first (read-only)
 
@@ -30,18 +31,19 @@ Keep fact-gathering separate from psychological analysis so raw tool logs never 
 
 ## 2. Run analysis and drafting on Opus 5.5 (`high` effort)
 
-Use a fresh context (never fork a coding session) and pass only the evidence packet plus:
+Use a fresh context (`AGENTS.md`, "Subagents" — never fork) and pass only the verified evidence
+packet (plus the call transcript when running a debrief) and:
 
 - `~/sync/code/ai-memory/profile.md`, `personal.md` ("Frames I train"), and `situation.md`;
 - relevant files in `people/` (the `people` skill) and `directions/`;
 - the `owner-voice` skill for anything drafted in the owner's name.
 
-How to invoke:
+Never run private client or strategy notes on a client account (such as `claude-as epsilab`):
 
-- **Inside Claude Code:** spawn the `psychologist` subagent with `model: opus`. Its agent definition
-  sets `effort: high`.
-- **Outside Claude Code:** run `claude-as neatsoft -p --model opus --effort high`. Never use a
-  client account (such as `claude-as epsilab`) for the owner's private client or strategy notes.
+- **Inside Claude Code on the owner's account:** spawn the `psychologist` subagent with
+  `model: opus`. Its agent definition sets `effort: high`.
+- **Inside a client-account Claude Code session, or outside Claude Code:** run
+  `claude-as neatsoft -p --model opus --effort high` in a separate call.
 - **Deep multi-transcript sessions:** when the default 200k compaction window could drop nuance,
   override it per call instead of raising the global coding cap:
 
@@ -60,4 +62,5 @@ For high-stakes sends, pass the draft and the verified evidence packet to **Astr
 recipient's perspective. Ask it to flag any overclaim, spin, AI phrasing, or factual gap before
 handing the draft to the owner.
 
-Never send an external message without the owner's approval (`AGENTS.md`, "Autonomy").
+Never send a client or external message drafted by this workflow without the owner's approval
+(extending `AGENTS.md`, "Autonomy", on messaging customers).
