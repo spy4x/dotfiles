@@ -15,8 +15,7 @@ interface Case {
 }
 
 /**
- * Runs the check in a fresh folder with a fake `claude` and `curl` first on PATH. The fake `claude`
- * logs each probe to `probes`; the fake `curl` logs each send to `sends`.
+ * Only version detection can run plain Claude. Fake claude-as and curl log probes and sends.
  */
 async function check(c: Case, dir?: string) {
   dir ??= await Deno.makeTempDir({ dir: ROOT })
@@ -26,6 +25,12 @@ async function check(c: Case, dir?: string) {
   await Deno.writeTextFile(
     join(bin, `claude`),
     `#!/bin/sh\n${marker}\n[ "$1" = --version ] && { echo "9.9.9 (Claude Code)"; exit 0; }\n` +
+      `exit 99\n`,
+    { mode: 0o755 },
+  )
+  await Deno.writeTextFile(
+    join(bin, `claude-as`),
+    `#!/bin/sh\n[ "$1" = personal ] && [ "$2" = -p ] || exit 98\n` +
       `echo probe >>"${dir}/probes"\nprintf '%s' "${c.probeStderr ?? ``}" >&2\n` +
       `exit ${c.probeExit ?? 0}\n`,
     { mode: 0o755 },
@@ -40,7 +45,9 @@ async function check(c: Case, dir?: string) {
     `NTFY_URL=https://ntfy.example.com\nNTFY_TOPIC=t\nNTFY_TOKEN=secret\n`,
   )
   const out = await new Deno.Command(SCRIPT, {
+    clearEnv: true,
     env: {
+      HOME: dir,
       PATH: `${bin}:/usr/bin:/bin`,
       CODE_MODE_STATE: join(dir, `state`, `notified`),
       CODE_MODE_ACCOUNTS: join(dir, `accounts`),

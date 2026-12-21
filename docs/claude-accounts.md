@@ -32,8 +32,9 @@ uses: a session on any account reads and changes them as part of its own work. R
 runs on them use the personal account. Ringmaster runs each project on its account
 ([spy4x/issuemill#358](https://github.com/spy4x/issuemill/issues/358)).
 
-The profile is the name `claude-as` and `claude-desktop-as` take. Nothing checks which account a
-session runs on: I choose it when I open the session.
+Choose the profile from the table when starting a session. The wrappers check the profile name
+but do not infer it from the repository. Claude workers require `--account <profile>` and run
+through `claude-as`. The standalone dotfiles Code Mode probe uses `claude-as personal`.
 
 ## Set up on a new machine
 
@@ -44,7 +45,16 @@ ln -sfn ~/sync/code/dotfiles/tools/claude-desktop-as.sh ~/.local/bin/claude-desk
 ln -sfn ~/sync/code/dotfiles/tools/claude-as.sh ~/.local/bin/claude-as
 ```
 
-The default app and plain `claude` are the personal account. Sign in to them as usual.
+Sign in to the default desktop app with the personal account. Set up a named profile for
+every terminal account, including personal. For example, to start a personal session, run
+
+```bash
+claude-as personal --setup
+claude-as personal auth status
+claude-as personal
+```
+
+Setup is needed only once per profile on each machine.
 
 ## Add an account
 
@@ -78,7 +88,9 @@ account menu.
 - The app does not use the `claude` from the terminal. It downloads its own copy of Claude Code
   into its data folder and passes its sign-in to each session in `CLAUDE_CODE_OAUTH_TOKEN`, so a
   session's account is always the one its app is signed in to. `claude-as` sets the same variable
-  from the stored token.
+  from the stored token. It clears inherited API credentials, endpoint and provider overrides
+  before setup or launch. A missing, unreadable or blank token stops the run without falling
+  back to another login.
 - Neither reads `~/.claude/.credentials.json`, which holds the terminal's default login.
 
 ## Known limits

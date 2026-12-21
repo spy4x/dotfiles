@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the cut of a new recording: one headless run (ringmaster-prototype's `agent-run`) that
+# Starts the cut of a new recording: one Issuemill run that
 # cuts ~/recordings/<slug>/raw.mkv into the long video, the Short and the thumbnails and pushes the
 # paths to the owner once. Runs every 10 minutes from weekly-content-cut.timer and starts at most
 # one run per fire, for the first folder in name order that:
@@ -19,8 +19,6 @@ CODE=${WEEKLY_CONTENT_CODE:-$HOME/sync/code}
 SEED=$CODE/seed
 PRESSURE=${WEEKLY_CONTENT_PRESSURE:-/sys/fs/cgroup/user.slice/cpu.pressure}
 SETTLE=${WEEKLY_CONTENT_SETTLE:-60}
-DEFAULT_AGENT_RUN="deno run -A $HOME/sync/code/ringmaster-prototype/src/agent-run.ts"
-read -ra AGENT_RUN <<<"${AGENT_RUN:-$DEFAULT_AGENT_RUN}"
 # The same limit as the preparation run (tools/weekly-content-prepare.sh).
 MAX_PRESSURE=40
 
@@ -78,9 +76,12 @@ for slug in "${candidates[@]}"; do
     printf '%s\n' "$why" >&2
     exit 1
   fi
+  cd "$HOME/apps/issuemill"
+  brief=$(cat "$REPO/tools/weekly-content-cut.md")
   # shellcheck disable=SC2016 # The backticks are literal Markdown.
-  { cat "$REPO/tools/weekly-content-cut.md"; printf '\nThe recording: `%s`.\n' "$raw"; } |
-    "${AGENT_RUN[@]}" start --cwd "$SEED" --model opus --effort medium --mode read \
+  printf '%s\n\nThe recording: `%s`.\n' "$brief" "$raw" |
+    sh infra/scripts/engine-db-env.sh deno task engine:run start --cwd "$SEED" \
+      --model opus --effort medium --mode write --account personal \
       --name "weekly-content-cut-$slug" --deadline 3h --budget-usd 15 --brief -
   mkdir -p "$STATE"
   date -Is >"$STATE/$slug"

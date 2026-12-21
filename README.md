@@ -51,7 +51,8 @@ is applied here.
   [`claude-worker.sh`](tools/claude-worker.sh)) spawns a single headless `agy`, `codex` or `claude`
   worker inside a transient `systemd-run --user` unit with `MemoryMax`, `RuntimeMaxSec`,
   `KillMode=control-group`, per-role model and effort selection, and persistent JSON/text logs, so
-  an orchestrator stays lean and workers survive restarts.
+  an orchestrator stays lean and workers survive restarts. Claude workers require `--account`
+  with the [repository’s profile](docs/claude-accounts.md#which-account-does-what).
 - **Secrets stay local.** Committed env files are age-encrypted one value per line, and
   [`tools/env-key-copy.ts`](tools/env-key-copy.ts) gives a worktree its key without the key
   ever being printed. [`tools/woodpecker-api.sh`](tools/woodpecker-api.sh) calls the

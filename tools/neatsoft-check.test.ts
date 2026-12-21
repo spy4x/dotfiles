@@ -10,9 +10,7 @@ const MONTH = `2026-12`
 interface Case {
   /** The pressure file's text; `null` leaves the file out. */
   pressure?: string | null
-  /** What the fake `agent-run limit` prints. */
-  limits?: string
-  /** The fake `agent-run start` exit code. */
+  /** The fake `engine:run start` exit code. */
   startExit?: number
   /** Whether this month's marker exists before the run. */
   marked?: boolean
@@ -20,10 +18,7 @@ interface Case {
   memory?: boolean
 }
 
-/**
- * Runs the script in a fresh folder with a fake `agent-run` first on PATH that logs each call's
- * arguments, one line per call, to `calls`.
- */
+/** Runs in a fresh HOME with a fake deployment that records the launch and brief. */
 async function check(c: Case) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
   const bin = join(dir, `bin`)
@@ -41,12 +36,15 @@ async function check(c: Case) {
       c.pressure ?? `some avg10=6.76 avg60=4.58 avg300=16.77 total=1\nfull avg10=0 avg60=0\n`,
     )
   }
-  await Deno.writeTextFile(join(dir, `limits`), c.limits ?? `ai-memory: 0 of 0 lead runs\n`)
+  const scripts = join(dir, `apps/issuemill/infra/scripts`)
+  await Deno.mkdir(scripts, { recursive: true })
   await Deno.writeTextFile(
-    join(bin, `agent-run`),
-    `#!/bin/sh\necho "$*" >>"${dir}/calls"\n` +
-      `[ "$1 $#" = "limit 1" ] && cat "${dir}/limits"\n` +
-      `[ "$1" = start ] && exit ${c.startExit ?? 0}\nexit 0\n`,
+    join(scripts, `engine-db-env.sh`),
+    `echo "$PWD $*" >>"$HOME/calls"\ncat >"$HOME/brief"\nexit ${c.startExit ?? 0}\n`,
+  )
+  await Deno.writeTextFile(
+    join(bin, `deno`),
+    `#!/bin/sh\necho bypass >>"$HOME/calls"\nexit 99\n`,
     { mode: 0o755 },
   )
   const out = await new Deno.Command(SCRIPT, {
@@ -54,7 +52,6 @@ async function check(c: Case) {
     env: {
       PATH: `${bin}:/usr/bin:/bin`,
       HOME: dir,
-      AGENT_RUN: `agent-run`,
       NEATSOFT_CHECK_STATE: state,
       NEATSOFT_CHECK_MEMORY: memory,
       NEATSOFT_CHECK_PRESSURE: join(dir, `pressure`),
@@ -76,9 +73,6 @@ async function check(c: Case) {
   }
 }
 
-const starts = (calls: string[]) => calls.filter((c) => c.startsWith(`start `))
-const raises = (calls: string[]) => calls.filter((c) => c.includes(`--leads`))
-
 Deno.test(`does nothing when this month's check already started`, async () => {
   const r = await check({ marked: true })
   assertEquals([r.code, r.calls], [0, []])
@@ -92,7 +86,7 @@ Deno.test(`holds without a marker while the user CPU pressure is above 40`, asyn
 
 Deno.test(`carries on when the pressure file is missing`, async () => {
   const r = await check({ pressure: null })
-  assertEquals([r.code, starts(r.calls).length, r.marked], [0, 1, true])
+  assertEquals([r.code, r.calls.length, r.marked], [0, 1, true])
 })
 
 Deno.test(`fails clearly when the ai-memory folder is missing`, async () => {
@@ -101,29 +95,20 @@ Deno.test(`fails clearly when the ai-memory folder is missing`, async () => {
   assertStringIncludes(r.output, `no ai-memory folder`)
 })
 
-Deno.test(`raises a lead limit of 0 to 1 before starting`, async () => {
-  const r = await check({})
-  assertEquals(r.calls.slice(0, 2), [`limit`, `limit --project ai-memory --leads 1`])
-  assertEquals(starts(r.calls).length, 1)
-})
-
-Deno.test(`never changes a lead limit that is already 1 or more`, async () => {
-  for (const limit of [1, 4]) {
-    const r = await check({ limits: `ai-memory: 0 of ${limit} lead runs\n` })
-    assertEquals([r.code, raises(r.calls), starts(r.calls).length], [0, [], 1])
-  }
-})
-
-Deno.test(`writes no marker when agent-run refuses the start`, async () => {
+Deno.test(`writes no marker when Issuemill refuses the start`, async () => {
   const r = await check({ startExit: 2 })
-  assertEquals([r.code === 0, starts(r.calls).length, r.marked], [false, 1, false])
+  assertEquals([r.code === 0, r.calls.length, r.marked], [false, 1, false])
 })
 
-Deno.test(`starts the month's lead in ai-memory and marks the month`, async () => {
+Deno.test(`starts one NeatSoft write run from the workspace and marks the month`, async () => {
   const r = await check({})
   assertEquals([r.code, r.marked], [0, true])
-  assertEquals(starts(r.calls), [
-    `start --cwd ${r.dir}/ai-memory --model opus --effort medium --mode lead ` +
-    `--name neatsoft-check-${MONTH} --deadline 1h --budget-usd 10 --brief ${BRIEF}`,
+  assertEquals(r.calls, [
+    `${r.dir}/apps/issuemill deno task engine:run start --cwd ${r.dir}/sync/code ` +
+    `--model opus --effort medium --mode write --account neatsoft ` +
+    `--name neatsoft-check-${MONTH} --deadline 1h --budget-usd 10 --brief -`,
   ])
+  const brief = await Deno.readTextFile(join(r.dir, `brief`))
+  assertStringIncludes(brief, `${r.dir}/ai-memory`)
+  assertStringIncludes(brief, await Deno.readTextFile(BRIEF))
 })

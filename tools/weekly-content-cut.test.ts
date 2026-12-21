@@ -9,12 +9,10 @@ globalThis.addEventListener(`unload`, () => Deno.removeSync(ROOT, { recursive: t
 interface Fire {
   /** The pressure file's text; `null` leaves the file out. */
   pressure?: string | null
-  /** The fake `agent-run start` exit code. */
+  /** The fake `engine:run start` exit code. */
   startExit?: number
   /** Slugs whose raw.mkv grows while the script waits, like a copy still being written. */
   growing?: string[]
-  /** Whether `AGENT_RUN` is set; unset runs the script's default command through a fake `deno`. */
-  agentRun?: boolean
   /** The branch Seed's checkout is on, as the fake `git symbolic-ref` prints it. */
   branch?: string
   /** The fake `git merge` exit code: non-zero is a checkout that cannot fast-forward. */
@@ -22,11 +20,8 @@ interface Fire {
 }
 
 /**
- * A fresh HOME with `recordings/<name>/raw.mkv` for each name, fake `agent-run`, `sleep`, `git`
- * and `deno` first on PATH, and `fire`, which runs the script once and returns what the fakes
- * logged since the last fire. The fake `agent-run` logs each call's arguments to `calls` and a
- * start's stdin to `briefs`; the fake `sleep` logs its argument and appends a byte to each growing
- * recording; the fake `git` logs its arguments to `calls` too, so their order shows.
+ * A fresh HOME with a fake deployment, recordings and fake git and sleep on PATH.
+ * Each fire returns the ordered calls, briefs and waits since the previous fire.
  */
 async function home(recordings: string[]) {
   const dir = await Deno.makeTempDir({ dir: ROOT })
@@ -40,11 +35,11 @@ async function home(recordings: string[]) {
   }
   await Deno.writeTextFile(join(dir, `start-exit`), `0`)
   await Deno.writeTextFile(join(dir, `growing`), ``)
+  const scripts = join(dir, `apps/issuemill/infra/scripts`)
+  await Deno.mkdir(scripts, { recursive: true })
   await Deno.writeTextFile(
-    join(bin, `agent-run`),
-    `#!/bin/sh\necho "$*" >>"${dir}/calls"\n` +
-      `[ "$1" = start ] && { cat >>"${dir}/briefs"; exit "$(cat "${dir}/start-exit")"; }\nexit 0\n`,
-    { mode: 0o755 },
+    join(scripts, `engine-db-env.sh`),
+    `echo "$PWD $*" >>"$HOME/calls"\ncat >>"$HOME/briefs"\nexit "$(cat "$HOME/start-exit")"\n`,
   )
   await Deno.writeTextFile(
     join(bin, `sleep`),
@@ -61,7 +56,7 @@ async function home(recordings: string[]) {
   )
   await Deno.writeTextFile(
     join(bin, `deno`),
-    `#!/bin/sh\necho "$*" >>"${dir}/deno-calls"\nshift 3\nexec agent-run "$@"\n`,
+    `#!/bin/sh\necho bypass >>"$HOME/calls"\nexit 99\n`,
     { mode: 0o755 },
   )
   const take = async (name: string) => {
@@ -89,7 +84,6 @@ async function home(recordings: string[]) {
         PATH: `${bin}:/usr/bin:/bin`,
         HOME: dir,
         LANG: `en_US.UTF-8`,
-        ...(f.agentRun ?? true ? { AGENT_RUN: `agent-run` } : {}),
         WEEKLY_CONTENT_STATE: join(dir, `state`),
         WEEKLY_CONTENT_RECORDINGS: rec,
         WEEKLY_CONTENT_CODE: join(dir, `code`),
@@ -102,12 +96,11 @@ async function home(recordings: string[]) {
     return {
       code: out.code,
       output: new TextDecoder().decode(out.stdout) + new TextDecoder().decode(out.stderr),
-      /** `agent-run` and `git` calls in order. */
+      /** `engine:run` and `git` calls in order. */
       all,
-      /** `agent-run` calls only. */
+      /** `engine:run` calls only. */
       calls: all.filter((c) => !c.startsWith(`git `)),
       sleeps: await lines(`sleeps`),
-      denoCalls: await lines(`deno-calls`),
       briefs: await take(`briefs`),
     }
   }
@@ -117,7 +110,8 @@ async function home(recordings: string[]) {
 }
 
 const start = (dir: string, slug: string) =>
-  `start --cwd ${dir}/code/seed --model opus --effort medium --mode read ` +
+  `${dir}/apps/issuemill deno task engine:run start --cwd ${dir}/code/seed ` +
+  `--model opus --effort medium --mode write --account personal ` +
   `--name weekly-content-cut-${slug} --deadline 3h --budget-usd 15 --brief -`
 
 Deno.test(`does nothing when no recording waits for a cut`, async () => {
@@ -126,7 +120,7 @@ Deno.test(`does nothing when no recording waits for a cut`, async () => {
   assertEquals([r.code, r.calls, r.sleeps, r.output], [0, [], [], ``])
 })
 
-Deno.test(`starts one cut run for a new recording and marks its folder`, async () => {
+Deno.test(`starts one personal Issuemill write run and marks the recording`, async () => {
   const h = await home([`week-48-talk`])
   const r = await h.fire()
   assertEquals([r.code, r.calls, r.sleeps], [0, [start(h.dir, `week-48-talk`)], [`60`]])
@@ -202,7 +196,7 @@ Deno.test(`carries on when the pressure file is missing`, async () => {
   assertEquals([r.code, r.calls.length], [0, 1])
 })
 
-Deno.test(`writes no marker when agent-run refuses the start`, async () => {
+Deno.test(`writes no marker when Issuemill refuses the start`, async () => {
   const h = await home([`week-48-talk`])
   const r = await h.fire({ startExit: 2 })
   assertEquals([r.code === 0, r.calls.length, await h.marked(`week-48-talk`)], [false, 1, false])
@@ -231,12 +225,4 @@ Deno.test(`never starts a run for a folder name that is not a slug`, async () =>
   for (const at of [h.dir, h.rec, Deno.cwd()]) {
     assertEquals(await Deno.stat(join(at, `pwned`)).then(() => true, () => false), false)
   }
-})
-
-Deno.test(`runs ringmaster-prototype's agent-run with deno when AGENT_RUN is unset`, async () => {
-  const h = await home([`week-48-talk`])
-  const r = await h.fire({ agentRun: false })
-  const command = `run -A ${h.dir}/sync/code/ringmaster-prototype/src/agent-run.ts`
-  assertEquals(r.calls, [start(h.dir, `week-48-talk`)])
-  assertEquals(r.denoCalls, r.calls.map((call) => `${command} ${call}`))
 })

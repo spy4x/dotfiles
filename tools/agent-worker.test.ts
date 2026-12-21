@@ -20,7 +20,8 @@ async function runScript(
   const cmd = new Deno.Command(`bash`, {
     args: [script, ...args],
     cwd,
-    env: { ...Deno.env.toObject(), ...env },
+    clearEnv: true,
+    env: { HOME: `/nonexistent`, ...env },
     stdout: `piped`,
     stderr: `piped`,
   })
@@ -88,7 +89,7 @@ Deno.test(`agent-worker validates --harness and --effort`, async () => {
   await withFakeBin(async (dir, binDir, logPath) => {
     const prompt = join(dir, `prompt.md`)
     await Deno.writeTextFile(prompt, `hello`)
-    const env = { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` }
+    const env = { PATH: `${binDir}:/usr/bin:/bin` }
 
     const badHarness = await runScript(
       AGENT_SCRIPT,
@@ -128,7 +129,7 @@ Deno.test(`codex-worker launches codex exec with defaults and optional effort`, 
     const res = await runScript(
       CODEX_SCRIPT,
       [`--effort`, `medium`, `--log-dir`, logDir, `lane1`, `gpt-6.2-sol`, dir, prompt],
-      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+      { PATH: `${binDir}:/usr/bin:/bin` },
     )
     assertEquals(res.code, 0, res.stderr)
     assertStringIncludes(res.stdout, `Started codex-lane1.service`)
@@ -146,7 +147,30 @@ Deno.test(`codex-worker launches codex exec with defaults and optional effort`, 
   })
 })
 
-Deno.test(`claude-worker launches claude -p with defaults and optional effort`, async () => {
+Deno.test(`#628 Claude requires an explicit account before scheduling a unit`, async () => {
+  await withFakeBin(async (dir, binDir, logPath) => {
+    const prompt = join(dir, `brief.md`)
+    await Deno.writeTextFile(prompt, `Review`)
+    for (const flags of [[], [`--account`, ``]]) {
+      const res = await runScript(CLAUDE_SCRIPT, [
+        ...flags,
+        `--log-dir`,
+        dir,
+        `job`,
+        `opus`,
+        dir,
+        prompt,
+      ], {
+        PATH: `${binDir}:/usr/bin:/bin`,
+      })
+      assertEquals(res.code, 2)
+      assertStringIncludes(res.stderr, `--account`)
+      assertEquals(await Deno.stat(logPath).catch(() => null), null)
+    }
+  })
+})
+
+Deno.test(`claude-worker launches claude-as personal with optional effort`, async () => {
   await withFakeBin(async (dir, binDir, logPath) => {
     const prompt = join(dir, `brief.md`)
     await Deno.writeTextFile(prompt, `Review PR`)
@@ -154,8 +178,19 @@ Deno.test(`claude-worker launches claude -p with defaults and optional effort`, 
 
     const res = await runScript(
       CLAUDE_SCRIPT,
-      [`--effort`, `high`, `--log-dir`, logDir, `rev1`, `opus`, dir, prompt],
-      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+      [
+        `--account`,
+        `personal`,
+        `--effort`,
+        `high`,
+        `--log-dir`,
+        logDir,
+        `rev1`,
+        `opus`,
+        dir,
+        prompt,
+      ],
+      { PATH: `${binDir}:/usr/bin:/bin` },
     )
     assertEquals(res.code, 0, res.stderr)
     assertStringIncludes(res.stdout, `Started claude-rev1.service`)
@@ -164,7 +199,7 @@ Deno.test(`claude-worker launches claude -p with defaults and optional effort`, 
     assertStringIncludes(calls, `systemctl --user reset-failed claude-rev1.service`)
     assertStringIncludes(calls, `--unit=claude-rev1.service`)
     assertStringIncludes(calls, `Claude worker: claude-rev1 (opus)`)
-    assertStringIncludes(calls, `claude -p --dangerously-skip-permissions --model opus`)
+    assertStringIncludes(calls, `claude-as personal -p --dangerously-skip-permissions --model opus`)
     assertStringIncludes(calls, `--effort high`)
     assertStringIncludes(calls, `--output-format json`)
   })
@@ -178,7 +213,7 @@ Deno.test(`claude-worker runs claude-as on the account --account names`, async (
     const res = await runScript(
       CLAUDE_SCRIPT,
       [`--account`, `neatsoft`, `--log-dir`, join(dir, `logs`), `w1`, `opus`, dir, prompt],
-      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+      { PATH: `${binDir}:/usr/bin:/bin` },
     )
     assertEquals(res.code, 0, res.stderr)
     const calls = await Deno.readTextFile(logPath)
@@ -194,7 +229,7 @@ Deno.test(`agent-worker refuses --account for a harness other than claude`, asyn
     const res = await runScript(
       CLAUDE_SCRIPT,
       [`--harness`, `codex`, `--account`, `neatsoft`, `w1`, `gpt`, dir, prompt],
-      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+      { PATH: `${binDir}:/usr/bin:/bin` },
     )
     assertEquals(res.code, 2)
     assertStringIncludes(res.stderr, `works only with --harness claude`)
@@ -209,7 +244,7 @@ Deno.test(`claude-worker refuses an account name that is no claude-as profile`, 
     const res = await runScript(
       CLAUDE_SCRIPT,
       [`--account`, `x;touch y`, `w1`, `opus`, dir, prompt],
-      { PATH: `${binDir}:${Deno.env.get(`PATH`) ?? ``}` },
+      { PATH: `${binDir}:/usr/bin:/bin` },
     )
     assertEquals(res.code, 2)
     assertStringIncludes(res.stderr, `Invalid --account`)
@@ -242,7 +277,7 @@ printf 'codex done' > "$out"
     const prompt = join(dir, `brief.md`)
     const logDir = join(dir, `logs`)
     await Deno.writeTextFile(prompt, `do work`)
-    const basePath = `${binDir}:${Deno.env.get(`PATH`) ?? ``}`
+    const basePath = `${binDir}:/usr/bin:/bin`
 
     const ok = await runScript(
       CODEX_SCRIPT,
@@ -267,10 +302,12 @@ printf 'codex done' > "$out"
 Deno.test(`claude-worker extracts .result text and clears stale logs on failure`, async () => {
   await withFakeBin(async (dir, binDir) => {
     await installExecSystemdRun(binDir)
-    const claudeStub = join(binDir, `claude`)
+    await Deno.writeTextFile(join(binDir, `claude`), `#!/bin/sh\nexit 99\n`, { mode: 0o755 })
+    const claudeStub = join(binDir, `claude-as`)
     await Deno.writeTextFile(
       claudeStub,
       `#!/usr/bin/env bash
+[ "$1" = neatsoft ] && [ "$2" = -p ] || exit 98
 if [ "\${CLAUDE_FAIL:-0}" = "1" ]; then
   echo "claude boom" >&2
   exit 1
@@ -283,11 +320,11 @@ printf '{"type":"result","subtype":"success","result":"claude ok"}\n'
     const prompt = join(dir, `brief.md`)
     const logDir = join(dir, `logs`)
     await Deno.writeTextFile(prompt, `do work`)
-    const basePath = `${binDir}:${Deno.env.get(`PATH`) ?? ``}`
+    const basePath = `${binDir}:/usr/bin:/bin`
 
     const ok = await runScript(
       CLAUDE_SCRIPT,
-      [`--log-dir`, logDir, `job`, `opus`, dir, prompt],
+      [`--account`, `neatsoft`, `--log-dir`, logDir, `job`, `opus`, dir, prompt],
       { PATH: basePath },
     )
     assertEquals(ok.code, 0, ok.stderr)
@@ -295,7 +332,7 @@ printf '{"type":"result","subtype":"success","result":"claude ok"}\n'
 
     const fail = await runScript(
       CLAUDE_SCRIPT,
-      [`--log-dir`, logDir, `job`, `opus`, dir, prompt],
+      [`--account`, `neatsoft`, `--log-dir`, logDir, `job`, `opus`, dir, prompt],
       { PATH: basePath, CLAUDE_FAIL: `1` },
     )
     assertEquals(fail.code, 1)

@@ -15,11 +15,11 @@ repository; the recording is named on the last line of this brief, in its folder
    edit list and render again.
 4. Never delete, overwrite, move or re-encode the recording, and write only inside `cut/`. Publish
    nothing: the owner approves first.
-5. Send exactly one push (`agent-run` is not on PATH, so run the script itself):
+5. Send exactly one push through the Issuemill run supervisor:
 
    ```bash
-   deno run -A ~/sync/code/ringmaster-prototype/src/agent-run.ts push \
-     --title "Cut ready: <slug>" <body>
+   (cd ~/apps/issuemill && sh infra/scripts/engine-db-env.sh deno task engine:agent-run push \
+     --notice "Cut ready: <slug>" "<body>")
    ```
 
    The body gives the recommended title, written out, then the full paths of the long cut, the
