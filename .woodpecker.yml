@@ -43,7 +43,7 @@ steps:
     when:
       event: [push, pull_request]
     commands:
-      - npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.331
+      - npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.354
       # Every mod, so a new one is tested without a pipeline change.
       - for d in ai-harnesses/settings/claude/mods/*/; do claude plugin test "$$d" || exit 1; done
 
