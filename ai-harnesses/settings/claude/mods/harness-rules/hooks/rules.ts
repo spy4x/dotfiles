@@ -456,8 +456,8 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
     if (name === `ulimit` && words.slice(1).some((word) => /^-[A-Za-z]*u/.test(word))) {
       return {
         deny: `Never \`ulimit -u\`: it counts every thread the user owns, so the first fork ` +
-          `fails. Cap a run with \`systemd-run --user --scope --quiet -p TasksMax=4000 ` +
-          `-p MemoryMax=8G timeout <seconds> <cmd>\`.`,
+          `fails. Cap a run with \`systemd-run --user --scope --quiet --slice-inherit ` +
+          `-p TasksMax=4000 -p MemoryMax=8G timeout <seconds> <cmd>\`.`,
       }
     }
     if (name === `git` && words.includes(`push`) && words.includes(`--no-verify`)) {

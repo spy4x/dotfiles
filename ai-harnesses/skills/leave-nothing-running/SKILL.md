@@ -36,8 +36,10 @@ Tests with fake binaries, fan-out scripts, a lane's test run: cap them so a runa
 instead of filling the machine's memory:
 
 ```bash
-systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 120 <cmd>
+systemd-run --user --scope --quiet --slice-inherit -p TasksMax=4000 -p MemoryMax=8G timeout 120 <cmd>
 ```
+
+`--slice-inherit` keeps the run under the CPU budget of the caller's slice.
 
 The 4,000 cap is untested against a runaway at this size (`ai-memory/experiments/tasksmax-4000.md`).
 A run the cap stopped, or a runaway it caught, gets a row in that file.
