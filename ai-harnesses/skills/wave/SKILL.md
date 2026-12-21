@@ -106,7 +106,8 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
   briefs above, except articles and blog posts (`blog-post` skill — preferably Claude `opus` when
   available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
   and lanes needing a security review ("Reviewer gate" in the `git-flow` skill), which run on the
-  reviewer-tier model. Evaluate `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`
+  reviewer-tier model. Evaluate `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`;
+  `sonnet` now resolves to Sonnet 5.6, which the trial did not measure
   (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
   `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt

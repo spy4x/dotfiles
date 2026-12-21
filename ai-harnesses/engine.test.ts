@@ -75,22 +75,22 @@ Deno.test(`mergeSettings owns tracked keys one level deep and keeps the rest`, (
 Deno.test(`mergeSettings keeps app-saved keys inside nested tracked objects`, () => {
   const live = {
     modelSettings: {
-      "claude-opus-5-5": { effortLevel: `high`, extraAppKey: true },
+      "claude-opus-5-6": { effortLevel: `high`, extraAppKey: true },
       "other-model": { effortLevel: `low` },
     },
   }
   const tracked = {
     modelSettings: {
-      "claude-opus-5-5": { effortLevel: `medium` },
+      "claude-opus-5-6": { effortLevel: `medium` },
     },
   }
   assertEquals(mergeSettings(live, tracked), {
     modelSettings: {
-      "claude-opus-5-5": { effortLevel: `medium`, extraAppKey: true },
+      "claude-opus-5-6": { effortLevel: `medium`, extraAppKey: true },
       "other-model": { effortLevel: `low` },
     },
   })
-  assertEquals(live.modelSettings[`claude-opus-5-5`].effortLevel, `high`)
+  assertEquals(live.modelSettings[`claude-opus-5-6`].effortLevel, `high`)
 })
 
 Deno.test(`resolveHome prefers a set variable, then falls back to a path under HOME`, () => {

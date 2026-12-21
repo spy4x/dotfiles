@@ -245,7 +245,7 @@ its `mcp_servers.<name>` table from each Codex `config.toml` by hand.
 - **Settings merge.** A tracked settings file merges plain objects recursively, key by key, and
   replaces scalars and arrays wholesale: `permissions.ask` and `hooks.PreToolUse` are replaced,
   while `permissions.allow`, `theme` and app-saved keys inside nested entries such as
-  `modelSettings."claude-opus-5-5"` are left alone. Machine-specific settings go in the live file
+  `modelSettings."claude-opus-5-6"` are left alone. Machine-specific settings go in the live file
   directly — just not under a tracked key.
 - **The merge adds and replaces; it never removes.** Deleting a key here does not delete it from
   the live file. Remove such a key from the live file by hand on each machine, in the same change.

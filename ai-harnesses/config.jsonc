@@ -12,7 +12,7 @@
       // User-scope MCP servers live here, not in the home. A running Claude Code rewrites it.
       "mcpFile": "$CLAUDE_CONFIG_DIR/.claude.json|~/.claude.json",
       // `strongest` is `fable` while Fable is the best model. Fable 5.1/5.2 is paused: Opus 5.5
-      // matches it, faster and cheaper. Set it back to `fable` when the owner re-enables it.
+      // matched it, faster and cheaper, and Opus 5.6 replaced 5.5. Set it back to `fable` when the owner re-enables it.
       // `standard` is `sonnet` for the 2026-12-15..2026-12-22 enriched-brief implementer trial.
       "tiers": { "cheap": "haiku", "standard": "sonnet", "strong": "opus", "strongest": "opus" }
     },

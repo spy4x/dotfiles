@@ -21,7 +21,7 @@ function spawnOf(fields: Partial<AgentSpawnInput>): AgentSpawnInput {
     description: `work`,
     subagentType: `general-purpose`,
     provider: { plugin: `engine`, tier: `core` },
-    parentModel: `claude-opus-5-5`,
+    parentModel: `claude-opus-5-6`,
     background: false,
     fork: false,
     ...fields,

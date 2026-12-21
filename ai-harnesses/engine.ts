@@ -178,7 +178,7 @@ function isObject(value: unknown): value is Json {
  * recursively, key by key, leaving keys the tracked file does not name alone.
  * So `permissions.ask` and `hooks.PreToolUse` (arrays) are replaced wholesale,
  * while `permissions.allow`, `theme`, and app-saved keys inside a tracked
- * nested entry such as `modelSettings."claude-opus-5-5"` stay as last saved.
+ * nested entry such as `modelSettings."claude-opus-5-6"` stay as last saved.
  */
 export function mergeSettings(live: Json, tracked: Json): Json {
   const merged: Json = structuredClone(live)

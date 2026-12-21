@@ -35,7 +35,7 @@ test(`refuses a fork`, () => {
 test(`refuses a reviewer on sonnet and allows one on opus`, () => {
   expect(spawnVerdict({ ...opusReviewer, model: `sonnet` }).deny).toContain(`opus`)
   expect(spawnVerdict(opusReviewer).deny).toBeUndefined()
-  expect(spawnVerdict({ ...opusReviewer, model: `claude-opus-5-5` }).deny).toBeUndefined()
+  expect(spawnVerdict({ ...opusReviewer, model: `claude-opus-5-6` }).deny).toBeUndefined()
 })
 
 test(`refuses implementer-xhigh or a design reviewer on sonnet and allows them on opus`, () => {
@@ -48,7 +48,7 @@ test(`refuses implementer-xhigh or a design reviewer on sonnet and allows them o
 })
 
 test(`allows implementer on sonnet or opus and refuses it on haiku`, () => {
-  for (const model of [`sonnet`, `claude-sonnet-5-5`, `opus`, `claude-opus-5-5`]) {
+  for (const model of [`sonnet`, `claude-sonnet-5-6`, `opus`, `claude-opus-5-6`]) {
     expect(spawnVerdict({ subagentType: `implementer`, model, fork: false }).deny).toBeUndefined()
   }
   expect(spawnVerdict({ subagentType: `implementer`, model: `haiku`, fork: false }).deny)
