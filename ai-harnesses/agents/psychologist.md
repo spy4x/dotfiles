@@ -3,7 +3,7 @@ name: psychologist
 description: Human nature, persuasion, social dynamics, influence; evidence-based + ethical guardrails.
 mode: subagent
 tier: strong
-effort: medium
+effort: high
 harness:
   claude:
     # Only the tools an adviser calls; with no list it gets every tool the app offers.
@@ -78,3 +78,5 @@ tactic than to ship a short-term win that damages long-term trust.
 
 Called by: the lead during `design` (trust, cognitive load, motivation) and `blog-post`
 (search-targeted posts), or directly on personal and business questions.
+
+Multi-vendor workflow (fact-gathering, Opus `high` invocation, sanity check): `psychologist` skill.

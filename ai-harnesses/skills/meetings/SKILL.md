@@ -15,7 +15,9 @@ Part of the global rules (`AGENTS.md`, "Projects and memory"); they bind as if w
    questions (`~/sync/code/upwork-guide/docs/clients/<client>/communication/` when it exists),
    `~/sync/code/ai-memory/profile.md`, and `~/sync/code/ai-memory/personal.md` ("Frames I train").
    Verify recent PRs, metrics, and any file on `main` likely to appear on screen.
-2. **Spawn the `psychologist` subagent.** Pass the person's profile, recent messages/friction,
+2. **Spawn the `psychologist` subagent** (follow the `psychologist` skill for multi-vendor
+   fact-gathering and high-effort Opus analysis). Pass the person's profile, recent
+   messages/friction,
    settled decisions never to re-ask, contract incentives (hourly vs fixed, tracker visibility),
    local call hour (sleep/fatigue risk), target call length, and the 1–2 outcomes I need. Ask it
    for:
