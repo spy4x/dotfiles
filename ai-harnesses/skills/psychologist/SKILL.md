@@ -1,6 +1,6 @@
 ---
 name: psychologist
-description: "Load before high-stakes client messages, call prep or debriefs, negotiations, reputation recovery, or sensitive interpersonal strategy."
+description: "Load before daily client reports, high-stakes client messages, call prep or debriefs, negotiations, reputation recovery, or sensitive interpersonal strategy."
 ---
 
 # Psychologist workflow
@@ -54,6 +54,17 @@ Never run private client or strategy notes on a client account (such as `claude-
 
 For call prep and post-call debriefs, also follow the `meetings` skill for the Live Call Card,
 clock gates, and Objective Outcome Scoreboard.
+
+### Daily client reports
+
+Use the workflow above. Start from the last message actually sent and the client's latest
+priority. Check the reporting window, merged changes, deployment and dated measurements
+separately. Compare like-for-like counts only. Label stale evidence and leave unknowns open.
+
+Draft in the client's agreed format and the owner's voice. Lead with what changed for them,
+give a concrete example and a proof link, then state what remains and the next check. Ask at
+most one question, only for an unresolved decision. Keep private coaching separate. Save the
+unsent draft with the client's notes and show it in chat. Sending needs explicit approval.
 
 ## 3. Adversarial recipient sanity check (optional)
 

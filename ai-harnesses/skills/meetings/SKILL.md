@@ -26,9 +26,12 @@ Part of the global rules (`AGENTS.md`, "Projects and memory"); they bind as if w
    - If-Then responses (at most 15 words each) for pushback, spotted defects, workflow changes, or
      surprise scope;
    - a one-screen **Live Call Card** (at most 20 lines, zero PR numbers or dense tables).
-3. **Save and surface.** Write the full runbook to `call-YYYY-MM-DD.md` in the client's
-   communication folder (or scratch notes when no client folder exists), and print the 20-line Live
-   Call Card directly in chat so I can keep it next to the video window.
+3. **Save and surface.** Update the owner's draft in place or use `call-prep-YYYY-MM-DD.md` in
+   the client's communication folder (scratch notes without one). Check the call date and both
+   time zones. Put the Live Call Card first, directly below the title. Give each timed cue a
+   short line I can say aloud and a Markdown link to its detail. End every detail section with
+   [Back to the live call card](#live-call-card). Use unique headings and check every jump in
+   both directions. Print the card in chat so I can keep it next to the video window.
 
 ## 2. Pre-call readiness, bedtime, and time-watch reminder
 
