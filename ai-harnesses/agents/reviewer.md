@@ -94,7 +94,8 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
       primitives and `@std/*` first), explicit error handling, no `any`, no semicolons, backticks,
       exact pins, JSDoc on public and non-trivial functions, a11y owned by hand-written components
    7. Tests — behaviour-named, deterministic, clean up their data, no silent skip, no assertion on
-      a `$HOME` path, UI tests select by `data-e2e` attributes
+      a `$HOME` path, UI tests select by `data-e2e` attributes, no fault-blind test (`tests` skill,
+      "The test pyramid")
 6. **Security review.** When the brief asks for one, or the diff touches sign-in, sessions,
    roles or permissions, tenant boundaries, secrets, crypto, billing, payments, webhooks, uploads,
    raw SQL, dynamic imports or what a host exposes, do the security review yourself, in this same
@@ -131,6 +132,7 @@ The verdict is `needs-fix` only when the diff holds at least one of these:
   built in its own turn ("Features" in the `issues` skill,
   `~/sync/code/dotfiles/ai-harnesses/skills/issues/SKILL.md`), or a shared-library addition
   nobody asked for (step 5, Architecture);
+- a fault-blind test forbidden by the `tests` skill ("The test pyramid");
 - a rule or check change (a global rule in `dotfiles/ai-harnesses/`, a repo rule, lint or format
   config, a `check` task, a CI step) that the PR body does not name with its reason, that has no
   file in `~/sync/code/ai-memory/decisions/`, that rides in the PR whose work it unblocks, or that
@@ -139,10 +141,11 @@ The verdict is `needs-fix` only when the diff holds at least one of these:
   Compare the old and new text rule by rule; a reflow or a move that keeps every rule is no change.
 
 Everything else never decides the verdict: a 🟡 risk outside security and data loss, a missing
-test or one that stays green when you break the code, another house-rule breach, a 🔵 nit, a ❓
-question. List each under **Not blocking**, after the evidence block and before **Outside this
-diff**, one line each in the evidence format. The lead files these by "Filing issues" in
-the `issues` skill or, for a question, answers it; the author may leave them alone.
+test or one that stays green when you break the code (unless forbidden as fault-blind above),
+another house-rule breach, a 🔵 nit, a ❓ question. List each under **Not blocking**, after the
+evidence block and before **Outside this diff**, one line each in the evidence format. The lead
+files these by "Filing issues" in the `issues` skill or, for a question, answers it; the author
+may leave them alone.
 
 A rare case never decides the verdict either: a failure that needs unusual input, rare timing or
 two faults at once, and is neither a security hole that someone can trigger on purpose nor data
