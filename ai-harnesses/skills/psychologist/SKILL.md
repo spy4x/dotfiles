@@ -61,7 +61,12 @@ Use the workflow above. Start from the last message actually sent and the client
 priority. Check the reporting window, merged changes, deployment and dated measurements
 separately. Compare like-for-like counts only. Label stale evidence and leave unknowns open.
 
-Draft in the client's agreed format and the owner's voice. Lead with what changed for them,
+Read the client's reporting instructions and recent daily updates the owner actually sent.
+Match their headings, bullet order, before-and-after notation, links and length. Use a
+comparable report, not an unsent draft or a one-off reply. Never copy sign-in details.
+Keep the same denominators and distinguish results on main from the live build.
+
+Write in the owner's voice. Lead with what changed for the client,
 give a concrete example and a proof link, then state what remains and the next check. Ask at
 most one question, only for an unresolved decision. Keep private coaching separate. Save the
 unsent draft with the client's notes and show it in chat. Sending needs explicit approval.
