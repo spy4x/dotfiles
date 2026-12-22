@@ -33,6 +33,17 @@ Test behaviour through public interfaces, never private helpers or internal stat
 leaves the tests green. Tests are deterministic and named after the behaviour
 (`t("rejects expired token")`).
 
+**Every test must be able to catch a product fault.** Delete or refuse tests that pass no matter how
+the product breaks, or fail only when cosmetic or internal details change:
+
+- Test a shared validator, schema, or scorecard once in its own test file; never repeat its tests
+  inside each feature or scenario file.
+- Assert fixed expected outputs (or recorded live-product answers); never compare code against a
+  pasted copy of itself or an older implementation.
+- Test observable behaviour in unit tests; never pin internal source text, file layout, prompt or
+  tool-description wording, CSS pixels or classes, icon names, or decorative copy. Use live
+  accessibility and golden checks for layout and contrast.
+
 ## Failing checks
 
 - **A failing test is a question about the intended behaviour.** Answer it: fix the code, or change
