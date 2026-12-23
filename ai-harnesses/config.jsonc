@@ -33,17 +33,22 @@
       }
     },
     // Google Antigravity: the App and the `agy` CLI both read `~/.gemini/config`, while `agy`'s
-    // own settings live in `~/.gemini/antigravity-cli/settings.json`. `flash` is Gemini 4 Hydrogen
-    // and `pro` is Gemini 4 Neon (Carbon is never an implementer). `standard` is `flash` for the
-    // 2026-12-15..2026-12-22 enriched-brief implementer trial. `hooks.json` and `settings.json` are
-    // merged so ringmaster's hook entry and CLI-managed keys (`trustedWorkspaces`, `model`) survive.
+    // own settings live in `~/.gemini/antigravity-cli/settings.json`. `Gemini Helium` (`Low` /
+    // `Medium`) is used for `cheap` and `standard`, and `pro` is Gemini 4 Neon (Carbon is never an
+    // implementer). `hooks.json` and `settings.json` are merged so ringmaster's hook entry and
+    // CLI-managed keys (`trustedWorkspaces`, `model`) survive.
     "antigravity": {
       "enabled": "auto",
       "home": "~/.gemini/config",
       "bin": "agy",
       "merge": ["hooks.json", "settings.json"],
       "settingsFile": "~/.gemini/antigravity-cli/settings.json",
-      "tiers": { "cheap": "flash", "standard": "flash", "strong": "pro", "strongest": "pro" }
+      "tiers": {
+        "cheap": "Gemini Helium (Low)",
+        "standard": "Gemini Helium (Medium)",
+        "strong": "pro",
+        "strongest": "pro"
+      }
     }
   }
 }

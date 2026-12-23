@@ -335,7 +335,7 @@ Deno.test(`Antigravity implementer can write, edit and run commands (#590)`, asy
   }
 })
 
-Deno.test(`implementer renders on standard trial models while escalations and reviewers stay strong`, async () => {
+Deno.test(`implementer renders on standard models while escalations and reviewers stay strong`, async () => {
   const source = await loadSource(ROOT)
   const config = await loadConfig(join(ROOT, `config.jsonc`))
   const claudeFiles = ADAPTERS.claude.render(source, config.harnesses.claude)
@@ -346,7 +346,8 @@ Deno.test(`implementer renders on standard trial models while escalations and re
     files.find((f) => f.path === path)?.content ?? ``
 
   assert(find(claudeFiles, `agents/implementer.md`).includes(`\nmodel: sonnet\n`))
-  assert(find(agyFiles, `agents/implementer.md`).includes(`\nmodel: flash\n`))
+  assert(find(agyFiles, `agents/implementer.md`).includes(`\nmodel: Gemini Helium (Medium)\n`))
+  assertEquals(config.harnesses.antigravity.tiers.cheap, `Gemini Helium (Low)`)
   assert(find(codexFiles, `agents/implementer.toml`).includes(`model = "gpt-6.3-astra"`))
 
   for (const claudeStrong of [`implementer-xhigh`, `reviewer`, `design-reviewer`]) {
