@@ -394,15 +394,15 @@ trivial 1–2 tool lookup, tiny single-line fix, or wording/≤10-line review fi
 Run Claude Code as `claude-as <account>` (dotfiles `docs/claude-accounts.md`), scripts and workers
 included. Never fall back to another or default login.
 
-**Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Gemini 4
-Neon (`pro`) for leads and reviewers, Gemini Helium (`Gemini Helium (Medium)`) for default
-implementers and standard work, `Gemini Helium (Low)` for search/inventory, never Carbon as an
-implementer. Claude Code: `opus` (Opus 5.6) except search/inventory (`haiku`), Sonnet 5.6
-(`sonnet`) for default `implementer` with enriched briefs; `fable` is paused until I re-enable it.
-Pass `model` on every `Agent` call and `agent-run start`. A `haiku` brief names one directory or
-question (one `haiku` per top-level directory for a repo inventory, merged by the lead).
-Escalations and trials: the `wave` skill. Never fork an agent or session: a fork copies the whole
-conversation.
+**Models.** Codex: GPT-6.3 Astra except search/inventory (GPT-6.1 Terra). Antigravity: Neon (`pro`)
+for leads/reviewers, `Gemini Helium (Medium)` for default `implementer`, `Gemini Helium (Low)` for
+search/inventory, never Carbon as an implementer. Claude Code: `opus` (Opus 5.6) except
+search/inventory (`haiku`); `fable` is paused. Through `2026-12-22`
+(`ai-memory/experiments/hydrogen-sonnet-trial/README.md`), Claude Code default `implementer` runs
+on Sonnet 5.6 (`sonnet`) with enriched briefs. Pass `model` on every `Agent` call and `agent-run
+start`. A `haiku` brief names one directory or question (one `haiku` per top-level directory for a
+repo inventory, merged by the lead). Escalations and trials: the `wave` skill. Never fork an agent
+or session: a fork copies the whole conversation.
 
 **Effort.** `medium` for sessions, leads, implementers and reviews; `high` for `psychologist`, its
 skill steps and the daily retro. Effort belongs to the agent type, not to the call.
@@ -429,7 +429,7 @@ why.
 
 Anything put out, written or sent in my name: load the `owner-voice` skill first. Write every
 article or blog post (`blog-post` skill) on a reviewer-tier model — Claude Opus (`opus`) when
-available for that account, else the harness's reviewer model, never `sonnet` or Helium. The
+available for that account, else the harness's reviewer model, never `sonnet` or Gemini Helium. The
 weekly post, video and Short, or a finding worth sharing: the `weekly-content` skill.
 
 # Issues and reports
