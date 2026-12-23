@@ -108,8 +108,9 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
 
 - The database lives in RAM (`--tmpfs`) and never waits for a disk, because its data dies with the
   container and one on the SSD forces thousands of disk syncs. Keep both parts of the recipe. A
-  throwaway Valkey or Redis gets `--tmpfs /data:size=256m` and `--save ""`. Only a test about
-  crash recovery or durability keeps its data on disk.
+  Postgres image before version 18 needs the mount at `/var/lib/postgresql/data`, or it writes to
+  the SSD again. A throwaway Valkey or Redis gets `--tmpfs /data:size=256m`, and `--save ""` after
+  the image name. Only a test about crash recovery or durability keeps its data on disk.
 - The wait checks over TCP (`-h 127.0.0.1`): the image's first start runs a temporary server on
   the Unix socket only, then restarts, so a socket check can pass too early.
 - The resource flags follow the `leave-nothing-running` skill, "Cap anything that spawns processes".
