@@ -100,14 +100,14 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 ## Models and effort
 
 - Implementers start at `implementer` (`medium`): don't guess difficulty up front.
-- Use the global "Subagents" model for implementation, fixes and reviews in each harness. From
-  `2026-12-15` to `2026-12-22`, default `implementer` (`medium`) runs on `Gemini 4 Hydrogen`
-  (`flash`) in Antigravity and `Claude Sonnet 5.5` (`sonnet`) in Claude Code with the enriched
-  briefs above, except articles and blog posts (`blog-post` skill — preferably Claude `opus` when
-  available for that repository, else `pro` `Neon` or `gpt-6.3-astra`), `spy4x/preact-components`,
-  and lanes needing a security review ("Reviewer gate" in the `git-flow` skill), which run on the
-  reviewer-tier model. Evaluate `Hydrogen` and `Sonnet 5.5` separately on `2026-12-22`;
-  `sonnet` now resolves to Sonnet 5.6, which the trial did not measure
+- Use the global "Subagents" model for implementation, fixes and reviews in each harness. Default
+  `implementer` (`medium`) runs on `Gemini Helium` (`Gemini Helium (Medium)`) in Antigravity, and
+  from `2026-12-15` to `2026-12-22` on `Claude Sonnet 5.5` (`sonnet`) in Claude Code with the
+  enriched briefs above, except articles and blog posts (`blog-post` skill — preferably Claude
+  `opus` when available for that repository, else `pro` `Neon` or `gpt-6.3-astra`),
+  `spy4x/preact-components`, and lanes needing a security review ("Reviewer gate" in the `git-flow`
+  skill), which run on the reviewer-tier model. Evaluate Claude Code's `Sonnet 5.5` trial on
+  `2026-12-22`; `sonnet` now resolves to Sonnet 5.6, which the trial did not measure
   (`~/sync/code/ai-memory/experiments/hydrogen-sonnet-trial/README.md`; earlier trials:
   `model-comparison/`, `sonnet55-*.md`, `agy-vs-claude/`).
 - A `haiku` brief stays small (the global `AGENTS.md`, "Subagents") because past 100,000 prompt

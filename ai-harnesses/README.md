@@ -180,9 +180,10 @@ Google Antigravity's App and its `agy` CLI both read `~/.gemini/config` for glob
   whether `agy` runs the command through a shell (the rendered command needs one for `$HOME`), and
   whether hooks run under `--dangerously-skip-permissions`.
 
-- **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier: `flash`
-  or `pro`) and the body as the system prompt, then `harness.antigravity` keys. A subagent renders
-  `mainAgent: false, subagent: true`, a primary agent the reverse.
+- **Agents** become `agents/<name>.md` with `name`, `description`, `model` (from the tier, e.g.
+  `Gemini Helium (Medium)` or `pro`) and the body as the system prompt, then
+  `harness.antigravity` keys. A subagent renders `mainAgent: false, subagent: true`, a primary
+  agent the reverse.
 - **User-invoked skills** are not rendered: Antigravity has no switch that keeps a skill out of
   the model's reach, so a session reads one from its source file ("Layering" in the rules).
 
