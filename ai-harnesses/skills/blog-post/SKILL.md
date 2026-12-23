@@ -82,8 +82,8 @@ A long post gets a contents list, so give it real headings.
 ## 4. How a post opens
 
 1. A TL;DR of two to four lines, each one plain claim the reader can act on or remember. Write it
-   last, from the finished post; it says nothing the post does not. A post's TL;DR block is the
-   one exception to "no TL;DR label" in `owner-voice`, "Every text".
+   last, from the finished post; it says nothing the post does not. The label is allowed
+   here (`owner-voice`, "Every text").
 2. A first paragraph that answers the post's question on its own, with the main phrase in it
    naturally, so a search snippet or an AI answer can quote it alone. It is the answer or the
    finding itself, never a paragraph about what the post is or who it is for.

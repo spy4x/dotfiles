@@ -33,8 +33,9 @@ the text is about, whether it matters to them and what the important part is. Re
 `~/sync/code/ai-memory/profile.md`, "How I write".
 
 - **The point first.** After the greeting, the first one or two sentences say what this is about
-  and what I think or want. No label such as "TL;DR". Never open with a paragraph about the text
-  itself ("This post is for…", "I'll show…") or with the title repeated as a question.
+  and what I think or want. No label such as "TL;DR", except in a client report ("Client reports"
+  below) and a blog post. Never open with a paragraph about the text itself ("This post is for…",
+  "I'll show…") or with the title repeated as a question.
 - **One warm line at most** before the point. Thanks go at the end, next to the ask.
 - **A verdict in words, then the reasons.** "Mostly good, one serious problem." Bad news comes
   before good, and praise is never wrapped around criticism. Name each problem with how bad it is,
@@ -104,3 +105,21 @@ cannot keep.
 
 A message to a client follows "Every text". Deliver at least a day before the client's deadline,
 so they have time to review and I have time to fix.
+
+## Client reports
+
+Every report I give a client (a page, a document, an audit) has two parts, in this order. The chat
+message that links to it stays a short message under "Every text", and a daily update in chat keeps
+the format of the `psychologist` skill, "Daily client reports".
+
+1. **TL;DR**, under that heading: the verdict in one or two sentences, then four to six takeaways
+   of one or two lines, each with one number and one concrete case. It answers the questions the
+   client asked, so a reader who stops there knows what to decide.
+2. **The details**: what I did and what happened, worst first, in tables or short before-and-after
+   rows instead of paragraphs. Group findings by cause, so the client sees how many things there are
+   to fix. End with how I checked and what I have not checked yet.
+
+- **Try it before writing it.** A claim in a report is something I ran and saw, with its amount,
+  because a client can feed the same code to an AI himself. An AI review only gives leads to check.
+- **Send the proof with it** when there is one: a test, a command or a recording the client's team
+  can run. Private code and paths go in that attachment, never on a public page.

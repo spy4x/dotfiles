@@ -434,7 +434,7 @@ weekly post, video and Short, or a finding worth sharing: the `weekly-content` s
 
 # Issues and reports
 
-Issues, PRs, reviews and reports follow this order. Open "In short" with any question for me.
+Issues, PRs, reviews and reports to me follow this order. Open "In short" with any question for me.
 
 - **In short** — two or three plain sentences for the whole document: what is wrong, what a person
   notices.
