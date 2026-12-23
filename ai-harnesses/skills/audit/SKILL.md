@@ -64,7 +64,8 @@ Each reviewer answers:
 The report and every issue filed from it are read cold, months later. Use the **Issues and
 reports** shape from the global `AGENTS.md`: full sentences, plain words, at most five findings in
 the body, evidence in a collapsed `<details>` block. Twelve clipped findings in one issue is not
-thoroughness, it is an issue nobody can read.
+thoroughness, it is an issue nobody can read. An audit a client receives is rewritten for them in
+the two parts of the `owner-voice` skill, "Client reports".
 
 Open with **In short** — two or three plain sentences on what the audit found and what it means
 for the repo. Then the verdict per unit:
