@@ -113,8 +113,8 @@ parts, in this order. The chat message that links to it stays a short message un
 and a daily update in chat keeps the format of the `psychologist` skill, "Daily client reports".
 
 1. **TL;DR**, under that heading: the verdict in one or two sentences, then what's good and what's
-   bad, up to five points each. A point is one or two lines with a concrete case, and one number
-   where it has one. A review of something being built also says how complete it is in percent,
+   bad, up to five points each. Good comes first here, an exception to "Every text". A point is one
+   or two lines with a concrete case, and one number where it has one. A review of something being built also says how complete it is in percent,
    marked as my estimate, next to the counts behind it. The TL;DR answers the questions the client
    asked, so a reader who stops there knows where things stand.
 2. **The details**, in named sections. A clone review has these: architecture, code quality, results
