@@ -94,7 +94,8 @@ Without one, start a throwaway container for the run, so parallel runs never mee
 ```bash
 N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   docker run -d --rm --name "$N" -p 127.0.0.1::5432 --pids-limit=500 --memory=8g \
-    -e POSTGRES_PASSWORD=test postgres:18 >/dev/null &&
+    --tmpfs /var/lib/postgresql:size=4g -e POSTGRES_PASSWORD=test postgres:18 \
+    -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_wal_size=512MB >/dev/null &&
   P=$(docker port "$N" 5432/tcp | cut -d: -f2) &&
   timeout 60 sh -c "until docker exec $N pg_isready -q -h 127.0.0.1; do sleep 1; done" &&
   DB_HOST=127.0.0.1 DB_PORT=$P DB_USER=postgres DB_PASS=test DB_NAME=postgres \
@@ -105,6 +106,10 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   `DB_USER`, `DB_PASS` and `DB_NAME`; others read `DATABASE_URL`. The recipe passes both. A repo
   that reads other names (grep its test helpers for `Deno.env.get`) gets those instead.
 
+- The database lives in RAM (`--tmpfs`) and never waits for a disk, because its data dies with the
+  container and one on the SSD writes gigabytes per test run. Keep both parts of the recipe. A
+  throwaway Valkey or Redis gets `--tmpfs /data:size=256m` and `--save ""`. Only a test about
+  crash recovery or durability keeps its data on disk.
 - The wait checks over TCP (`-h 127.0.0.1`): the image's first start runs a temporary server on
   the Unix socket only, then restarts, so a socket check can pass too early.
 - The resource flags follow the `leave-nothing-running` skill, "Cap anything that spawns processes".
