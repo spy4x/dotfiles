@@ -107,7 +107,7 @@ N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   that reads other names (grep its test helpers for `Deno.env.get`) gets those instead.
 
 - The database lives in RAM (`--tmpfs`) and never waits for a disk, because its data dies with the
-  container and one on the SSD writes gigabytes per test run. Keep both parts of the recipe. A
+  container and one on the SSD forces thousands of disk syncs. Keep both parts of the recipe. A
   throwaway Valkey or Redis gets `--tmpfs /data:size=256m` and `--save ""`. Only a test about
   crash recovery or durability keeps its data on disk.
 - The wait checks over TCP (`-h 127.0.0.1`): the image's first start runs a temporary server on
