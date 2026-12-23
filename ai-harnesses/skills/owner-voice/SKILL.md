@@ -112,13 +112,19 @@ Every report I give a client (a page, a document, an audit; a live dashboard is 
 parts, in this order. The chat message that links to it stays a short message under "Every text",
 and a daily update in chat keeps the format of the `psychologist` skill, "Daily client reports".
 
-1. **TL;DR**, under that heading: the verdict in one or two sentences, then four to six takeaways
-   of one or two lines, each with a concrete case, and one number where it has one. It answers the
-   questions the client asked, so a reader who stops there knows what to decide.
-2. **The details**: what I did and what happened, worst first, in tables or short before-and-after
-   rows instead of paragraphs. Group findings by cause, so the client sees how many things there are
-   to fix. End with how I checked and what I check next.
+1. **TL;DR**, under that heading: the verdict in one or two sentences, then what's good and what's
+   bad, up to five points each. A point is one or two lines with a concrete case, and one number
+   where it has one. A review of something being built also says how complete it is in percent,
+   marked as my estimate, next to the counts behind it. The TL;DR answers the questions the client
+   asked, so a reader who stops there knows where things stand.
+2. **The details**, in named sections. A clone review has these: architecture, code quality, results
+   (screens, API, MCP, behavior), and edge cases that don't work. Say what I did and what happened,
+   worst first, in tables or short before-and-after rows instead of paragraphs. Group findings by
+   cause, so the client sees how many things there are to fix. A section that isn't ready says so,
+   with its date. End with how I checked, then what I deliver next and when.
 
+- **Leave the client no homework.** I research and report, so neither the report nor the message
+  that links to it asks the client to rank the findings or choose what to fix first.
 - **Try it before writing it.** A claim in a report is something I ran or checked in the code
   myself, with its number when it has one, because a client can feed the same code to an AI too.
   An AI review only gives leads to check.
