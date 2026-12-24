@@ -20,6 +20,10 @@ git worktree add --no-track -b <type>/<slug> "$WT" origin/main
 `push.default=upstream`, a bare `git push` goes to `main`. Never set `push.default`; push with
 `ship.sh pr` or `git push origin HEAD`.
 
+Interactive foreground sessions branch as `now/<slug>` instead of `<type>/<slug>`, so their pull
+requests match the reserved `!lane=now/` Woodpecker CI lanes instead of waiting behind background
+work. Background leads and general waves stay on `<type>/<slug>`.
+
 ### Env setup
 
 Repos with `.env.age`, from inside the worktree:

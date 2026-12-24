@@ -13,6 +13,11 @@ when:
   - event: tag
     ref: refs/tags/ci-image-*
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 steps:
   check:
     # ci/check.dockerfile: Deno plus git, procps, restic, ffmpeg, fontconfig and jq, which the

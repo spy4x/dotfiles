@@ -16,3 +16,18 @@ only on the events that publish. Pin every pipeline image by version and digest.
 a tag is on `main` catches mistakes; it is not a security boundary. Woodpecker substitutes `${VAR}`
 in the whole file before it parses the YAML, so write a variable the shell should expand as
 `$${VAR}`.
+
+Every Woodpecker workflow sets the `lane` label alongside any existing labels (such as
+`size: small`):
+
+```yaml
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+```
+
+Pull requests from `now/<slug>` branches evaluate `lane` to `now/` and route to reserved
+`!lane=now/` agents, which take exact-match priority over wildcard general agents. Other
+pull-request branches match `lane=*` general agents. `push`, `tag` and `cron` events leave
+`CI_COMMIT_SOURCE_BRANCH` empty, which Woodpecker ignores on general agents while keeping those jobs
+off `!lane=now/` agents. Ensure every general agent advertises `lane=*` before adding this label to
+a repository, or non-`now/` jobs wait forever.
