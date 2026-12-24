@@ -95,6 +95,8 @@ interface Heredoc {
 /** A simple command: its words, the heredocs it reads, and the separators before it. */
 interface Simple {
   readonly words: string[]
+  /** Offset of the first quote in each word, or undefined when the word has no quotes. */
+  readonly quotedOffsets: (number | undefined)[]
   readonly heredocs: Heredoc[]
   /** The `;`, `&`, `|` and newline characters between the command before it and this one. */
   readonly before: string
@@ -123,6 +125,7 @@ const HEREDOC_START =
 function simpleCommands(command: string, shell: boolean): Simple[] {
   const commands: Simple[] = []
   let words: string[] = []
+  let quotedOffsets: (number | undefined)[] = []
   let heredocs: Heredoc[] = []
   // Heredocs opened on the current line, whose bodies start after it.
   let pending: { doc: Heredoc; delimiter: string; tabs: boolean }[] = []
@@ -135,6 +138,7 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
   const endWord = () => {
     if (word !== undefined) {
       words.push(word)
+      quotedOffsets.push(quotedAt)
       const slash = word.indexOf(`/`)
       // The `/` ending the prefix counts: zsh expands `~'/b.md'`, bash does not.
       const end = slash === -1 ? word.length : slash
@@ -148,10 +152,11 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
   const endCommand = () => {
     endWord()
     if (words.length > 0 || heredocs.length > 0) {
-      commands.push({ words, heredocs, before, quotedTilde })
+      commands.push({ words, quotedOffsets, heredocs, before, quotedTilde })
       before = ``
     }
     words = []
+    quotedOffsets = []
     heredocs = []
     quotedTilde = new Set()
   }
@@ -211,6 +216,11 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
       // A comment runs to the end of its line, and its text is no command or heredoc.
       const newline = command.indexOf(`\n`, i)
       i = (newline === -1 ? command.length : newline) - 1
+    } else if (
+      char === `&` &&
+      ((word !== undefined && (word.endsWith(`>`) || word.endsWith(`<`))) || next === `>`)
+    ) {
+      word = (word ?? ``) + char
     } else if (/[;&|\n]/.test(char)) {
       endCommand()
       before += char
@@ -248,6 +258,15 @@ const PREFIXES = [
 /** Prefix flags that take a value: `sudo -u x`, `timeout -s KILL`. */
 const VALUE_FLAGS = [`-u`, `-g`, `-s`, `-k`]
 
+/** Strips trailing `)` and unmatched `}` from a word without stripping the `}` of `${VAR}`. */
+function stripGroupClose(word: string): string {
+  let out = word.replace(/\)+$/, ``)
+  while (out.endsWith(`}`) && out.split(`}`).length > out.split(`{`).length) {
+    out = out.slice(0, -1)
+  }
+  return out
+}
+
 /**
  * Drops what runs before the command proper: prefixes and their flags, a `timeout` duration or
  * another number after a prefix (`nice -n 10`, `xargs -n 1`), `X=1` assignments, and a `(` or `{`
@@ -267,7 +286,7 @@ function commandProper(words: string[]): string[] {
       if (word === `timeout` || /^\d+$/.test(rest[i] ?? ``)) i++
     } else break
   }
-  return rest.slice(i).map((word) => word.replace(/[)}]+$/, ``))
+  return rest.slice(i).map(stripGroupClose)
 }
 
 /** Where a command runs: the session's directory and the home directory, both absolute. */
@@ -412,25 +431,185 @@ function inDirectCheckout(dir: string | undefined, home: string | undefined): bo
   })
 }
 
+/** `find` primaries whose next token is a value, not an action (so `-name -delete` is no delete). */
+const FIND_VALUE_PRIMARIES = new Set([
+  `-name`,
+  `-iname`,
+  `-path`,
+  `-ipath`,
+  `-wholename`,
+  `-iwholename`,
+  `-regex`,
+  `-iregex`,
+  `-lname`,
+  `-ilname`,
+  `-samefile`,
+  `-printf`,
+  `-fprintf`,
+  `-fprint`,
+  `-fls`,
+])
+
+/** Drops shell redirection tokens (`>/dev/null`, `2>&1`, `> f`) and strips glued redirection tails. */
+function withoutRedirections(words: string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] ?? ``
+    if (/^(?:[0-9]*|&)(?:>>?|<<?|<&|>&|<>)$/.test(word)) {
+      i++
+      continue
+    }
+    if (/^(?:[0-9]*|&)[<>]/.test(word)) continue
+    const clean = word.replace(/[<>].*$/, ``)
+    if (clean) out.push(clean)
+  }
+  return out
+}
+
+/**
+ * Judges a `find` command when it carries the `-delete` action: it must name at least one path,
+ * every variable inside a path must be guarded with `${VAR:?}` (no unguarded `$VAR`, `${VAR?}` or
+ * command substitution), and literal paths must not be critical (`/`, top-level, home, `.`, `..`,
+ * cwd or its parents).
+ */
+function findDeleteVerdict(rawWords: string[], where: Where): Verdict {
+  const words = withoutRedirections(rawWords)
+  let i = 1
+  while (i < words.length) {
+    const word = words[i] ?? ``
+    if (word === `-H` || word === `-L` || word === `-P` || /^-O/.test(word)) i++
+    else if (word === `-D`) i += 2
+    else break
+  }
+  if (words[i] === `--`) i++
+  const paths: string[] = []
+  while (i < words.length) {
+    const word = words[i] ?? ``
+    const unescaped = word.replace(/^\\/, ``)
+    if (word.startsWith(`-`) || unescaped === `!` || unescaped === `(` || unescaped === `)`) break
+    paths.push(word)
+    i++
+  }
+  let hasDelete = false
+  for (let j = i; j < words.length; j++) {
+    const token = words[j] ?? ``
+    if (FIND_VALUE_PRIMARIES.has(token)) {
+      j++
+    } else if (token === `-delete`) {
+      hasDelete = true
+      break
+    }
+  }
+  if (!hasDelete) return ALLOW
+  if (paths.length === 0) {
+    return {
+      deny: `Never run \`find -delete\` without a path: it deletes from the current directory ` +
+        `(or home after bare \`cd\`). Pass a literal path or guarded \`"\${VAR:?}"\`.`,
+    }
+  }
+  for (const path of paths) {
+    const unguarded = /`|\$\(/.test(path) ||
+      path.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}/g, ``).includes(`$`)
+    if (unguarded) {
+      return {
+        deny: `Guard every variable in \`find … -delete\` with \`\${VAR:?}\` (e.g. ` +
+          `\`find "\${D:?}" -delete\`) or pass a literal path: an empty variable runs ` +
+          `\`find -delete\` on the current directory. Never pass command substitutions.`,
+      }
+    }
+    if (!path.includes(`$`)) {
+      const kind = criticalKind(path, where)
+      if (kind !== undefined) {
+        return {
+          deny: `Never \`find ${path} -delete\`: it is ${kind}. Delete only what you created.`,
+        }
+      }
+    }
+  }
+  return ALLOW
+}
+
+/** `sh`/`bash`/`zsh` options that take the next token as their value. */
+const SHELL_VALUE_OPTIONS = new Set([`-o`, `+o`, `-O`, `+O`, `--rcfile`, `--init-file`])
+
+/** Inline script passed to `trap` or `sh`/`bash`/`zsh -c`, or undefined when none. */
+function nestedShellCommand(
+  name: string | undefined,
+  words: string[],
+  quotedOffsets: (number | undefined)[],
+): string | undefined {
+  if (name === `trap`) {
+    const args = words.slice(1)
+    if (args.includes(`-l`) || args.includes(`-p`)) return undefined
+    const rest = args[0] === `--` ? args.slice(1) : args
+    const action = rest[0]
+    return rest.length >= 2 && action && action !== `-` ? action : undefined
+  }
+  if (name === `bash` || name === `sh` || name === `zsh`) {
+    let hasC = false
+    let afterDash = false
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i] ?? ``
+      const q = quotedOffsets[i]
+      const op = word.search(/[<>]/)
+      if (op !== -1 && (q === undefined || op < q)) {
+        if (/^(?:[0-9]*|&)(?:>>?|<<?|<&|>&|<>)$/.test(word)) {
+          i++
+          continue
+        }
+        if (/^(?:[0-9]*|&)[<>]/.test(word)) continue
+      }
+      if (!afterDash) {
+        if (word === `--`) {
+          afterDash = true
+          continue
+        }
+        if (/^-[A-Za-z]*c[A-Za-z]*$/.test(word)) hasC = true
+        if (SHELL_VALUE_OPTIONS.has(word) || /^[-+][A-Za-z]*[oO]$/.test(word)) {
+          i++
+          continue
+        }
+        if (word.startsWith(`-`) || word.startsWith(`+`)) continue
+      }
+      return hasC ? word : undefined
+    }
+  }
+  return undefined
+}
+
 /**
  * Judges a Bash command against the cleanup rules in the global CLAUDE.md ("Leave nothing
- * running"): `rm` and `rmdir` take only literal paths, never a critical one, no `find /` and no
- * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`, no
- * command sets `push.default`, and no `git push` names `main` or `master` as its destination,
- * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or
- * with `-C`).
+ * running"): `rm` and `rmdir` take only literal paths, never a critical one, `find … -delete`
+ * requires literal or `${VAR:?}`-guarded non-critical paths (including inside `trap` and
+ * `sh`/`bash`/`zsh -c`), no `find /` and no `ulimit -u`; and against Git Flow: `gh pr merge`
+ * takes `--repo` and never `--admin`, no command sets `push.default`, and no `git push` names
+ * `main` or `master` as its destination, except from a main checkout whose rules allow it (after
+ * a `cd` earlier in the command, or with `-C`).
  * Claude Code stops for approval on critical paths and some substitutions even in bypass mode;
  * a refusal instead tells the agent how to retry. Best effort: it reads the command's words, not
  * what the shell would expand.
  */
 export function bashVerdict(command: string, where: Where = {}): Verdict {
+  return bashVerdictAt(command, where, 0)
+}
+
+function bashVerdictAt(command: string, where: Where, depth: number): Verdict {
   // The directory the next command runs in, followed through each `cd` in the command.
   let cwd = where.cwd ? resolved(where.cwd, {}) : undefined
-  for (const words of commandsOf(command).map(commandProper)) {
+  for (const simple of simpleCommands(command, false)) {
+    const words = commandProper(simple.words)
+    const quotedOffsets = simple.quotedOffsets.slice(simple.words.length - words.length)
     const name = (words[0] ?? ``).replace(/^\\/, ``).split(`/`).pop()
     if (name === `cd`) {
       const target = words.slice(1).find((word) => !word.startsWith(`-`)) ?? `~`
       cwd = resolved(target, { cwd, home: where.home })
+    }
+    if (depth < 3) {
+      const nested = nestedShellCommand(name, words, quotedOffsets)
+      if (nested !== undefined) {
+        const verdict = bashVerdictAt(nested, { cwd, home: where.home }, depth + 1)
+        if (verdict.deny) return verdict
+      }
     }
     if (name === `rm` || name === `rmdir`) {
       const paths = words.slice(1).filter((word) => !word.startsWith(`-`))
@@ -449,6 +628,10 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
             `approval on it even in bypass mode. Delete only what you created. ${LITERAL_PATH}`,
         }
       }
+    }
+    if (name === `find`) {
+      const verdict = findDeleteVerdict(words, { cwd, home: where.home })
+      if (verdict.deny) return verdict
     }
     if (words[0] === `find` && words[1] === `/`) {
       return { deny: `Never \`find /\`: search the directory that can hold the answer.` }
