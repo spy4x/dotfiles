@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=1080,height=1920">
+    <script src="gsap.min.js"></script>
+    <style>
+    @font-face {
+      font-family: Mont;
+      src: url(fonts/Montserrat-Black.otf);
+      font-weight: 900;
+    }
+    @font-face {
+      font-family: Mont;
+      src: url(fonts/Montserrat-SemiBold.otf);
+      font-weight: 600;
+    }
+    html,
+    body {
+      margin: 0;
+      background: transparent;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      font-family: Mont;
+    }
+    .hook {
+      position: absolute;
+      left: 90px;
+      top: 300px;
+      width: 800px;
+      color: #fff;
+      font-weight: 900;
+      font-size: 112px;
+      white-space: nowrap;
+      line-height: 1.22;
+      letter-spacing: -.02em;
+      text-shadow: 0 4px 28px rgba(0,0,0,.45);
+    }
+    .ln {
+      display: block;
+      overflow: hidden;
+      padding: .12em 0 .06em;
+    }
+    .w {
+      display: inline-block;
+      margin-right: .22em;
+    }
+    .key {
+      color: #ffd9b0;
+    }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="2" data-width="1080"
+      data-height="1920">
+      <div id="hook" class="clip hook" data-start="0" data-duration="1.9"
+        data-track-index="1"><span class="ln"><span class="w">SQUAT</span> <span class="w">SÂU</span></span><span class="ln"><span class="w key">KHÔNG</span> <span class="w key">LỘ?</span></span></div>
+    </div>
+    <script>
+    window.__timelines = window.__timelines || {}
+    const tl = gsap.timeline({ paused: true })
+    tl.from(".hook", { scale: 1.08, transformOrigin: "0% 50%", duration: .3, ease: "power3.out" }, 0)
+      .from(".key", { color: "#fff", duration: .12 }, .4).to(
+        ".hook",
+        { opacity: 0, duration: .12 },
+        1.76,
+      )
+    window.__timelines["main"] = tl
+    </script>
+  </body>
+</html>
