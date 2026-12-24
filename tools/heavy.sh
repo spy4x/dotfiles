@@ -3,7 +3,8 @@
 # so parallel sessions in any repository cannot overload the machine:
 #   heavy.sh <command> [args...]  waits for a free slot, then runs the command in it
 #   heavy.sh --slots              prints N
-# N is HEAVY_SLOTS (1 to 999999), else a third of the cores (`nproc`), lowered to one per 4 GiB of
+# N is HEAVY_SLOTS (1 to 999999), else a third of the host's cores (`nproc --all`: every caller
+# counts the same slots, whatever its CPU quota or affinity), lowered to one per 4 GiB of
 # MemAvailable in HEAVY_MEMINFO (default /proc/meminfo), at least 1, recomputed on every poll.
 # A slot is a flock on slot-<k>.lock in HEAVY_LOCK_DIR (default ~/.cache/heavy-slots). The command
 # and its children inherit the lock, so the kernel frees the slot when they all exit, killed or not.
@@ -26,7 +27,7 @@ slots() {
     echo "$HEAVY_SLOTS"
     return
   fi
-  n=$(($(nproc) / 3))
+  n=$(($(nproc --all) / 3))
   [ "$n" -ge 1 ] || n=1
   kb=$(awk '/^MemAvailable:/ { print $2; exit }' "${HEAVY_MEMINFO:-/proc/meminfo}" 2>/dev/null ||
     true)

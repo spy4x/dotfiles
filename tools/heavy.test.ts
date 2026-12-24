@@ -260,23 +260,32 @@ Deno.test(`a huge HEAVY_SLOTS creates lock files only up to the first free slot`
   })
 })
 
-Deno.test(`--slots is a third of the cores, lowered to one per 4 GiB available`, async () => {
+Deno.test(`--slots is a third of the host's cores whatever the caller may use, lowered to one per 4 GiB available`, async () => {
   await withSlots(async ({ root, heavy }) => {
     const meminfo = async (gib: number) => {
       const path = join(root, `meminfo-${gib}`)
       await Deno.writeTextFile(path, `MemTotal: 1 kB\nMemAvailable:   ${gib * GIB_KB} kB\n`)
       return path
     }
+    // Four CPUs allowed to the caller, as under a cgroup quota, on a host of HOST_CORES.
+    const nproc = join(root, `bin`, `nproc`)
+    await Deno.mkdir(join(root, `bin`))
+    await Deno.writeTextFile(
+      nproc,
+      `#!/bin/sh\n[ "$1" = --all ] && echo "$HOST_CORES" || echo 4\n`,
+      { mode: 0o755 },
+    )
+    const PATH = `${join(root, `bin`)}:${Deno.env.get(`PATH`)}`
     const cases: [string, Record<string, string>, string][] = [
-      [`16 cores, 32 GiB`, { OMP_NUM_THREADS: `16`, HEAVY_MEMINFO: await meminfo(32) }, `5`],
-      [`16 cores, 11 GiB`, { OMP_NUM_THREADS: `16`, HEAVY_MEMINFO: await meminfo(11) }, `2`],
-      [`2 cores, 32 GiB`, { OMP_NUM_THREADS: `2`, HEAVY_MEMINFO: await meminfo(32) }, `1`],
-      [`16 cores, 1 GiB`, { OMP_NUM_THREADS: `16`, HEAVY_MEMINFO: await meminfo(1) }, `1`],
-      [`16 cores, no meminfo`, { OMP_NUM_THREADS: `16`, HEAVY_MEMINFO: join(root, `no`) }, `5`],
-      [`HEAVY_SLOTS=3`, { OMP_NUM_THREADS: `16`, HEAVY_SLOTS: `3` }, `3`],
+      [`16 cores, 32 GiB`, { HOST_CORES: `16`, HEAVY_MEMINFO: await meminfo(32) }, `5`],
+      [`16 cores, 11 GiB`, { HOST_CORES: `16`, HEAVY_MEMINFO: await meminfo(11) }, `2`],
+      [`2 cores, 32 GiB`, { HOST_CORES: `2`, HEAVY_MEMINFO: await meminfo(32) }, `1`],
+      [`16 cores, 1 GiB`, { HOST_CORES: `16`, HEAVY_MEMINFO: await meminfo(1) }, `1`],
+      [`16 cores, no meminfo`, { HOST_CORES: `16`, HEAVY_MEMINFO: join(root, `no`) }, `5`],
+      [`HEAVY_SLOTS=3`, { HOST_CORES: `16`, HEAVY_SLOTS: `3` }, `3`],
     ]
     for (const [name, extra, want] of cases) {
-      const r = await heavy([`--slots`], extra)
+      const r = await heavy([`--slots`], { PATH, ...extra })
       assertEquals(r.code, 0, name)
       assertEquals(r.stdout, `${want}\n`, name)
     }
