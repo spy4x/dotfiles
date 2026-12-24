@@ -551,7 +551,7 @@ export function uuidVerdict(path: string, before: string, after: string): Verdic
   return {
     deny: `Never create a version 4 UUID: every id is a version 7 UUID. Use \`uuidV7()\` from ` +
       `\`@spy4x/platform/universal/uuid\`, \`generate\` from \`@std/uuid/v7\` in a repo that ` +
-      `does not import ts-libs, or \`uuidv7()\` in Postgres 18 SQL. A secret token is the ` +
+      `does not import ts-libs, or \`uuidv7()\` in Postgres 18+ SQL. A secret token is the ` +
       `owner's choice: ask before implementing it.`,
   }
 }

@@ -94,7 +94,7 @@ Without one, start a throwaway container for the run, so parallel runs never mee
 ```bash
 N=test-pg-$(date +%s%N) && trap 'docker stop "$N" >/dev/null' EXIT &&
   docker run -d --rm --name "$N" -p 127.0.0.1::5432 --pids-limit=500 --memory=8g \
-    --tmpfs /var/lib/postgresql:size=4g -e POSTGRES_PASSWORD=test postgres:18 \
+    --tmpfs /var/lib/postgresql:size=4g -e POSTGRES_PASSWORD=test postgres:19 \
     -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_wal_size=512MB >/dev/null &&
   P=$(docker port "$N" 5432/tcp | cut -d: -f2) &&
   timeout 60 sh -c "until docker exec $N pg_isready -q -h 127.0.0.1; do sleep 1; done" &&
