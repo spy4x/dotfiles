@@ -10,7 +10,7 @@ check(12 <= dur <= 22, 'duration', round(dur, 2))
 SR = 22050; y = np.frombuffer(ff('-i', reel, '-vn', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-').stdout, np.float32)
 db = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9); med = np.median([db(y[i:i + SR]) for i in range(0, len(y) - SR, SR // 2)])
 check(db(y[:SR // 2]) > med - 9, 'first 0.5 s is not dead air (dB vs median)', round(db(y[:SR // 2]) - med, 1))
-check(edl['drop'] is None or edl['drop'] <= 4, 'drop by 4 s', edl['drop'])
+check(edl['drop'] is not None and edl['drop'] <= 4, 'drop by 4 s', edl['drop'])
 o = ff('-i', reel, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-').stderr.decode(); I = float(re.findall(r'I: +([-\d.]+) LUFS', o)[-1]); pk = float(re.findall(r'Peak: +([-\d.]+)', o)[-1])
 check(-14.5 <= I <= -9.5 and pk <= -1, 'loudness', (I, pk))
 b = np.array(edl['beats']); half = np.sort(np.r_[b, (b[1:] + b[:-1]) / 2]); err = [round(float(min(abs(half - c)) * 1000)) for c in edl['cuts']]

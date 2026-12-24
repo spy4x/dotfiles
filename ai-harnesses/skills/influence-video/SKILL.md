@@ -59,7 +59,7 @@ uv run --with numpy --with scipy python scripts/music.py track.mp3 --len 15.24 -
 ```
 
 `start` lands four beats before the best drop (drop at ~1.9 s). **Reject a track** when `drops` is
-empty, `drop_in_edit > 4 s`, or `beat_jitter_ms > 20`.
+empty, `drop_in_edit` is `null` or `> 4 s`, or `beat_jitter_ms > 20`.
 
 ## 3. Beat plan and montage anatomy
 
