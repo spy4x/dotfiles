@@ -308,7 +308,10 @@ to `~/.claude/mods/harness-rules/` and loaded through `CLAUDE_CODE_PLUGIN_DIRS` 
   `..`, and the session's working directory or one of its parents. Claude Code stops for approval
   on these paths, and on some substitutions (`rm -rf $(…)`), even in bypass mode; the refusal
   instead tells the agent to retry with `find "<literal path>" -delete` or `rm` of a literal path;
-- `find /` and `ulimit -u` are refused, and so is `gh pr merge` with `--admin` or without `--repo`;
+- `find … -delete` without a path, with an unguarded variable or command substitution (requiring
+  `${VAR:?}` or a literal path), or on a critical path is refused, including inside `trap` and
+  `sh`/`bash`/`zsh -c`; `find /` and `ulimit -u` are refused, and so is `gh pr merge` with
+  `--admin` or without `--repo`;
 - a Bash command that names a path inside a `.age` folder is refused, the shell's twin of the
   `Read(//**/.age/**)` deny; Codex and Antigravity get this and the rules above through
   `hooks/guard.ts` ("Codex", "Antigravity");

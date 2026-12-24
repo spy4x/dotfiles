@@ -70,7 +70,7 @@ assumptions. Emulate CI, one check per command (a shell has one `EXIT` trap), an
 in the same command (`/tmp` is tmpfs; a Fresh app fills 150 MB+):
 
 ```bash
-D=$(mktemp -d) && trap 'find "$D" -delete' EXIT && CI=true DENO_DIR=$D <check command>
+D=$(mktemp -d) && trap 'find "${D:?}" -delete' EXIT && CI=true DENO_DIR=$D <check command>
 ```
 
 Never assert a path under `$HOME`; resolve through the tool (`import.meta.resolve`) or injected

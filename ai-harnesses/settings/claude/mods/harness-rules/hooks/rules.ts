@@ -248,6 +248,15 @@ const PREFIXES = [
 /** Prefix flags that take a value: `sudo -u x`, `timeout -s KILL`. */
 const VALUE_FLAGS = [`-u`, `-g`, `-s`, `-k`]
 
+/** Strips trailing `)` and unmatched `}` from a word without stripping the `}` of `${VAR}`. */
+function stripGroupClose(word: string): string {
+  let out = word.replace(/\)+$/, ``)
+  while (out.endsWith(`}`) && out.split(`}`).length > out.split(`{`).length) {
+    out = out.slice(0, -1)
+  }
+  return out
+}
+
 /**
  * Drops what runs before the command proper: prefixes and their flags, a `timeout` duration or
  * another number after a prefix (`nice -n 10`, `xargs -n 1`), `X=1` assignments, and a `(` or `{`
@@ -267,7 +276,7 @@ function commandProper(words: string[]): string[] {
       if (word === `timeout` || /^\d+$/.test(rest[i] ?? ``)) i++
     } else break
   }
-  return rest.slice(i).map((word) => word.replace(/[)}]+$/, ``))
+  return rest.slice(i).map(stripGroupClose)
 }
 
 /** Where a command runs: the session's directory and the home directory, both absolute. */
@@ -413,17 +422,92 @@ function inDirectCheckout(dir: string | undefined, home: string | undefined): bo
 }
 
 /**
+ * Judges a `find … -delete` command: it must name at least one path, every variable inside a path
+ * must be guarded with `${VAR:?}` (no unguarded `$VAR`, `${VAR?}` or command substitution), and
+ * literal paths must not be critical (`/`, top-level, home, `.`, `..`, cwd or its parents).
+ */
+function findDeleteVerdict(words: string[], where: Where): Verdict {
+  let i = 1
+  while (i < words.length) {
+    const word = words[i] ?? ``
+    if (word === `-H` || word === `-L` || word === `-P` || /^-O/.test(word)) i++
+    else if (word === `-D`) i += 2
+    else break
+  }
+  if (words[i] === `--`) i++
+  const paths: string[] = []
+  while (i < words.length) {
+    const word = words[i] ?? ``
+    if (word.startsWith(`-`) || word === `!` || word === `(` || word === `)`) break
+    paths.push(word)
+    i++
+  }
+  if (paths.length === 0) {
+    return {
+      deny: `Never run \`find -delete\` without a path: it deletes from the current directory ` +
+        `(or home after bare \`cd\`). Pass a literal path or guarded \`"\${VAR:?}"\`.`,
+    }
+  }
+  for (const path of paths) {
+    const unguarded = /`|\$\(/.test(path) ||
+      path.replace(/\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}/g, ``).includes(`$`)
+    if (unguarded) {
+      return {
+        deny: `Guard every variable in \`find … -delete\` with \`\${VAR:?}\` (e.g. ` +
+          `\`find "\${D:?}" -delete\`) or pass a literal path: an empty variable runs ` +
+          `\`find -delete\` on the current directory. Never pass command substitutions.`,
+      }
+    }
+    if (!path.includes(`$`)) {
+      const kind = criticalKind(path, where)
+      if (kind !== undefined) {
+        return {
+          deny: `Never \`find ${path} -delete\`: it is ${kind}. Delete only what you created.`,
+        }
+      }
+    }
+  }
+  return ALLOW
+}
+
+/** Inline script passed to `trap` or `sh`/`bash`/`zsh -c`, or undefined when none. */
+function nestedShellCommand(name: string | undefined, words: string[]): string | undefined {
+  if (name === `trap`) {
+    const args = words.slice(1)
+    if (args.includes(`-l`) || args.includes(`-p`)) return undefined
+    const rest = args[0] === `--` ? args.slice(1) : args
+    const action = rest[0]
+    return rest.length >= 2 && action && action !== `-` ? action : undefined
+  }
+  if (name === `bash` || name === `sh` || name === `zsh`) {
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i] ?? ``
+      if (word === `--`) return undefined
+      if (word === `-o` || word === `+o`) i++
+      else if (/^-[A-Za-z]*c[A-Za-z]*$/.test(word)) return words[i + 1]
+      else if (!word.startsWith(`-`) && !word.startsWith(`+`)) return undefined
+    }
+  }
+  return undefined
+}
+
+/**
  * Judges a Bash command against the cleanup rules in the global CLAUDE.md ("Leave nothing
- * running"): `rm` and `rmdir` take only literal paths, never a critical one, no `find /` and no
- * `ulimit -u`; and against Git Flow: `gh pr merge` takes `--repo` and never `--admin`, no
- * command sets `push.default`, and no `git push` names `main` or `master` as its destination,
- * except from a main checkout whose rules allow it (after a `cd` earlier in the command, or
- * with `-C`).
+ * running"): `rm` and `rmdir` take only literal paths, never a critical one, `find … -delete`
+ * requires literal or `${VAR:?}`-guarded non-critical paths (including inside `trap` and
+ * `sh`/`bash`/`zsh -c`), no `find /` and no `ulimit -u`; and against Git Flow: `gh pr merge`
+ * takes `--repo` and never `--admin`, no command sets `push.default`, and no `git push` names
+ * `main` or `master` as its destination, except from a main checkout whose rules allow it (after
+ * a `cd` earlier in the command, or with `-C`).
  * Claude Code stops for approval on critical paths and some substitutions even in bypass mode;
  * a refusal instead tells the agent how to retry. Best effort: it reads the command's words, not
  * what the shell would expand.
  */
 export function bashVerdict(command: string, where: Where = {}): Verdict {
+  return bashVerdictAt(command, where, 0)
+}
+
+function bashVerdictAt(command: string, where: Where, depth: number): Verdict {
   // The directory the next command runs in, followed through each `cd` in the command.
   let cwd = where.cwd ? resolved(where.cwd, {}) : undefined
   for (const words of commandsOf(command).map(commandProper)) {
@@ -431,6 +515,13 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
     if (name === `cd`) {
       const target = words.slice(1).find((word) => !word.startsWith(`-`)) ?? `~`
       cwd = resolved(target, { cwd, home: where.home })
+    }
+    if (depth < 3) {
+      const nested = nestedShellCommand(name, words)
+      if (nested !== undefined) {
+        const verdict = bashVerdictAt(nested, { cwd, home: where.home }, depth + 1)
+        if (verdict.deny) return verdict
+      }
     }
     if (name === `rm` || name === `rmdir`) {
       const paths = words.slice(1).filter((word) => !word.startsWith(`-`))
@@ -449,6 +540,10 @@ export function bashVerdict(command: string, where: Where = {}): Verdict {
             `approval on it even in bypass mode. Delete only what you created. ${LITERAL_PATH}`,
         }
       }
+    }
+    if (name === `find` && words.includes(`-delete`)) {
+      const verdict = findDeleteVerdict(words, { cwd, home: where.home })
+      if (verdict.deny) return verdict
     }
     if (words[0] === `find` && words[1] === `/`) {
       return { deny: `Never \`find /\`: search the directory that can hold the answer.` }

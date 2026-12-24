@@ -51,10 +51,10 @@ next step after all of them answer (`AGENTS.md`, "Session bootstrap").
    or the run is still pending after that wait (a pipeline waiting for approval). Then use the
    repo's own task (read the manifest), then the CI emulation with a throwaway cache that is
    removed afterwards:
-   `D=$(mktemp -d) && trap 'find "$D" -delete' EXIT && CI=true DENO_DIR=$D deno task check`. Report
-   exit codes and the decisive line. `deno fmt --check` and `deno lint` must be clean: when CI does
-   not run them, run them yourself; on changed files only, use the `xargs -0` recipe in the
-   `implementer` agent, never a zsh array, which the harness refuses. A green run on the head
+   `D=$(mktemp -d) && trap 'find "${D:?}" -delete' EXIT && CI=true DENO_DIR=$D deno task check`.
+   Report exit codes and the decisive line. `deno fmt --check` and `deno lint` must be clean: when
+   CI does not run them, run them yourself; on changed files only, use the `xargs -0` recipe in
+   the `implementer` agent, never a zsh array, which the harness refuses. A green run on the head
    commit stands for every check CI runs, so never rerun those locally: run only the mutations
    (step 3) and what CI does not run. Never run Lighthouse locally: CI measures it, and the
    `design-reviewer` checks it by hand.

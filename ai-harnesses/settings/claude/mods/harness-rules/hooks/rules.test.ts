@@ -151,8 +151,40 @@ test(`allows rm of a literal path below the working directory or elsewhere`, () 
   expect(bashVerdict(`rm -rf /home/u/code/worktrees/repo/fi`, WHERE).deny).toBeUndefined()
   expect(bashVerdict(`rm -rf /srv/build`, WHERE).deny).toBeUndefined()
   expect(bashVerdict(`rm -f ~/notes.txt`, WHERE).deny).toBeUndefined()
-  expect(bashVerdict(`find "$D" -delete`, WHERE).deny).toBeUndefined()
+  expect(bashVerdict(`find "\${D:?}" -delete`, WHERE).deny).toBeUndefined()
+  expect(bashVerdict(`find "\${D:?}/sub" -delete`, WHERE).deny).toBeUndefined()
+  expect(bashVerdict(`find /tmp/claude-1000/x -delete`, WHERE).deny).toBeUndefined()
+  expect(bashVerdict(`trap 'find "\${D:?}" -delete' EXIT`, WHERE).deny).toBeUndefined()
   expect(bashVerdict(`echo $HOME && grep -rn rm .`, WHERE).deny).toBeUndefined()
+})
+
+test(`refuses find -delete with missing path, unguarded variable or critical path`, () => {
+  expect(bashVerdict(`find -delete`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find -type f -delete`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find "$D" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`find $D -delete`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`find "\${D:-}" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`find "\${D?}" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`find "$(mktemp -d)" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`find . -delete`, WHERE).deny).toContain(`the working directory`)
+  expect(bashVerdict(`find ~ -delete`, WHERE).deny).toContain(`home`)
+  expect(bashVerdict(`find /home/u -delete`, WHERE).deny).toContain(`home`)
+  expect(bashVerdict(`find /tmp -delete`, WHERE).deny).toContain(`top-level`)
+  expect(bashVerdict(`find .. -delete`, WHERE).deny).toContain(`parent`)
+})
+
+test(`refuses unsafe cleanup inside trap and inline shell -c commands`, () => {
+  expect(bashVerdict(`trap 'find "$D" -delete' EXIT`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`trap 'find -delete' EXIT`, WHERE).deny).toContain(`without a path`)
+  expect(
+    bashVerdict(
+      `bash -c "set -e; D=$(mktemp -d); trap 'find $D -delete' EXIT; cd $D"`,
+      WHERE,
+    ).deny,
+  ).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`sh -ec 'rm -rf "$D"'`, WHERE).deny).toContain(`variable`)
+  expect(bashVerdict(`bash -ce 'find "$D" -delete'`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`bash -c 'echo ok && find /tmp/x -delete'`, WHERE).deny).toBeUndefined()
 })
 
 test(`reads ; and && inside quotes as text, not as a new command`, () => {

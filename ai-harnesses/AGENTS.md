@@ -302,12 +302,12 @@ clean up in a `trap`, not a trailing line. The orphan sweep before you report do
 processes, the process cap, CPU load, containers, browsers and cloud servers: the
 `leave-nothing-running` skill.
 
-Never give `rm` or `rmdir` a variable or a command substitution (`"$D"`, `"$(mktemp -d)"`),
-recursive or not, guarded or not: an empty one deletes from `/`. Never give it `/`, a top-level
-directory, home, `.`, `..`, or the working directory or one of its parents: the harness stops for
-approval on these, and on some substitutions, even in bypass mode, which stalls unattended work.
-Delete with `find "$D" -delete` (it removes the directory too), or `rm -rf` a literal path. Never
-`find /`; search the directory that can hold the answer.
+Never give `rm` or `rmdir` a variable, command substitution (`"$D"`, `"$(mktemp -d)"`), `/`, a
+top-level dir, home, `.`, `..`, cwd or its parents: an empty var deletes wrong paths, and Claude
+stops even in bypass mode. Delete with `find "${D:?}" -delete` or `rm -rf` a literal path. Before
+any cleanup, `trap` or script using path vars, verify each holds the expected non-empty path
+(guard `${VAR:?}`, quote `"$VAR"`, never double-quote `bash -c` over `$VAR` or run bare
+`find -delete`). Never `find /`.
 
 **Delete only what you created.** Keep scratch files in your own `mktemp -d` folder, record the
 path it prints, and delete only paths you created, by that exact literal name (shell variables do
