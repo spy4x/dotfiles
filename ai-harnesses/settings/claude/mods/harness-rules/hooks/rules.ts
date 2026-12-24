@@ -421,12 +421,49 @@ function inDirectCheckout(dir: string | undefined, home: string | undefined): bo
   })
 }
 
+/** `find` primaries whose next token is a value, not an action (so `-name -delete` is no delete). */
+const FIND_VALUE_PRIMARIES = new Set([
+  `-name`,
+  `-iname`,
+  `-path`,
+  `-ipath`,
+  `-wholename`,
+  `-iwholename`,
+  `-regex`,
+  `-iregex`,
+  `-lname`,
+  `-ilname`,
+  `-samefile`,
+  `-printf`,
+  `-fprintf`,
+  `-fprint`,
+  `-fls`,
+])
+
+/** Drops shell redirection tokens (`>/dev/null`, `2>&1`, `> f`) and strips glued redirection tails. */
+function withoutRedirections(words: string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] ?? ``
+    if (/^(?:[0-9]*|&)(?:>>?|<<?|<&|>&|<>)$/.test(word)) {
+      i++
+      continue
+    }
+    if (/^(?:[0-9]*|&)[<>]/.test(word)) continue
+    const clean = word.replace(/[<>].*$/, ``)
+    if (clean) out.push(clean)
+  }
+  return out
+}
+
 /**
- * Judges a `find … -delete` command: it must name at least one path, every variable inside a path
- * must be guarded with `${VAR:?}` (no unguarded `$VAR`, `${VAR?}` or command substitution), and
- * literal paths must not be critical (`/`, top-level, home, `.`, `..`, cwd or its parents).
+ * Judges a `find` command when it carries the `-delete` action: it must name at least one path,
+ * every variable inside a path must be guarded with `${VAR:?}` (no unguarded `$VAR`, `${VAR?}` or
+ * command substitution), and literal paths must not be critical (`/`, top-level, home, `.`, `..`,
+ * cwd or its parents).
  */
-function findDeleteVerdict(words: string[], where: Where): Verdict {
+function findDeleteVerdict(rawWords: string[], where: Where): Verdict {
+  const words = withoutRedirections(rawWords)
   let i = 1
   while (i < words.length) {
     const word = words[i] ?? ``
@@ -438,10 +475,22 @@ function findDeleteVerdict(words: string[], where: Where): Verdict {
   const paths: string[] = []
   while (i < words.length) {
     const word = words[i] ?? ``
-    if (word.startsWith(`-`) || word === `!` || word === `(` || word === `)`) break
+    const unescaped = word.replace(/^\\/, ``)
+    if (word.startsWith(`-`) || unescaped === `!` || unescaped === `(` || unescaped === `)`) break
     paths.push(word)
     i++
   }
+  let hasDelete = false
+  for (let j = i; j < words.length; j++) {
+    const token = words[j] ?? ``
+    if (FIND_VALUE_PRIMARIES.has(token)) {
+      j++
+    } else if (token === `-delete`) {
+      hasDelete = true
+      break
+    }
+  }
+  if (!hasDelete) return ALLOW
   if (paths.length === 0) {
     return {
       deny: `Never run \`find -delete\` without a path: it deletes from the current directory ` +
@@ -480,12 +529,14 @@ function nestedShellCommand(name: string | undefined, words: string[]): string |
     return rest.length >= 2 && action && action !== `-` ? action : undefined
   }
   if (name === `bash` || name === `sh` || name === `zsh`) {
-    for (let i = 1; i < words.length; i++) {
-      const word = words[i] ?? ``
-      if (word === `--`) return undefined
+    const clean = withoutRedirections(words)
+    let hasC = false
+    for (let i = 1; i < clean.length; i++) {
+      const word = clean[i] ?? ``
+      if (word === `--`) return hasC ? clean[i + 1] : undefined
       if (word === `-o` || word === `+o`) i++
-      else if (/^-[A-Za-z]*c[A-Za-z]*$/.test(word)) return words[i + 1]
-      else if (!word.startsWith(`-`) && !word.startsWith(`+`)) return undefined
+      else if (/^-[A-Za-z]*c[A-Za-z]*$/.test(word)) hasC = true
+      else if (!word.startsWith(`-`) && !word.startsWith(`+`)) return hasC ? word : undefined
     }
   }
   return undefined
@@ -541,7 +592,7 @@ function bashVerdictAt(command: string, where: Where, depth: number): Verdict {
         }
       }
     }
-    if (name === `find` && words.includes(`-delete`)) {
+    if (name === `find`) {
       const verdict = findDeleteVerdict(words, { cwd, home: where.home })
       if (verdict.deny) return verdict
     }

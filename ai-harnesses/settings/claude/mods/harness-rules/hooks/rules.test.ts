@@ -161,6 +161,9 @@ test(`allows rm of a literal path below the working directory or elsewhere`, () 
 test(`refuses find -delete with missing path, unguarded variable or critical path`, () => {
   expect(bashVerdict(`find -delete`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`find -type f -delete`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find \\( -type f \\) -delete`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find -delete>/dev/null`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find 2>/dev/null -delete`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`find "$D" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
   expect(bashVerdict(`find $D -delete`, WHERE).deny).toContain(`\${VAR:?}`)
   expect(bashVerdict(`find "\${D:-}" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
@@ -171,6 +174,7 @@ test(`refuses find -delete with missing path, unguarded variable or critical pat
   expect(bashVerdict(`find /home/u -delete`, WHERE).deny).toContain(`home`)
   expect(bashVerdict(`find /tmp -delete`, WHERE).deny).toContain(`top-level`)
   expect(bashVerdict(`find .. -delete`, WHERE).deny).toContain(`parent`)
+  expect(bashVerdict(`find . -name "-delete" -print`, WHERE).deny).toBeUndefined()
 })
 
 test(`refuses unsafe cleanup inside trap and inline shell -c commands`, () => {
@@ -184,6 +188,8 @@ test(`refuses unsafe cleanup inside trap and inline shell -c commands`, () => {
   ).toContain(`\${VAR:?}`)
   expect(bashVerdict(`sh -ec 'rm -rf "$D"'`, WHERE).deny).toContain(`variable`)
   expect(bashVerdict(`bash -ce 'find "$D" -delete'`, WHERE).deny).toContain(`\${VAR:?}`)
+  expect(bashVerdict(`bash -c -- 'find -delete'`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`bash -c -e 'find -delete'`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`bash -c 'echo ok && find /tmp/x -delete'`, WHERE).deny).toBeUndefined()
 })
 
