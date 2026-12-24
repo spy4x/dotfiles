@@ -211,6 +211,11 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
       // A comment runs to the end of its line, and its text is no command or heredoc.
       const newline = command.indexOf(`\n`, i)
       i = (newline === -1 ? command.length : newline) - 1
+    } else if (
+      char === `&` &&
+      ((word !== undefined && (word.endsWith(`>`) || word.endsWith(`<`))) || next === `>`)
+    ) {
+      word = (word ?? ``) + char
     } else if (/[;&|\n]/.test(char)) {
       endCommand()
       before += char
@@ -519,6 +524,9 @@ function findDeleteVerdict(rawWords: string[], where: Where): Verdict {
   return ALLOW
 }
 
+/** `sh`/`bash`/`zsh` options that take the next token as their value. */
+const SHELL_VALUE_OPTIONS = new Set([`-o`, `+o`, `-O`, `+O`, `--rcfile`, `--init-file`])
+
 /** Inline script passed to `trap` or `sh`/`bash`/`zsh -c`, or undefined when none. */
 function nestedShellCommand(name: string | undefined, words: string[]): string | undefined {
   if (name === `trap`) {
@@ -529,12 +537,16 @@ function nestedShellCommand(name: string | undefined, words: string[]): string |
     return rest.length >= 2 && action && action !== `-` ? action : undefined
   }
   if (name === `bash` || name === `sh` || name === `zsh`) {
-    const clean = withoutRedirections(words)
     let hasC = false
-    for (let i = 1; i < clean.length; i++) {
-      const word = clean[i] ?? ``
-      if (word === `--`) return hasC ? clean[i + 1] : undefined
-      if (word === `-o` || word === `+o`) i++
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i] ?? ``
+      if (/^(?:[0-9]*|&)(?:>>?|<<?|<&|>&|<>)$/.test(word)) {
+        i++
+        continue
+      }
+      if (/^(?:[0-9]*|&)[<>]/.test(word)) continue
+      if (word === `--`) return hasC ? words[i + 1] : undefined
+      if (SHELL_VALUE_OPTIONS.has(word)) i++
       else if (/^-[A-Za-z]*c[A-Za-z]*$/.test(word)) hasC = true
       else if (!word.startsWith(`-`) && !word.startsWith(`+`)) return hasC ? word : undefined
     }

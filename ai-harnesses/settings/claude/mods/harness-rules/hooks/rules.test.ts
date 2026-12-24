@@ -164,6 +164,7 @@ test(`refuses find -delete with missing path, unguarded variable or critical pat
   expect(bashVerdict(`find \\( -type f \\) -delete`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`find -delete>/dev/null`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`find 2>/dev/null -delete`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`find 2>&1 -delete`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`find "$D" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
   expect(bashVerdict(`find $D -delete`, WHERE).deny).toContain(`\${VAR:?}`)
   expect(bashVerdict(`find "\${D:-}" -delete`, WHERE).deny).toContain(`\${VAR:?}`)
@@ -190,6 +191,10 @@ test(`refuses unsafe cleanup inside trap and inline shell -c commands`, () => {
   expect(bashVerdict(`bash -ce 'find "$D" -delete'`, WHERE).deny).toContain(`\${VAR:?}`)
   expect(bashVerdict(`bash -c -- 'find -delete'`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`bash -c -e 'find -delete'`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`bash -O nullglob -c 'find -delete'`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`bash >/dev/null -c 'find -delete'`, WHERE).deny).toContain(`without a path`)
+  expect(bashVerdict(`bash -c 'echo ok >/dev/null; find -delete'`, WHERE).deny)
+    .toContain(`without a path`)
   expect(bashVerdict(`bash -c 'echo ok && find /tmp/x -delete'`, WHERE).deny).toBeUndefined()
 })
 
