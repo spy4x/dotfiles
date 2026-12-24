@@ -95,8 +95,8 @@ interface Heredoc {
 /** A simple command: its words, the heredocs it reads, and the separators before it. */
 interface Simple {
   readonly words: string[]
-  /** Whether each word in `words` contained quotes (so it is never a shell redirection token). */
-  readonly quotedWords: boolean[]
+  /** Offset of the first quote in each word, or undefined when the word has no quotes. */
+  readonly quotedOffsets: (number | undefined)[]
   readonly heredocs: Heredoc[]
   /** The `;`, `&`, `|` and newline characters between the command before it and this one. */
   readonly before: string
@@ -125,7 +125,7 @@ const HEREDOC_START =
 function simpleCommands(command: string, shell: boolean): Simple[] {
   const commands: Simple[] = []
   let words: string[] = []
-  let quotedWords: boolean[] = []
+  let quotedOffsets: (number | undefined)[] = []
   let heredocs: Heredoc[] = []
   // Heredocs opened on the current line, whose bodies start after it.
   let pending: { doc: Heredoc; delimiter: string; tabs: boolean }[] = []
@@ -138,7 +138,7 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
   const endWord = () => {
     if (word !== undefined) {
       words.push(word)
-      quotedWords.push(quotedAt !== undefined)
+      quotedOffsets.push(quotedAt)
       const slash = word.indexOf(`/`)
       // The `/` ending the prefix counts: zsh expands `~'/b.md'`, bash does not.
       const end = slash === -1 ? word.length : slash
@@ -152,11 +152,11 @@ function simpleCommands(command: string, shell: boolean): Simple[] {
   const endCommand = () => {
     endWord()
     if (words.length > 0 || heredocs.length > 0) {
-      commands.push({ words, quotedWords, heredocs, before, quotedTilde })
+      commands.push({ words, quotedOffsets, heredocs, before, quotedTilde })
       before = ``
     }
     words = []
-    quotedWords = []
+    quotedOffsets = []
     heredocs = []
     quotedTilde = new Set()
   }
@@ -536,7 +536,7 @@ const SHELL_VALUE_OPTIONS = new Set([`-o`, `+o`, `-O`, `+O`, `--rcfile`, `--init
 function nestedShellCommand(
   name: string | undefined,
   words: string[],
-  quoted: boolean[],
+  quotedOffsets: (number | undefined)[],
 ): string | undefined {
   if (name === `trap`) {
     const args = words.slice(1)
@@ -550,7 +550,9 @@ function nestedShellCommand(
     let afterDash = false
     for (let i = 1; i < words.length; i++) {
       const word = words[i] ?? ``
-      if (!quoted[i]) {
+      const q = quotedOffsets[i]
+      const op = word.search(/[<>]/)
+      if (op !== -1 && (q === undefined || op < q)) {
         if (/^(?:[0-9]*|&)(?:>>?|<<?|<&|>&|<>)$/.test(word)) {
           i++
           continue
@@ -596,14 +598,14 @@ function bashVerdictAt(command: string, where: Where, depth: number): Verdict {
   let cwd = where.cwd ? resolved(where.cwd, {}) : undefined
   for (const simple of simpleCommands(command, false)) {
     const words = commandProper(simple.words)
-    const quoted = simple.quotedWords.slice(simple.words.length - words.length)
+    const quotedOffsets = simple.quotedOffsets.slice(simple.words.length - words.length)
     const name = (words[0] ?? ``).replace(/^\\/, ``).split(`/`).pop()
     if (name === `cd`) {
       const target = words.slice(1).find((word) => !word.startsWith(`-`)) ?? `~`
       cwd = resolved(target, { cwd, home: where.home })
     }
     if (depth < 3) {
-      const nested = nestedShellCommand(name, words, quoted)
+      const nested = nestedShellCommand(name, words, quotedOffsets)
       if (nested !== undefined) {
         const verdict = bashVerdictAt(nested, { cwd, home: where.home }, depth + 1)
         if (verdict.deny) return verdict

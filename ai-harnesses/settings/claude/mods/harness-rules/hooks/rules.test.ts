@@ -198,6 +198,8 @@ test(`refuses unsafe cleanup inside trap and inline shell -c commands`, () => {
     .toContain(`without a path`)
   expect(bashVerdict(`bash -c '2>/dev/null; find -delete'`, WHERE).deny)
     .toContain(`without a path`)
+  expect(bashVerdict(`bash -c 2>"/dev/null" 'find -delete'`, WHERE).deny)
+    .toContain(`without a path`)
   expect(bashVerdict(`bash >/dev/null -c 'find -delete'`, WHERE).deny).toContain(`without a path`)
   expect(bashVerdict(`bash -c 'echo ok >/dev/null; find -delete'`, WHERE).deny)
     .toContain(`without a path`)
