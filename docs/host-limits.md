@@ -61,6 +61,24 @@ sudo cp system/etc/sysctl.d/90-pipe-user-pages.conf /etc/sysctl.d/90-pipe-user-p
 sudo sysctl --system
 ```
 
+**Quiet pasta denials.** Rootless Podman's network helper, `pasta`, triggers two SELinux denials
+that change nothing, and SETroubleshoot popped a desktop alert for each, about 70 a day
+(2026-12-17). First, `tools/heavy.sh` holds its slot lock on a file descriptor that every child
+inherits, so pasta, started by Podman inside a heavy check, gets it too and is denied its use; the
+lock still works, because Podman and the test keep the descriptor. Second, pasta reads
+`/proc/<pid>/net` of a container started with `--security-opt label=disable` and is denied; the
+container's network still works. `system/selinux/local_pasta_quiet.te` adds `dontaudit` rules for
+exactly these two: access stays denied, only the report goes.
+
+```bash
+D=$(mktemp -d)
+checkmodule -M -m -o $D/local_pasta_quiet.mod system/selinux/local_pasta_quiet.te
+semodule_package -o $D/local_pasta_quiet.pp -m $D/local_pasta_quiet.mod
+sudo semodule -i $D/local_pasta_quiet.pp
+find $D -delete
+sudo semodule -l | grep local_pasta_quiet
+```
+
 **Docker MTU behind the VPN.** Every packet this machine sends to the internet, forwarded
 container traffic included, leaves through the `wg2` WireGuard tunnel, whose MTU is 1420.
 Docker's networks default to 1500, so a container's large TLS packets do not fit the tunnel and
