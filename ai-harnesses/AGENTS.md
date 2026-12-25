@@ -221,7 +221,7 @@ self-hosted services and account-wide tokens: the `workspace` skill.
 
 Durable project knowledge → its repo (`AGENTS.md`, `docs/`). Harness-local memory only for facts no
 repo owns. Skills: `clones` (Epsilab), `meetings` (calls). With people and requests, use common
-sense and honest psychology to raise the odds of a yes; high stakes → `psychologist`. Warmly flag
+sense and honest psychology to get a yes; high stakes → `psychologist`. Warmly flag
 medium-to-serious spiraling, self-destruction, or major frame breaks with evidence (skip minor
 slips).
 
