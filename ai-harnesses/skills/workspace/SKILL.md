@@ -52,15 +52,17 @@ Open-source self-hosted tools, each a stack in the rostok catalog:
 
 - `zond`: health checks for services behind the SSO proxy. Deployed in `homelab`.
 - `oko`: one page for every service, with its Gatus uptime. Deployed in `homelab`.
-- `caldav-mcp`: MCP server for a CalDAV server; registered in no harness
-  (`ai-harnesses/mcp.jsonc`); add it there when a task needs my calendar or tasks. Deployed in
-  `homelab`.
+- `caldav-mcp`: CalDAV server adapter for events and tasks. Deployed in `homelab`.
 - `caldav-tasks-web`: web companion to Tasks.org for a CalDAV server.
 - `mig`: meeting scheduler.
 
 Not listed: personal side projects.
 
 ## Services
+
+Local shell commands come from `clis`. Their launchers live in `~/.config/clis/config.json`.
+Use `email` for mail, `calendar` for events, `tasks` for to-dos and `telegram` for chats.
+Keep these tools out of harness MCP lists so unrelated sessions skip their schemas.
 
 `~/sync/code/homelab/llms.txt` lists every homelab service: its server, URL, what it does, and
 whether agents may use it. Read it before you use or add a service. `rostok llms` generates it from
