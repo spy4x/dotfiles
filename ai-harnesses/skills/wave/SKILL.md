@@ -145,7 +145,8 @@ full, including the reviewer loop in the `git-flow` skill; this skill adds what 
 - A lane's PR number is the one its implementer's report gives. A merge loop runs `pr-is-mine.sh`
   (the `git-flow` skill, "Merge") for each PR before it starts.
   `~/sync/code/dotfiles/tools/merge-on-green.sh <owner/repo>:<n>:<worktree> ...` is such a loop: it
-  also waits for CI on each PR, merges it and deletes its branch.
+  also waits for CI on each PR, going on while GitHub refuses the merge for pending required
+  checks, merges it and deletes its branch. It reports a merge conflict without waiting for CI.
 - A loop over several PRs or processes meets zsh's word splitting: the `implementer` agent,
   "Shell pitfalls".
 - Wait with a background command or `Monitor`, each under a deadline, never a foreground

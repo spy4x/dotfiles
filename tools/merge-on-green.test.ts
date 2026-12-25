@@ -57,9 +57,24 @@ interface Pr {
   deleteFails?: boolean
   /** The result of each pr-is-mine.sh run, in order; runs past the list pass. */
   mine?: (`pass` | `fail`)[]
+  /** GitHub's `mergeable` until conflictAfter; null, still being computed, unless set. */
+  mergeable?: boolean
+  /** The PR has a merge conflict once its head's status was read this many times. */
+  conflictAfter?: number
+  /** The PR's head is another commit once the first head's status was read this many times. */
+  movesAfter?: number
+  /** What gh prints for each refused merge call, in order; the call after them merges. */
+  refusals?: string[]
 }
 
 const sha = (n: number) => String(n).repeat(40).slice(0, 40)
+
+const MOVED = `b`.repeat(40)
+
+/** The fake serves a PR by how often its head's status was read; reads past this one repeat it. */
+const LAST_PULL = 4
+
+const PENDING_CHECK = `gh: Required status check "ci/woodpecker/pr/ci" is pending. (HTTP 405)`
 
 /**
  * Runs merge-on-green.sh, copied with the real ci-wait.sh and a fake pr-is-mine.sh into a temp
@@ -82,11 +97,17 @@ async function run(
     Deno.writeTextFile(join(api, path.replaceAll(`/`, `_`)), JSON.stringify(body))
   for (const p of prs) {
     const head = sha(p.number)
-    await put(`repos/o/r/pulls/${p.number}`, {
-      title: p.title ?? `feat: ${p.number}`,
-      head: { sha: head, ref: `feat/x-${p.number}` },
-      base: { ref: `main` },
-    })
+    for (let reads = 0; reads <= LAST_PULL; reads++) {
+      await put(`repos/o/r/pulls/${p.number}.${reads}`, {
+        title: p.title ?? `feat: ${p.number}`,
+        head: {
+          sha: reads >= (p.movesAfter ?? Infinity) ? MOVED : head,
+          ref: `feat/x-${p.number}`,
+        },
+        base: { ref: `main` },
+        mergeable: reads >= (p.conflictAfter ?? Infinity) ? false : p.mergeable ?? null,
+      })
+    }
     for (const [i, poll] of p.polls.entries()) {
       await put(`repos/o/r/commits/${head}/status.${i}`, poll)
     }
@@ -105,7 +126,11 @@ async function run(
         `gh: Server Error (HTTP 502)`,
       )
     }
-    await put(`repos/o/r/pulls/${p.number}/merge`, { merged: true })
+    const refusals = p.refusals ?? []
+    for (const [i, message] of refusals.entries()) {
+      await Deno.writeTextFile(join(api, `repos_o_r_pulls_${p.number}_merge.${i}.fail`), message)
+    }
+    await put(`repos/o/r/pulls/${p.number}/merge.${refusals.length}`, { merged: true })
     if (!p.deleteFails) await put(`repos/o/r/git/refs/heads/feat/x-${p.number}`, {})
     await Deno.writeTextFile(join(dir, `mine.${p.number}`), (p.mine ?? []).join(`\n`) + `\n`)
   }
@@ -125,6 +150,13 @@ async function run(
       `  sha=\${ep#repos/o/r/commits/}; sha=\${sha%%/*}\n` +
       `  n=$(cat "${dir}/$sha.n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/$sha.n"\n` +
       `  last=$(cat "${api}/$sha.polls"); [ "$n" -le "$last" ] || n=$last\n` +
+      `  f="$f.$n" ;;\n` +
+      `repos/o/r/pulls/*/merge)\n` +
+      `  n=$(cat "$f.n" 2>/dev/null || echo 0); echo $((n + 1)) >"$f.n"\n` +
+      `  f="$f.$n" ;;\n` +
+      `repos/o/r/pulls/*)\n` +
+      `  n=$(cat "${dir}/$(printf "%040d" 0 | tr 0 "\${ep##*/}").n" 2>/dev/null || echo 0)\n` +
+      `  [ "$n" -le ${LAST_PULL} ] || n=${LAST_PULL}\n` +
       `  f="$f.$n" ;;\n` +
       `esac\n` +
       `[ -f "$f.fail" ] && { cat "$f.fail" >&2; exit 1; }\n` +
@@ -320,6 +352,118 @@ Deno.test(`goes on to merge the next PR after a red one`, async () => {
   assertEquals(r.stdout, `red o/r#5 ${URL_RED}\nmerged o/r#6 ${sha(6)}\n`)
   assertEquals(puts(r.gh).length, 1)
   assertStringIncludes(puts(r.gh)[0], `pulls/6/merge`)
+})
+
+Deno.test(`waits for the new run and merges when required checks are still pending at the merge`, async () => {
+  const r = await run([{
+    number: 5,
+    // The read that looks for CI and the first poll see the previous run's green status.
+    polls: [one(`success`), one(`success`), one(`pending`), one(`success`)],
+    refusals: [PENDING_CHECK],
+  }], { env: { MERGE_ON_GREEN_DEADLINE: `60` } })
+  assertEquals(r.stdout, `merged o/r#5 ${sha(5)}\n`, r.stderr)
+  assertEquals(r.code, 0)
+  assertEquals(statusReads(r.gh, 5), 4)
+  assertEquals(puts(r.gh).length, 2)
+  assertEquals(r.mine.length, 3, `pr-is-mine runs once at the start and before each merge call`)
+})
+
+Deno.test(`waits on each way GitHub says that required checks are pending`, async () => {
+  for (
+    const message of [
+      `Required status check "ci" is expected.`,
+      `2 of 2 required status checks are expected.`,
+      `2 of 3 required status checks have not succeeded: 1 expected.`,
+      `Repository rule violations found\n\nRequired status check "ci" is expected.\n\n`,
+    ]
+  ) {
+    const r = await run([{
+      number: 5,
+      polls: [one(`success`)],
+      refusals: [`gh: ${message} (HTTP 405)`],
+    }], { env: { MERGE_ON_GREEN_DEADLINE: `60` } })
+    assertEquals(r.stdout, `merged o/r#5 ${sha(5)}\n`, message)
+  }
+})
+
+Deno.test(`stops at the deadline while GitHub keeps refusing for pending checks`, async () => {
+  const r = await run([
+    { number: 5, polls: [one(`success`)], refusals: [PENDING_CHECK] },
+    { number: 6, polls: [one(`success`)] },
+  ], { env: { MERGE_ON_GREEN_INTERVAL: `1`, MERGE_ON_GREEN_DEADLINE: `0` } })
+  assertEquals(r.code, 1, r.stderr)
+  assertEquals(
+    r.stdout,
+    `pending o/r#5: CI still pending at the deadline\npending o/r#6: deadline reached\n`,
+  )
+  assertEquals(puts(r.gh).length, 1)
+})
+
+Deno.test(`runs pr-is-mine again before a second merge call and stops when it refuses`, async () => {
+  const r = await run([{
+    number: 5,
+    polls: [one(`success`)],
+    refusals: [PENDING_CHECK],
+    mine: [`pass`, `pass`, `fail`],
+  }], { env: { MERGE_ON_GREEN_DEADLINE: `60` } })
+  assertEquals(r.stdout, `skipped o/r#5: pr-is-mine: PR #5 is not this lane's own.\n`)
+  assertEquals(puts(r.gh).length, 1)
+})
+
+Deno.test(`stops with GitHub's reason when a merge is refused for anything but pending checks`, async () => {
+  for (
+    const message of [
+      `gh: Pull Request is not mergeable (HTTP 405)`,
+      `gh: Squash merges are not allowed on this repository. (HTTP 405)`,
+      `gh: Required status check "pending" is failing. (HTTP 405)`,
+      `gh: Waiting on code owner review from a.\n\nRequired status check "ci" is expected. (HTTP 405)`,
+      `gh: Head branch was modified. Review and try the merge again. (HTTP 409)`,
+    ]
+  ) {
+    const r = await run([{ number: 5, polls: [one(`success`)], refusals: [message] }], {
+      env: { MERGE_ON_GREEN_DEADLINE: `60` },
+    })
+    assertEquals(r.code, 1, r.stderr)
+    assertEquals(r.stdout, `skipped o/r#5: the merge failed: ${message}\n`)
+    assertEquals(puts(r.gh).length, 1, message)
+  }
+})
+
+Deno.test(`reports a merge conflict before CI finishes`, async () => {
+  const conflict = `skipped o/r#5: merge conflict with main\n`
+  const atStart = await run([{ number: 5, polls: [one(`pending`)], conflictAfter: 0 }], {
+    env: { MERGE_ON_GREEN_DEADLINE: `60` },
+  })
+  assertEquals(atStart.stdout, conflict, atStart.stderr)
+  assertEquals(atStart.code, 1)
+
+  // One read looks for CI and one is the first poll, so the conflict appears during the wait.
+  const later = await run([{
+    number: 5,
+    polls: [one(`pending`)],
+    mergeable: true,
+    conflictAfter: 2,
+  }], { env: { MERGE_ON_GREEN_DEADLINE: `60` } })
+  assertEquals(later.stdout, conflict, later.stderr)
+  assertEquals(statusReads(later.gh, 5), 2)
+})
+
+Deno.test(`keeps waiting while GitHub has not computed whether the PR merges`, async () => {
+  const r = await run([{
+    number: 5,
+    polls: [one(`pending`), one(`pending`), one(`pending`), one(`success`)],
+  }], { env: { MERGE_ON_GREEN_DEADLINE: `60` } })
+  assertEquals(r.stdout, `merged o/r#5 ${sha(5)}\n`, r.stderr)
+  assertEquals(statusReads(r.gh, 5), 4)
+})
+
+Deno.test(`stops when the head moves during the wait`, async () => {
+  const r = await run([{ number: 5, polls: [one(`pending`)], movesAfter: 2 }], {
+    env: { MERGE_ON_GREEN_DEADLINE: `60` },
+  })
+  assertEquals(r.code, 1, r.stderr)
+  assertEquals(r.stdout, `skipped o/r#5: the head moved from ${sha(5)} to ${MOVED}\n`)
+  assertEquals(puts(r.gh), [])
 })
 
 Deno.test(`counts a PR as merged when its branch delete fails, and says so`, async () => {

@@ -2,8 +2,11 @@
 # Merges a wave's pull requests once their CI is green, one after another, and prints one line
 # per PR: `merged <repo>#<n> <head>`, `red <repo>#<n> <pipeline URLs>`, `pending <repo>#<n>: ...`
 # or `skipped <repo>#<n>: <reason>` (spy4x/dotfiles#449). For each PR it refuses a `[WIP]` title,
-# runs the sibling pr-is-mine.sh, waits with the sibling ci-wait.sh, runs pr-is-mine.sh again on
+# runs the sibling pr-is-mine.sh, polls CI with the sibling ci-wait.sh, runs pr-is-mine.sh again on
 # the finished head, merges over REST at that head and deletes the branch.
+# Right after `[WIP]` leaves the title the head still carries the previous run's green status, so
+# GitHub may refuse the merge because required checks are pending: the script then goes on polling.
+# Any other refusal, a merge conflict or a moved head skips the PR at once.
 # A head with no statuses, no check runs, no CI config and an unprotected base branch is a
 # repository without CI, so it counts as green instead of waiting for a report that never comes.
 # REST only (`gh api`): GraphQL's hourly budget runs out during waves (spy4x/dotfiles#447).
@@ -57,6 +60,17 @@ no_ci() {
   echo "no statuses, no check runs, no CI config and $base is unprotected"
 }
 
+# Whether GitHub refused a merge only because required checks have not finished. The whole message
+# must say so: a failing check or a second reason beside the pending one is a real refusal.
+checks_pending() {
+  local unfinished='(expected|pending|queued|in progress)'
+  local re='^gh: (Repository rule violations found[[:space:]]+)?'
+  re+="(Required status check \"[^\"]*\" is $unfinished"
+  re+="|[0-9]+ of [0-9]+ required status checks (are|have not succeeded: [0-9]+) $unfinished)"
+  re+='\.[[:space:]]+\(HTTP 405\)$'
+  [[ $1 =~ $re ]]
+}
+
 start=$SECONDS
 expired=
 merged=0
@@ -78,11 +92,11 @@ for arg; do
   fi
 
   if ! fields=$(api "repos/$repo/pulls/$number" \
-    --jq '[.title, .head.sha, .head.ref, .base.ref] | @tsv'); then
+    --jq '[.title, .head.sha, .head.ref, .base.ref, (.mergeable | tostring)] | @tsv'); then
     echo "skipped $pr: cannot read the PR."
     continue
   fi
-  IFS=$'\t' read -r title sha ref base <<<"$fields"
+  IFS=$'\t' read -r title sha ref base mergeable <<<"$fields"
   if [[ $title == "[WIP]"* ]]; then
     echo "skipped $pr: the title still has [WIP]"
     continue
@@ -96,42 +110,64 @@ for arg; do
     echo "skipped $pr: cannot tell whether $repo has CI."
     continue
   fi
-  if [ -z "$reason" ]; then
-    remaining=$((deadline - (SECONDS - start)))
+  while :; do
+    # null means that GitHub is still computing it.
+    if [ "$mergeable" = false ]; then
+      echo "skipped $pr: merge conflict with $base"
+      continue 2
+    fi
     code=0
-    out=$(CI_WAIT_DEADLINE=$((remaining > 0 ? remaining : 0)) CI_WAIT_INTERVAL=$interval \
-      "$here/ci-wait.sh" "$repo" "$number" 2>&1) || code=$?
+    if [ -z "$reason" ]; then
+      # A deadline shorter than the interval makes ci-wait.sh poll once.
+      out=$(CI_WAIT_DEADLINE=0 CI_WAIT_INTERVAL=1 "$here/ci-wait.sh" "$repo" "$number" 2>&1) ||
+        code=$?
+    fi
     case $code in
-    0) sha=$(sed -n 's/^head //p' <<<"$out") ;;
+    0)
+      # The head may have moved during the wait, and the one-pipeline check needs finished statuses.
+      if ! err=$("$here/pr-is-mine.sh" "$repo" "$number" "$worktree" 2>&1 >/dev/null); then
+        echo "skipped $pr: $err"
+        continue 2
+      fi
+      if err=$(gh api -X PUT "repos/$repo/pulls/$number/merge" -f merge_method="$method" \
+        -f sha="$sha" --silent 2>&1); then
+        break
+      elif ! checks_pending "$err"; then
+        echo "skipped $pr: the merge failed: $err"
+        continue 2
+      fi
+      ;;
     1)
       # A red status, or a check run that ended red, as ci-wait.sh prints them.
       urls=$(awk '$(NF - 1) ~ /^(failure|error|cancelled|timed_out|action_required)$/ &&
         $NF ~ /^https?:/ { print $NF }' <<<"$out")
       echo "red $pr ${urls//$'\n'/ }"
-      continue
+      continue 2
       ;;
-    2)
-      echo "pending $pr: CI still pending at the deadline"
-      expired=1
-      continue
-      ;;
+    2) ;;
     *)
       echo "skipped $pr: ${out##*ci-wait: }"
-      continue
+      continue 2
       ;;
     esac
-  fi
 
-  # The head may have moved during the wait, and the one-pipeline check needs finished statuses.
-  if ! err=$("$here/pr-is-mine.sh" "$repo" "$number" "$worktree" 2>&1 >/dev/null); then
-    echo "skipped $pr: $err"
-    continue
-  fi
-  if ! err=$(gh api -X PUT "repos/$repo/pulls/$number/merge" -f merge_method="$method" \
-    -f sha="$sha" --silent 2>&1); then
-    echo "skipped $pr: the merge failed: $err"
-    continue
-  fi
+    # Stop before a sleep that would end past the deadline, so no poll runs after it.
+    if ((SECONDS - start + interval > deadline)); then
+      echo "pending $pr: CI still pending at the deadline"
+      expired=1
+      continue 2
+    fi
+    sleep "$interval"
+    if ! fields=$(api "repos/$repo/pulls/$number" --jq '"\(.head.sha) \(.mergeable)"'); then
+      echo "skipped $pr: cannot read the PR."
+      continue 2
+    fi
+    read -r head mergeable <<<"$fields"
+    if [ "$head" != "$sha" ]; then
+      echo "skipped $pr: the head moved from $sha to $head"
+      continue 2
+    fi
+  done
   merged=$((merged + 1))
   note=${reason:+ ($reason)}
   if ! err=$(gh api -X DELETE "repos/$repo/git/refs/heads/$ref" --silent 2>&1); then
