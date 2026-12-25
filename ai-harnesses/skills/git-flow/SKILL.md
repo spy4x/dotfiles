@@ -155,3 +155,9 @@ Unless told otherwise:
 3. `git fetch -q --prune`, `git worktree prune`, `git branch -d` branches merged locally,
    `find <path> -delete` orphan directories, fast-forward the main checkout to `origin/main`,
    orphan sweep.
+4. When the merged PR fixed a CI cause (a failing or flaky check, a runner limit, a workflow
+   change or a bundle ceiling), whoever closes the issue re-runs the open pull requests that
+   failed on that cause in small batches, oldest first, so the CI queue is not flooded. Update
+   the branch from `origin/main` when the fix lives in repository files, or restart the pipeline
+   when the fix is outside the branch; note or close stale conflicting pull requests that cannot
+   update cleanly.
