@@ -322,16 +322,27 @@ Deno.test(`the psychologist agent runs at high effort`, async () => {
   )
 })
 
-Deno.test(`Antigravity implementer can write, edit and run commands (#590)`, async () => {
+Deno.test(`Antigravity agents with a shell in their tools can run commands (#590, #1444)`, async () => {
   const source = await loadSource(ROOT)
   const config = await loadConfig(join(ROOT, `config.jsonc`))
   const files = ADAPTERS.antigravity.render(source, config.harnesses.antigravity)
-  const agent = files.find((file) => file.path === `agents/implementer.md`)
-  assert(agent)
-  const { attrs } = extract<{ tools?: unknown }>(agent.content)
-  assert(Array.isArray(attrs.tools))
-  for (const tool of [`read_file`, `write_file`, `edit_file`, `run_command`]) {
-    assert(attrs.tools.includes(tool), tool)
+  const checked: string[] = []
+  for (const file of files) {
+    const name = file.path.match(/^agents\/(.+)\.md$/)?.[1]
+    const tools = source.agents.find((agent) => agent.meta.name === name)?.meta.tools
+    if (!name || !tools?.includes(`shell`)) continue
+    checked.push(name)
+    const { attrs } = extract<{ tools?: unknown }>(file.content)
+    assert(Array.isArray(attrs.tools), `${name} has no tools`)
+    const wanted = [
+      `read_file`,
+      `run_command`,
+      ...(tools.includes(`edit`) ? [`write_file`, `edit_file`] : []),
+    ]
+    for (const tool of wanted) assert(attrs.tools.includes(tool), `${name} lacks ${tool}`)
+  }
+  for (const name of [`implementer`, `reviewer`, `design-reviewer`]) {
+    assert(checked.includes(name), `${name} not checked`)
   }
 })
 
