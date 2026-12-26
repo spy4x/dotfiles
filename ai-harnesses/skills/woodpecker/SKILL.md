@@ -12,10 +12,10 @@ and never mark a repository trusted to make one work: that gives every pull requ
 pipeline root on the agent host, which holds other projects and their keys. An image is built by
 kaniko with `--no-push` and no secret, because the Dockerfile's `RUN` lines run in that container.
 Only separate steps that run no repository code hold the registry login (crane to push, curl to
-check that a repository is private), and only on the events that publish. Pin every pipeline image by version and digest. A step that checks
-a tag is on `main` catches mistakes; it is not a security boundary. Woodpecker substitutes `${VAR}`
-in the whole file before it parses the YAML, so write a variable the shell should expand as
-`$${VAR}`.
+check that a repository is private), and only on the events that publish. Pin every pipeline image
+by version and digest. A step that checks a tag is on `main` catches mistakes; it is not a security
+boundary. Woodpecker substitutes `${VAR}` in the whole file before it parses the YAML, so write a
+variable the shell should expand as `$${VAR}`.
 
 Every Woodpecker workflow sets the `lane` label alongside any existing labels (such as
 `size: small`):
